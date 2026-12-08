@@ -32,6 +32,7 @@ class AdminActionableNotifications
                 ->get(['id', 'name', 'created_at'])
                 ->each(function (User $member) use ($items) {
                     $items->push([
+                        'id' => null,
                         'title' => 'SB member awaiting email activation',
                         'message' => $member->name.' must complete first-time email activation before signing in.',
                         'created_at' => $member->created_at,
@@ -87,6 +88,7 @@ class AdminActionableNotifications
                 ->limit(3)
                 ->get()
                 ->each(fn (Notification $notification) => $items->push([
+                    'id' => $notification->id,
                     'title' => $notification->title,
                     'message' => $notification->message,
                     'created_at' => $notification->created_at,
@@ -104,6 +106,7 @@ class AdminActionableNotifications
                 ? $item['created_at']->getTimestamp()
                 : 0)
             ->take(7)
+            ->map(fn (array $item) => $this->persistActionable($admin, $item))
             ->values();
     }
 
@@ -174,5 +177,37 @@ class AdminActionableNotifications
             'link' => route('admin.dashboard'),
             'action_label' => 'Open System Health',
         ];
+    }
+
+    private function persistActionable(User $admin, array $item): array
+    {
+        if (! empty($item['id'])) {
+            return $item;
+        }
+
+        try {
+            $notification = Notification::query()->firstOrCreate(
+                [
+                    'user_id' => $admin->id,
+                    'type' => 'admin_actionable',
+                    'title' => $item['title'],
+                    'message' => $item['message'],
+                ],
+                ['link' => $item['link']],
+            );
+            if ($notification->link !== $item['link']) {
+                $notification->forceFill(['link' => $item['link']])->save();
+            }
+
+            return array_replace($item, [
+                'id' => $notification->id,
+                'created_at' => $notification->created_at,
+                'read_at' => $notification->read_at,
+            ]);
+        } catch (QueryException $exception) {
+            report($exception);
+
+            return $item;
+        }
     }
 }

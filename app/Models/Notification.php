@@ -8,6 +8,16 @@ class Notification extends Model
 {
     protected $fillable = ['user_id', 'title', 'message', 'type', 'link', 'read_at'];
 
+    public static function strikeSeverityFor(?string $type): ?array
+    {
+        return match ($type) {
+            'strike_warning' => ['class' => 'warning', 'label' => 'Warning'],
+            'strike_suspension' => ['class' => 'suspension', 'label' => '7-Day Cooldown'],
+            'strike_blocked' => ['class' => 'blocked', 'label' => 'Account Suspended'],
+            default => null,
+        };
+    }
+
     protected function casts(): array
     {
         return ['read_at' => 'datetime'];

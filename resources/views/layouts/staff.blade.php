@@ -39,6 +39,9 @@
     </header>
 
     <main class="page role-main" id="main-content">
+      @if(trim($__env->yieldContent('back-url')) !== '')
+        <x-back-link :href="trim($__env->yieldContent('back-url'))" :label="trim($__env->yieldContent('back-label')) ?: 'Back'" class="role-page-back" />
+      @endif
       @hasSection('heading')
         <header class="sb-page-header">
           <div class="sb-page-heading-copy">

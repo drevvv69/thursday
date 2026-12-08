@@ -5,9 +5,9 @@
   --primary-dark: #081f44;
   --navy: #0E2454;
   --navy-dark: #081f44;
-  --bg: #f8f9fb;
+  --bg: #EEF2F6;
   --card: #fff;
-  --line: #e6e8ee;
+  --line: #E2E8F0;
   --radius: 12px;
   --green-bg: #e8f5ec;
   --green: #1f7a3d;
@@ -151,8 +151,8 @@ a {
 }
 
 .topbar {
-  background: #fff;
-  border-bottom: 1px solid #E1E5EB;
+  background: #EEF2F6;
+  border-bottom: 1px solid rgba(226,232,240,.8);
   padding: 13px 40px;
   display: flex;
   align-items: center;
@@ -281,12 +281,13 @@ h1 {
 }
 
 .concern-layout > #form.card {
-  background: linear-gradient(135deg, var(--card) 0%, var(--blue-bg) 100%)
+  background: var(--card);
+  border-color: rgba(226, 232, 240, .9)
 }
 
 .card {
-  background: linear-gradient(135deg, var(--card) 0%, var(--blue-bg) 100%);
-  border: 1px solid var(--line);
+  background: var(--card);
+  border: 1px solid rgba(226, 232, 240, .9);
   border-radius: var(--radius);
   padding: 22px 24px;
   margin-bottom: 16px
@@ -1429,14 +1430,29 @@ footer {
 
 .citizen-ordinance-register-table {
   width: 100%;
-  table-layout: fixed
+  min-width: 760px;
+  table-layout: auto
 }
 
-.citizen-ordinance-register-table .ordinance-number-column { width: 14% }
 .citizen-ordinance-register-table .ordinance-title-column { width: 44% }
 .citizen-ordinance-register-table .ordinance-year-column { width: 10% }
 .citizen-ordinance-register-table .ordinance-category-column { width: 17% }
 .citizen-ordinance-register-table .ordinance-status-column { width: 15% }
+
+.citizen-ordinance-register-table .ordinance-number-cell {
+  min-width: 0;
+  padding-right: 24px;
+  white-space: normal;
+  overflow-wrap: anywhere
+}
+
+@media(min-width:768px) {
+  .citizen-ordinance-register-table .ordinance-number-cell {
+    min-width: 230px;
+    white-space: nowrap;
+    overflow-wrap: normal
+  }
+}
 
 .citizen-ordinance-register-table th,
 .citizen-ordinance-register-table td {
@@ -1931,7 +1947,6 @@ html[data-theme="dark"] .citizen-ordinance-register-table tbody tr:hover td:firs
     flex-direction: column
   }
 
-  .citizen-ordinance-register-table .ordinance-number-column { width: 19% }
   .citizen-ordinance-register-table .ordinance-title-column { width: 34% }
   .citizen-ordinance-register-table .ordinance-year-column { width: 10% }
   .citizen-ordinance-register-table .ordinance-category-column { width: 20% }
@@ -2245,21 +2260,34 @@ html[data-theme="dark"] .citizen-ordinance-register-table tbody tr:hover td:firs
 }
 
 .citizen-dashboard-hero {
+  position: relative;
   display: flex;
   min-height: 340px;
   align-items: center;
   padding: clamp(32px, 5vw, 64px);
   overflow: hidden;
+  isolation: isolate;
   border: 1px solid rgba(17, 48, 101, .12);
   border-radius: 18px;
   background-color: #113065;
-  background-image:
-    linear-gradient(90deg, rgba(7, 24, 53, .94) 0%, rgba(7, 24, 53, .82) 52%, rgba(7, 24, 53, .34) 100%),
-    url("../images/hero.jpg");
-  background-position: center 54%;
-  background-size: cover;
   box-shadow: 0 14px 32px rgba(17, 48, 101, .12);
   color: #fff
+}
+
+.citizen-dashboard-hero::before,
+.citizen-dashboard-hero::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  content: ""
+}
+
+.citizen-dashboard-hero::before {
+  background: url("../images/hero.jpg") center 54% / cover no-repeat;
+}
+
+.citizen-dashboard-hero::after {
+  background: linear-gradient(90deg, rgba(11, 27, 52, .94) 0%, rgba(11, 27, 52, .82) 52%, rgba(11, 27, 52, .42) 100%)
 }
 
 .citizen-dashboard-hero-copy {
@@ -2315,16 +2343,27 @@ html[data-theme="dark"] .citizen-ordinance-register-table tbody tr:hover td:firs
 
 .citizen-dashboard-kicker {
   display: inline-flex;
+  align-items: center;
+  gap: 8px;
   margin: 0 0 16px;
-  padding: 6px 10px;
-  border: 1px solid rgba(255, 255, 255, .3);
+  padding: 6px 14px;
+  border: 1px solid rgba(251, 191, 36, .35);
   border-radius: 999px;
-  background: rgba(255, 255, 255, .1);
-  color: rgba(255, 255, 255, .92);
-  font-size: 11px;
-  font-weight: 700;
+  background: rgba(245, 158, 11, .15);
+  color: #fcd34d;
+  font-size: 12px;
+  font-weight: 600;
   letter-spacing: .08em;
   text-transform: uppercase
+}
+
+.citizen-dashboard-kicker-dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-radius: 50%;
+  background: #fbbf24;
+  box-shadow: 0 0 0 4px rgba(251, 191, 36, .2), 0 0 10px rgba(251, 191, 36, .55)
 }
 
 .citizen-dashboard-hero h1 {
@@ -2335,6 +2374,10 @@ html[data-theme="dark"] .citizen-ordinance-register-table tbody tr:hover td:firs
   font-weight: 800;
   letter-spacing: -.035em;
   line-height: 1.08
+}
+
+.citizen-dashboard-hero-highlight {
+  color: #fbbf24
 }
 
 .citizen-dashboard-intro {
@@ -2353,44 +2396,51 @@ html[data-theme="dark"] .citizen-ordinance-register-table tbody tr:hover td:firs
   margin-top: 26px
 }
 
-.citizen-dashboard-primary {
+.role-main .btn.citizen-dashboard-primary:not(.primary):not(.danger):not(.outline) {
   display: inline-flex;
-  min-height: 46px;
   align-items: center;
   justify-content: center;
-  gap: 12px;
-  padding: 11px 18px;
-  border: 1px solid #fff;
+  gap: 8px;
+  padding: 12px 20px;
+  border: 1px solid #fbbf24;
   border-radius: 8px;
-  background: #fff;
-  color: #113065;
-  font-size: 13px;
-  font-weight: 700;
-  transition: background-color .15s, transform .15s
+  background: #fbbf24;
+  box-shadow: 0 1px 2px rgba(2, 6, 23, .16);
+  color: #020617;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color .15s, border-color .15s, transform .15s
 }
 
-.citizen-dashboard-primary:hover {
+.role-main .btn.citizen-dashboard-primary:not(.primary):not(.danger):not(.outline):hover {
   transform: translateY(-1px);
-  background: #f0f4fa;
-  color: #113065;
+  border-color: #fcd34d;
+  background: #fcd34d;
+  color: #020617;
   text-decoration: none
 }
 
 .citizen-dashboard-secondary {
   display: inline-flex;
-  min-height: 44px;
   align-items: center;
+  justify-content: center;
   gap: 8px;
-  padding: 9px 12px;
+  padding: 12px 20px;
+  border: 1px solid rgba(255, 255, 255, .25);
   border-radius: 8px;
+  background: rgba(15, 23, 42, .4);
+  backdrop-filter: blur(4px);
   color: #fff;
-  font-size: 13px;
-  font-weight: 600;
-  transition: background-color .15s
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color .15s, border-color .15s
 }
 
 .citizen-dashboard-secondary:hover {
-  background: rgba(255, 255, 255, .12);
+  border-color: rgba(255, 255, 255, .35);
+  background: rgba(15, 23, 42, .6);
   color: #fff;
   text-decoration: none
 }
@@ -2440,13 +2490,32 @@ html[data-theme="dark"] .citizen-ordinance-register-table tbody tr:hover td:firs
   transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease, background-color .16s ease
 }
 
-.dashboard-overview .stat {
+.dashboard-overview .stat:not(.civic-kpi) {
   display: flex;
   min-height: 108px;
   flex-direction: column;
   justify-content: center;
   text-decoration: none
 }
+.dashboard-overview .stat.civic-kpi {
+  display: flex;
+  min-height: auto;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.125rem 1.35rem;
+  text-align: left
+}
+.dashboard-overview .stat.civic-kpi .civic-kpi-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: .25rem;
+  text-align: left
+}
+.dashboard-overview .stat.civic-kpi .civic-kpi-icon { margin: 0 }
 
 .dashboard-overview .stat:hover {
   transform: translateY(-2px);
@@ -2593,9 +2662,9 @@ html[data-theme="dark"] .dashboard-overview .stat:hover {
   .citizen-dashboard-hero {
     min-height: 360px;
     padding: 32px 26px;
-    background-image:
-      linear-gradient(180deg, rgba(7, 24, 53, .8) 0%, rgba(7, 24, 53, .9) 100%),
-      url("../images/hero.jpg");
+  }
+
+  .citizen-dashboard-hero::before {
     background-position: center
   }
 

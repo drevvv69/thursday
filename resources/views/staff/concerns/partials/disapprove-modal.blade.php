@@ -57,7 +57,7 @@
         @endforeach
       </div>
       <div class="violation-warning" id="violationWarning" role="note" @unless($hasSelectedViolation) hidden @endunless>
-        <p><strong>Warning:</strong> Selecting violation categories automatically records one strike for each selected violation category.</p>
+        <p><strong>Strike notice:</strong> Selecting one or more violation categories records a single strike for this concern.</p>
       </div>
       <div>
         <label for="disapproveRemarks">Reason / Remarks for disapproval *</label>

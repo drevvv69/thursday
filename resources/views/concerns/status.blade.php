@@ -1,12 +1,19 @@
 @extends('layouts.citizen')
-@section('title', 'Check Concern Status')
+@section('title', 'Track a concern')
+@section('crumb', 'Track a concern')
+@section('crumb-parent', 'My concerns')
+@section('crumb-parent-url', route('citizen.dashboard'))
+@if($concern)
+  @section('back-url', route('concerns.status'))
+  @section('back-label', 'Back to recent concerns')
+@endif
 
 @section('content')
 <div class="status-page">
   <div class="status-page-heading">
     <div>
-      <h1>Check concern status</h1>
-      <p>Track a submitted concern with its reference number.</p>
+      <h1>Track a concern</h1>
+      <p>Enter a reference number to see its latest status and review progress.</p>
     </div>
     @if($concern)
       <button class="btn status-print no-print" type="button" onclick="window.print()">Print status</button>
@@ -37,11 +44,15 @@
             3 => ['Review complete', 'Municipal staff have reviewed your concern.'],
         ][$last];
         if ($concern->decision === 'rejected') {
-            $summary = ['Concern rejected', $concern->rejection_reason ?: 'A reason was not provided.'];
+            $summary = ['Concern disapproved', $concern->rejection_reason ?: 'A reason was not provided.'];
+        } elseif ($concern->decision === 'unmatched') {
+            $summary = ['Unmatched', 'No ordinance match was found for this concern.'];
         }
         $badge = $concern->decision === 'rejected'
-            ? ['Rejected', 'rejected']
-            : ($last === 0 ? ['Received', 'received'] : ($last === 3 ? ['Reviewed', 'reviewed'] : ['Needs review', 'review']));
+            ? ['Disapproved', 'rejected']
+            : ($concern->decision === 'unmatched'
+                ? ['Unmatched', 'gray']
+                : ($last === 0 ? ['Received', 'received'] : ($last === 3 ? ['Reviewed', 'reviewed'] : ['Needs review', 'review'])));
         $violationActions = $concern->decision === 'rejected'
             ? $concern->userViolations()->pluck('action_taken')->filter()->unique()->values()->all()
             : [];
@@ -132,11 +143,14 @@
             @endforeach
           </div>
         @endif
-        @if($concern->photo_path)
-          <span class="status-photo-badge">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg>
-            1 Photo Attached
-          </span>
+        @if($photoAvailable)
+          <figure class="status-photo-preview">
+            <img src="{{ route('concerns.photo', $concern) }}" alt="Attached photo for {{ $concern->reference }}" loading="lazy">
+            <figcaption class="status-photo-badge">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg>
+              1 Photo attached
+            </figcaption>
+          </figure>
         @else
           <span class="status-photo-badge status-no-photo">No photo attached</span>
         @endif
@@ -149,13 +163,32 @@
     </div>
   @endif
 
+  @if(!$concern && $ref === '' && $mine->isEmpty())
+    <div class="card dashboard-empty-state" role="status">
+      <h2>No concerns yet</h2>
+      <p>Your submitted concerns and their review progress will appear here.</p>
+      <a class="btn primary" href="{{ route('concerns.create') }}">Submit your first concern</a>
+    </div>
+  @endif
+
   @if(!$concern && $mine->isNotEmpty())
     <section class="card mine">
       <h2>Your recent concerns</h2>
       @foreach($mine as $recentConcern)
-        <a class="row" href="{{ route('concerns.status', ['ref' => $recentConcern->reference]) }}">
-          <span><b>{{ $recentConcern->reference }}</b> <span class="muted">• {{ $recentConcern->barangay }}</span></span>
-          <span class="muted">{{ $recentConcern->submitted_at->format('j M Y') }}</span>
+        @php
+            $recentStatus = $recentConcern->decision === 'rejected'
+                ? ['Disapproved', 'rejected']
+                : ($recentConcern->decision === 'unmatched'
+                    ? ['Unmatched', 'gray']
+                    : ($recentConcern->lastStage() === 0
+                        ? ['Received', 'received']
+                        : ($recentConcern->lastStage() === 3 ? ['Reviewed', 'reviewed'] : ['Needs review', 'review'])));
+        @endphp
+        <a class="row recent-concern-row" href="{{ route('concerns.status', ['ref' => $recentConcern->reference]) }}">
+          <span class="recent-concern-main"><b>{{ $recentConcern->reference }}</b><span class="muted">{{ $recentConcern->barangay }}</span></span>
+          <span class="badge {{ $recentStatus[1] }}">{{ $recentStatus[0] }}</span>
+          <span class="muted recent-concern-date">{{ $recentConcern->submitted_at->format('j M Y') }}</span>
+          <span class="recent-concern-view">View <span aria-hidden="true">→</span></span>
         </a>
       @endforeach
     </section>

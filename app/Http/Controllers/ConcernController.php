@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Models\Barangay;
 use App\Services\AuditLogger;
 use App\Services\OrdinanceMatcher;
+use App\Services\ViolationStrikeManager;
 use App\Support\VictoriaBoundary;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -52,9 +53,12 @@ class ConcernController extends Controller
             ->where('created_at', '>=', now()->subDay())
             ->count());
         $submissionSuspendedUntil = $user->submission_suspended_until;
-        $accountSuspended = $user->status === User::STATUS_SUSPENDED;
+        $violationCount = app(ViolationStrikeManager::class)->activeCount($user);
+        $accountSuspended = $user->status === User::STATUS_SUSPENDED || $violationCount >= 3;
         $suspensionActive = $submissionSuspendedUntil?->isFuture() ?? false;
-        $violationCount = (int) $user->violation_count;
+        $pendingConcernActive = $violationCount < 2 && Concern::where('user_id', $user->id)
+            ->whereNull('reviewed_at')
+            ->exists();
 
         $barangays = Barangay::where('is_active',true)->orderBy('name')->pluck('name');
         return view('concerns.create', [
@@ -67,8 +71,9 @@ class ConcernController extends Controller
             'submissionSuspendedUntil' => $suspensionActive ? $submissionSuspendedUntil : null,
             'violationCount' => $violationCount,
             'permanentlyBlocked' => $accountSuspended && $violationCount >= 3,
-            'submissionLocked' => $accountSuspended || $suspensionActive,
-            'submissionsBlocked' => $accountSuspended || $suspensionActive || $cooldownActive || $remainingToday === 0,
+            'pendingConcernActive' => $pendingConcernActive,
+            'submissionLocked' => $accountSuspended || $suspensionActive || $pendingConcernActive,
+            'submissionsBlocked' => $accountSuspended || $suspensionActive || $cooldownActive || $remainingToday === 0 || $pendingConcernActive,
         ]);
     }
 
@@ -212,6 +217,28 @@ class ConcernController extends Controller
         $path = Storage::disk('local')->path($draft['photo_path']);
 
         return response()->file($path, [
+            'Cache-Control' => 'no-store, private',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    /** Serve a submitted photo only to someone authorized to view that concern. */
+    public function photo(Request $request, Concern $concern)
+    {
+        $user = $request->user();
+        $canView = (int) $concern->user_id === (int) $user->id
+            || DB::table('concern_reports')
+                ->where('concern_id', $concern->id)
+                ->where('user_id', $user->id)
+                ->exists();
+
+        abort_unless($canView, 404);
+
+        if (! $concern->photo_path || ! Storage::disk('local')->exists($concern->photo_path)) {
+            abort(404);
+        }
+
+        return response()->file(Storage::disk('local')->path($concern->photo_path), [
             'Cache-Control' => 'no-store, private',
             'X-Content-Type-Options' => 'nosniff',
         ]);
@@ -574,8 +601,10 @@ class ConcernController extends Controller
         $mine = Concern::where('user_id', $user->id)
             ->orWhereIn('id', DB::table('concern_reports')->where('user_id', $user->id)->pluck('concern_id'))
             ->latest('submitted_at')->limit(10)->get();
+        $photoAvailable = $concern?->photo_path
+            && Storage::disk('local')->exists($concern->photo_path);
 
-        return view('concerns.status', compact('ref', 'concern', 'mine'));
+        return view('concerns.status', compact('ref', 'concern', 'mine', 'photoAvailable'));
     }
 
     protected function findLikelyDuplicate(array $draft): ?Concern
@@ -613,7 +642,12 @@ class ConcernController extends Controller
     /** Return a user-facing block when their account or recent submissions prevent another report. */
     private function submissionBlock(User $user, ?string $description = null): ?array
     {
+        $activeStrikeCount = app(ViolationStrikeManager::class)->activeCount($user);
+
         if ($user->status === User::STATUS_SUSPENDED) {
+            return ['key' => 'rate_limit', 'message' => 'Your account is suspended and cannot submit concerns.'];
+        }
+        if ($activeStrikeCount >= 3) {
             return ['key' => 'rate_limit', 'message' => 'Your account is suspended and cannot submit concerns.'];
         }
 
@@ -621,6 +655,13 @@ class ConcernController extends Controller
             return [
                 'key' => 'rate_limit',
                 'message' => 'Concern submissions are suspended until '.$user->submission_suspended_until->format('M j, Y h:i A').'.',
+            ];
+        }
+
+        if ($activeStrikeCount < 2 && Concern::where('user_id', $user->id)->whereNull('reviewed_at')->exists()) {
+            return [
+                'key' => 'rate_limit',
+                'message' => 'You can submit another concern after your current concern has been reviewed.',
             ];
         }
 

@@ -1,9 +1,13 @@
 @extends('layouts.citizen')
 @section('title', 'Review Your Concern')
+@section('crumb', 'Review your concern')
+@section('crumb-parent', 'Submit a concern')
+@section('crumb-parent-url', route('concerns.create'))
+@section('back-url', route('concerns.create'))
+@section('back-label', 'Back to edit')
 
 @section('content')
 @php $cats = config('concerns.categories'); $keys = $draft['categories'] ?: ['other']; @endphp
-<x-back-link :href="route('concerns.create')" label="Back to edit" />
 <h1>Review your concern</h1>
 <p class="lead">Please check the details below. You can still make changes before sending your report.</p>
 

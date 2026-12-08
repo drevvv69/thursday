@@ -3,16 +3,28 @@
 @section('heading','Accounts')
 @section('lead','Create and manage citizen and Sangguniang Bayan accounts.')
 
+@section('heading-actions')
+  <button type="button" class="btn primary" data-open="addAccount">+ Add Account</button>
+@endsection
+
 @section('content')
 @if($errors->has('account_import'))
 <div class="flash err" role="alert">{{ $errors->first('account_import') }}</div>
 @endif
-<form class="card account-filters" method="GET">
-  <input type="search" name="q" value="{{ $filters['q'] }}" placeholder="Search name, username, email or ID number" aria-label="Search accounts">
-  <select name="role" aria-label="Filter by role"><option value="">All roles</option><option value="citizen" @selected($filters['role']==='citizen')>Citizen</option><option value="sb_member" @selected($filters['role']==='sb_member')>SB member</option><option value="admin" @selected($filters['role']==='admin')>Administrator</option></select>
-  <select name="status" aria-label="Filter by status"><option value="">All statuses</option><option value="active" @selected($filters['status']==='active')>Active</option><option value="pending" @selected($filters['status']==='pending')>Pending Activation</option><option value="inactive" @selected($filters['status']==='inactive')>Inactive</option></select>
-  <button type="submit" class="btn">Filter</button>
-  <a class="btn" href="{{ route('admin.members.index') }}">Reset</a>
+<form class="card account-filters admin-filter-bar" method="GET">
+  <label class="admin-filter-field admin-filter-search" for="account-search">Search accounts
+    <input id="account-search" type="search" name="q" value="{{ $filters['q'] }}" placeholder="Name, username, email or ID number">
+  </label>
+  <label class="admin-filter-field" for="account-role">Role
+    <select id="account-role" name="role"><option value="">All roles</option><option value="citizen" @selected($filters['role']==='citizen')>Citizen</option><option value="sb_member" @selected($filters['role']==='sb_member')>SB Member</option><option value="admin" @selected($filters['role']==='admin')>Administrator</option></select>
+  </label>
+  <label class="admin-filter-field" for="account-status">Status
+    <select id="account-status" name="status"><option value="">All statuses</option><option value="active" @selected($filters['status']==='active')>Active</option><option value="pending" @selected($filters['status']==='pending')>Pending Activation</option><option value="inactive" @selected($filters['status']==='inactive')>Inactive</option><option value="suspended" @selected($filters['status']==='suspended')>Suspended</option></select>
+  </label>
+  <div class="admin-filter-actions">
+    <button type="submit" class="btn primary">Filter</button>
+    <a class="btn" href="{{ route('admin.members.index') }}">Reset</a>
+  </div>
 </form>
 <section class="card">
     <div class="card-head">
@@ -20,9 +32,9 @@
       <div class="members-actions">
         <a class="btn" href="{{ route('admin.members.import-template') }}">CSV template</a>
         <button type="button" class="btn" data-open="importCitizens">Import master list CSV</button>
-        <button type="button" class="btn primary" data-open="addAccount">+ Add Account</button>
     </div>
     </div>
+  <div class="table-wrap">
   <table class="table responsive-table" data-sortable>
     <caption>All system accounts</caption>
     <thead><tr><th scope="col" data-sort-type="text">Account</th><th scope="col" data-sort-type="text">Username</th><th scope="col" data-sort-type="text">Role</th><th scope="col" data-sort-type="text">Status</th><th scope="col">Actions</th></tr></thead>
@@ -33,11 +45,15 @@
           $accountStatus = match ($member->status) {
             'active' => ['Active', 'green'],
             'pending' => ['Pending Activation', 'warning'],
+            'suspended' => ['Suspended', 'red'],
             default => ['Inactive', 'grey'],
           };
         @endphp
         <td data-label="Account"><div class="value-sm">{{ $member->name }}</div><div class="muted small">{{ $member->email ?: $member->mobile }}</div></td>
-        <td data-label="Username">{{ $member->username }}</td>
+        <td data-label="Username">
+          <div>{{ $member->username }}</div>
+          @if($member->role === 'citizen' && $member->id_number)<div class="muted small whitespace-nowrap">Citizen ID: {{ $member->id_number }}</div>@endif
+        </td>
         <td data-label="Role">
           <div class="account-role-cell">
             <span class="tag">{{ $member->roleLabel() }}</span>
@@ -50,7 +66,7 @@
         <td data-label="Status"><span class="pill {{ $accountStatus[1] }}">{{ $accountStatus[0] }}</span></td>
         <td data-label="Actions">
           <details class="row-actions">
-            <summary class="btn small-btn" aria-label="Edit account actions for {{ $member->name }}">Edit</summary>
+            <summary class="btn small-btn" aria-label="Manage account {{ $member->name }}">Manage</summary>
             <div class="row-actions-menu">
               <button type="button" class="btn small-btn" data-open="edit-{{ $member->id }}">Edit account</button>
               @if(!($member->isAdmin() && $member->id===auth()->id()) && $member->status === 'inactive')
@@ -64,6 +80,7 @@
     @empty<tr><td colspan="5" class="empty">No accounts match the filters.</td></tr>@endforelse
     </tbody>
   </table>
+  </div>
 </section>
 <section class="card"><h2>Activity summary</h2><p class="muted small">Latest 10 account actions.</p>
 @forelse($activity as $log)<div class="top-rule act"><b>{{ $log->event }}</b><div class="muted small">{{ $log->actor_name }} · {{ $log->detail }}</div><div class="muted small">{{ $log->created_at->format('j M Y, h:i A') }}</div></div>@empty<p class="muted">No activity recorded yet.</p>@endforelse
@@ -75,7 +92,10 @@
 @endphp
 <dialog id="edit-{{ $member->id }}" class="dialog account-edit-dialog" aria-labelledby="edit-title-{{ $member->id }}">
   <div class="account-edit-header">
-    <h2 id="edit-title-{{ $member->id }}">Edit Account <span>· {{ $member->roleLabel() }}</span></h2>
+    <div class="account-edit-title-group">
+      <x-back-link close-dialog label="Back to accounts" class="dialog-back-link" />
+      <h2 id="edit-title-{{ $member->id }}">Edit Account <span>· {{ $member->roleLabel() }}</span></h2>
+    </div>
     <button type="button" class="account-edit-close" aria-label="Close edit account dialog" onclick="this.closest('dialog').close()">×</button>
   </div>
   <div class="account-edit-body">
@@ -116,7 +136,7 @@
       @if($member->isSbMember())
         <section class="account-edit-role-section" aria-labelledby="committee-heading-{{ $member->id }}">
           <h3 id="committee-heading-{{ $member->id }}">Committee assignments</h3>
-          <p class="account-edit-help">Select any number. Each committee can be assigned to only one SB member.</p>
+          <p class="account-edit-help">Select any number. Each committee can be assigned to only one SB Member.</p>
           @php
             $assignedCommitteeKeys = $member->committeeAssignments->pluck('key')->all();
             $selectedCommitteeKeys = $isEditingMember ? old('committees', $assignedCommitteeKeys) : $assignedCommitteeKeys;
@@ -130,7 +150,7 @@
                 <span>
                   {{ $committee->name }}
                   @if($assignedToOther)
-                    <small>Assigned to {{ $committee->assigned_user_name ?: 'another SB member' }}</small>
+                    <small>Assigned to {{ $committee->assigned_user_name ?: 'another SB Member' }}</small>
                   @endif
                 </span>
               </label>
@@ -166,11 +186,12 @@
     @endif
   </div>
   <div class="account-edit-footer">
-    @if(!($member->isAdmin() && $member->id===auth()->id()))
+    @if($member->status === 'suspended')
+      <span class="muted small">Suspension is lifted by dismissing a violation.</span>
+    @elseif(!($member->isAdmin() && $member->id===auth()->id()))
       <form method="POST" action="{{ route('admin.members.toggle',$member) }}" class="edit-toggle-form">@csrf<button type="submit" class="btn small-btn danger">{{ $member->status === 'inactive'?'Reactivate':'Deactivate' }}</button></form>
     @endif
     <div class="account-edit-footer-actions">
-      <button type="button" class="btn" onclick="this.closest('dialog').close()">Cancel</button>
       <button type="submit" form="edit-form-{{ $member->id }}" class="btn primary">Save changes</button>
     </div>
   </div>
@@ -208,12 +229,12 @@
 <dialog id="addAccount" class="dialog account-editor-dialog">
   <form method="POST" action="{{ route('admin.members.store') }}" class="stack account-editor-form">@csrf
     <h2>+ Add Account</h2>
-    <p class="muted small">Create a citizen or SB account from the master list. The initial password is the ID number followed by the birthdate in YYMMDD format; the user must activate their email and choose a new password.</p>
+    <p class="muted small">Create a Citizen or SB Member account from the master list. The initial password is the ID number followed by the birthdate in YYMMDD format; the user must activate their email and choose a new password.</p>
     <div class="field">
       <label for="new-account-role">Role *</label>
       <select id="new-account-role" name="role" data-account-role required>
         <option value="citizen" @selected(old('role', 'citizen') === 'citizen')>Citizen</option>
-        <option value="sb" @selected(old('role') === 'sb')>Staff / SB</option>
+        <option value="sb" @selected(old('role') === 'sb')>SB Member</option>
       </select>
       @error('role')<div class="error">{{ $message }}</div>@enderror
     </div>

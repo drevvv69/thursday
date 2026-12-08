@@ -59,6 +59,39 @@ class NotificationController extends Controller
         return back()->with('status', 'Notification marked as read.');
     }
 
+    public function open(Request $request, Notification $notification)
+    {
+        abort_unless($notification->user_id === $request->user()->id, 403);
+        $notification->forceFill(['read_at' => $notification->read_at ?: now()])->save();
+
+        if (! $notification->link) {
+            return redirect()->route('notifications.index');
+        }
+
+        $target = parse_url($notification->link);
+        if ($target === false) {
+            return redirect()->route('notifications.index');
+        }
+
+        if (
+            isset($target['host'])
+            && strtolower($target['host']) !== strtolower($request->getHost())
+        ) {
+            return redirect()->route('notifications.index');
+        }
+
+        $path = $target['path'] ?? '';
+        if (! str_starts_with($path, '/') || str_starts_with($path, '//')) {
+            return redirect()->route('notifications.index');
+        }
+
+        $destination = $path
+            .(isset($target['query']) ? '?'.$target['query'] : '')
+            .(isset($target['fragment']) ? '#'.$target['fragment'] : '');
+
+        return redirect()->to($destination);
+    }
+
     public function markAllRead(Request $request)
     {
         Notification::where('user_id', $request->user()->id)->whereNull('read_at')

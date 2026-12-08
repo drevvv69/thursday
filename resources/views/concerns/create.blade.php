@@ -1,5 +1,10 @@
 @extends('layouts.citizen')
 @section('title', 'Submit a Concern')
+@section('crumb', 'Submit a concern')
+@section('crumb-parent', 'My concerns')
+@section('crumb-parent-url', route('citizen.dashboard'))
+@section('back-url', route('citizen.dashboard'))
+@section('back-label', 'Back')
 
 @section('content')
 @php
@@ -7,24 +12,29 @@
     $cats = config('concerns.categories');
     $submissionAlert = match (true) {
         $permanentlyBlocked => [
-            'title' => 'Account Blocked / Suspended (Strike 3 of 3)',
-            'message' => 'Submission privileges are permanently blocked pending Municipal Admin review.',
+            'title' => 'Account Suspended (Strike 3 of 3)',
+            'message' => 'Your concern submission privileges are suspended pending review by an Administrator.',
             'class' => 'submission-alert--blocked',
         ],
         $accountSuspended => [
             'title' => 'Account suspended',
-            'message' => 'Your account is suspended and cannot submit concerns. Contact Municipal Admin for assistance.',
+            'message' => 'Your account is suspended and cannot submit concerns. Contact an Administrator for assistance.',
             'class' => 'submission-alert--blocked',
         ],
         $submissionSuspendedUntil !== null => [
-            'title' => 'Submission suspension active (Strike 2 of 3)',
-            'message' => 'Your account is temporarily restricted from submitting new concerns until '.$submissionSuspendedUntil->format('M j, Y').' at '.$submissionSuspendedUntil->format('g:i A').' due to repeated policy violations. Further violations will result in a permanent account block.',
+            'title' => '7-Day Cooldown (Strike 2 of 3)',
+            'message' => 'You cannot submit concerns until '.$submissionSuspendedUntil->format('M j, Y').' at '.$submissionSuspendedUntil->format('g:i A').'. A 3rd strike will suspend your account.',
+            'class' => 'submission-alert--suspension',
+        ],
+        $pendingConcernActive => [
+            'title' => 'Concern awaiting review',
+            'message' => 'You can submit another concern after your current concern has been reviewed.',
             'class' => 'submission-alert--suspension',
         ],
         default => null,
     };
 @endphp
-<h1>A better Victoria starts with you.</h1>
+<h1>Submit a concern</h1>
 <p class="lead">Report a local concern. Help the municipality connect community needs with the right ordinances. You can submit up to 3 concerns in any 24-hour period.</p>
 
 <div class="grid concern-layout">
@@ -134,8 +144,10 @@
                 Submissions Locked Until {{ $submissionSuspendedUntil->format('M j, Y') }}
               @elseif($permanentlyBlocked)
                 Submissions Permanently Locked
+              @elseif($pendingConcernActive)
+                Submission Locked (Pending Review)
               @else
-                Submissions Locked - Contact Municipal Admin
+                Submissions Locked - Contact an Administrator
               @endif
             </button>
           @else

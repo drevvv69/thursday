@@ -2,9 +2,11 @@
 @extends('layouts.admin')
 @section('title', 'Audit trail & history')
 @section('heading', 'Audit trail & history')
+@section('crumb', 'Audit trail & history')
 @section('lead', 'A clear record of changes across your workspace.')
 
 @section('content')
+@php($auditRoleLabels = collect(config('admin.roles'))->map(fn ($role) => $role['label'])->all())
 {{-- Tabs: Audit trail (security changes) and History (general activity) --}}
 <div class="tabs page-tabs">
     <a href="{{ route('admin.audit.index', ['tab' => 'audit']) }}" class="{{ $tab === 'audit' ? 'active' : '' }}">Audit trail</a>
@@ -24,12 +26,18 @@
         <span>Last {{ $days }} days</span>
         <span class="muted">{{ $logs->total() }} {{ \Illuminate\Support\Str::plural('event', $logs->total()) }}</span>
     </div>
-    <form class="audit-filters" method="GET">
+    <form class="audit-filters admin-filter-bar" method="GET">
         <input type="hidden" name="tab" value="{{ $tab }}">
-        <input type="search" name="q" value="{{ $filters['q'] }}" placeholder="Search event or detail" aria-label="Search audit log">
-        <input type="search" name="user" value="{{ $filters['user'] }}" placeholder="Filter by user" aria-label="Filter by user">
-        <button type="submit" class="btn">Filter</button>
-        <a class="btn" href="{{ route('admin.audit.index',['tab'=>$tab]) }}">Reset</a>
+        <label class="admin-filter-field" for="audit-search">Search events or details
+            <input id="audit-search" type="search" name="q" value="{{ $filters['q'] }}" placeholder="Search event or detail">
+        </label>
+        <label class="admin-filter-field" for="audit-user">User
+            <input id="audit-user" type="search" name="user" value="{{ $filters['user'] }}" placeholder="Filter by user">
+        </label>
+        <div class="admin-filter-actions">
+            <button type="submit" class="btn primary">Filter</button>
+            <a class="btn" href="{{ route('admin.audit.index',['tab'=>$tab]) }}">Reset</a>
+        </div>
     </form>
 
     {{-- One row per event: what happened, who did it, when --}}
@@ -59,7 +67,18 @@
                                 </details>
                             @endif
                         @else
-                            {{ $log->detail ?: '—' }}
+                            @if($log->detail)
+                                @foreach(explode(' · ', $log->detail) as $detailPart)
+                                    @if($loop->first === false)<span aria-hidden="true"> · </span>@endif
+                                    @if(array_key_exists($detailPart, $auditRoleLabels))
+                                        <span class="tag">{{ $auditRoleLabels[$detailPart] }}</span>
+                                    @else
+                                        {{ $detailPart }}
+                                    @endif
+                                @endforeach
+                            @else
+                                —
+                            @endif
                         @endif
                     </td>
                     <td data-label="Time" data-sort="{{ $log->created_at->toIso8601String() }}" class="muted">{{ $log->when_label }}</td>

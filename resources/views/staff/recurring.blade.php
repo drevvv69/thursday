@@ -66,7 +66,7 @@
             <td><div class="chips"><span class="chip {{ $cats[$r['category']]['cls'] }}">{{ $cats[$r['category']]['label'] }}</span></div></td>
             <td>{{ $r['first']->format('j M Y') }}</td>
             <td class="num">{{ $r['times'] }}</td><td class="num">{{ $r['span'] }}</td>
-            <td>@if($ro)<a href="{{ route('staff.ordinances.show', $ro) }}">{{ $ro->number }}</a>@else<span class="muted">None</span>@endif</td>
+            <td>@if($ro)<a href="{{ route('staff.ordinances.show', $ro) }}">{{ $ro->number }}</a>@else<span class="muted">—</span>@endif</td>
           </tr>
         @empty
           <tr><td colspan="7" class="recurring-empty-row">No recurring issues match these filters.</td></tr>
@@ -88,7 +88,7 @@
         <div class="kv"><span>Last reported</span><b>{{ $selected['last']->format('j M Y') }}</b></div>
         <div class="kv"><span>Times reported</span><b>{{ $selected['times'] }}</b></div>
         <div class="kv"><span>Months recurring</span><b>{{ $selected['span'] }}</b></div>
-        <div class="kv"><span>Linked ordinance</span><b>{{ $o ? $o->title : 'None' }}</b></div>
+        <div class="kv"><span>Linked ordinance</span><b>{{ $o ? $o->title : 'Not provided' }}</b></div>
       </div>
       <a class="btn outline block mt" href="{{ route('staff.concerns.index', ['barangay' => $selected['barangay'], 'category' => $selected['category']]) }}">View all reports</a>
 

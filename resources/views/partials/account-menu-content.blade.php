@@ -6,13 +6,6 @@
     <span class="account-email">{{ $accountUser->email ?: $accountUser->mobile }}</span>
   </span>
 </a>
-<label class="account-menu-theme">
-  <span>Dark Mode</span>
-  <span class="account-theme-switch">
-    <input type="checkbox" data-theme-toggle>
-    <span aria-hidden="true"></span>
-  </span>
-</label>
 <form class="account-menu-signout" method="POST" action="{{ route('logout') }}">
   @csrf
   <button type="submit">

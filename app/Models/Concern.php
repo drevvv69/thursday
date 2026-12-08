@@ -73,7 +73,7 @@ class Concern extends Model
         return 0;
     }
 
-    /** The ordinance staff chose for this concern (when confirmed or rejected). */
+    /** The ordinance staff chose for this concern (when confirmed or disapproved). */
     public function matchedOrdinance() { return $this->belongsTo(Ordinance::class, 'matched_ordinance_id'); }
 
     /** The SB member or staff account that recorded the final decision. */
@@ -96,11 +96,11 @@ class Concern extends Model
 
     /**
      * Status for SB members: [label, colour].
-     * Rejected, Unmatched, Reviewed, No ordinance found, or Needs review.
+     * Disapproved, Unmatched, Reviewed, No ordinance found, or Needs review.
      */
     public function staffStatus(): array
     {
-        if ($this->decision === 'rejected')  return ['Rejected', 'red'];
+        if ($this->decision === 'rejected')  return ['Disapproved', 'red'];
         if ($this->decision === 'unmatched') return ['Unmatched', 'gray'];
         if ($this->reviewed_at)              return ['Reviewed', 'green'];
         if ($this->analyzed_at && ! $this->matched_at) return ['No ordinance found', 'gray'];
@@ -112,7 +112,7 @@ class Concern extends Model
     public function scopeStaffStatus($query, ?string $label)
     {
         return match ($label) {
-            'Rejected'           => $query->where('decision', 'rejected'),
+            'Disapproved', 'Rejected' => $query->where('decision', 'rejected'),
             'Unmatched'          => $query->where('decision', 'unmatched'),
             'Reviewed'           => $query->whereNotNull('reviewed_at')->where(fn ($w) => $w->whereNull('decision')->orWhere('decision', 'confirmed')),
             'No ordinance found' => $query->whereNull('reviewed_at')->whereNotNull('analyzed_at')->whereNull('matched_at'),

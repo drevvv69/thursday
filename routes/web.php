@@ -17,6 +17,7 @@ use App\Http\Controllers\GuestPortalController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Staff;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [GuestPortalController::class, 'overview'])->name('home');
@@ -78,15 +79,34 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
     Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
     Route::post('/notifications/{notification}/read', [NotificationController::class, 'markRead'])->name('notifications.read');
+    Route::get('/notifications/{notification}/open', [NotificationController::class, 'open'])->name('notifications.open');
 });
 
 // Citizen interface
 Route::middleware(['auth', 'auth.session', 'active', 'citizen'])->group(function () {
     Route::get('dashboard', [ConcernController::class, 'dashboard'])->name('citizen.dashboard');
+    Route::get('account-suspended', function (Request $request) {
+        $user = $request->user();
+        $accountIdentifier = $user->id_number ?: $user->psn;
+
+        return view('concerns.suspended', [
+            'accountIdentifier' => $accountIdentifier,
+            'accountIdentifierLabel' => $user->id_number
+                ? 'Citizen ID'
+                : ($user->psn ? 'PhilSys Number (PSN)' : 'Account ID'),
+            'activeViolationReferences' => $user->violations()
+                ->where('status', '!=', 'dismissed')
+                ->whereNotNull('reference')
+                ->where('reference', '!=', '')
+                ->orderBy('id')
+                ->pluck('reference'),
+        ]);
+    })->name('citizen.suspended');
     Route::get('concerns/create', [ConcernController::class, 'create'])->name('concerns.create');
     Route::post('concerns/review', [ConcernController::class, 'preview'])->name('concerns.preview');
     Route::get('concerns/review', [ConcernController::class, 'review'])->name('concerns.review');
     Route::get('concerns/draft/photo', [ConcernController::class, 'draftPhoto'])->name('concerns.draft-photo');
+    Route::get('concerns/{concern}/photo', [ConcernController::class, 'photo'])->name('concerns.photo');
     Route::delete('concerns/draft', [ConcernController::class, 'clear'])->name('concerns.clear');
     Route::post('concerns', [ConcernController::class, 'store'])->name('concerns.store');
     Route::get('concerns/{concern}/confirmation', [ConcernController::class, 'confirmation'])->name('concerns.confirmation');

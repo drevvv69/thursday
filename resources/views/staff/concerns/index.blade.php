@@ -16,7 +16,7 @@
     </select></div>
   <div><label for="fs">Status</label>
     <select id="fs" name="status"><option value="">All statuses</option>
-      @foreach(['Needs review', 'Reviewed', 'Rejected', 'Unmatched', 'No ordinance found'] as $s)<option @selected(($filters['status'] ?? '') === $s)>{{ $s }}</option>@endforeach
+      @foreach(['Needs review', 'Reviewed', 'Disapproved', 'Unmatched', 'No ordinance found'] as $s)<option @selected(($filters['status'] ?? '') === $s)>{{ $s }}</option>@endforeach
     </select></div>
   <div><label for="fb">Barangay</label>
     <select id="fb" name="barangay"><option value="">All barangays</option>

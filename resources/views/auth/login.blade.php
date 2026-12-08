@@ -2,6 +2,7 @@
 @section('title', 'Sign in')
 
 @section('content')
+<a class="split-back-link" href="{{ route('home') }}">← Back to Public Portal</a>
 <h1 class="split-heading">Sign in</h1>
 <p class="split-lead">Enter your email address or Citizen ID and password.</p>
 

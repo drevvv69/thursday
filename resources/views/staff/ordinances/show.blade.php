@@ -4,6 +4,10 @@
 @section('heading', $ordinance->number)
 @section('lead', 'Ordinance details, publication information, and PDF preview.')
 @section('crumb', 'Ordinance detail')
+@section('crumb-parent', auth()->user()->isEnvironmentCommitteeMember() ? 'Environmental Ordinances' : 'Ordinances')
+@section('crumb-parent-url', route('staff.ordinances.index'))
+@section('back-url', route('staff.ordinances.index'))
+@section('back-label', 'Back to ordinances')
 
 @section('content')
 @php
@@ -15,13 +19,11 @@
     $selectedStatus = old('status', $ordinance->status);
     $sections = $ordinance->sections ?? [];
 @endphp
-<x-back-link :href="route('staff.ordinances.index')" label="Back to ordinances" />
-
 <article class="ordinance-document staff-ordinance-document">
   <header class="ordinance-record-head">
     <div class="ordinance-record-meta">
       <span>Date enacted</span>
-      <strong>{{ $ordinance->enacted_on?->format('j F Y') ?? 'Not recorded' }}</strong>
+      <strong>{{ $ordinance->enacted_on?->format('j F Y') ?? 'Not provided' }}</strong>
     </div>
     <button class="btn primary" type="button" id="editOrdinanceBtn" aria-expanded="{{ $editing ? 'true' : 'false' }}" aria-controls="ordinanceEditPanel">{{ $editing ? 'Editing record' : 'Edit ordinance' }}</button>
   </header>
@@ -42,8 +44,8 @@
 
     <section class="ordinance-secondary-details">
       <dl class="ordinance-meta-list">
-        <div><dt>Fiscal year</dt><dd>{{ $ordinance->enacted_on?->format('Y') ?? 'Not recorded' }}</dd></div>
-        <div><dt>Published by</dt><dd>{{ $ordinance->published_by ?: 'Not recorded' }}</dd></div>
+        <div><dt>Fiscal year</dt><dd>{{ $ordinance->enacted_on?->format('Y') ?? 'Not provided' }}</dd></div>
+        <div><dt>Published by</dt><dd>{{ $ordinance->published_by ?: 'Not provided' }}</dd></div>
       </dl>
       <a class="ordinance-download" href="{{ route('ordinances.preview', $ordinance) }}" target="_blank" rel="noopener">
         <span aria-hidden="true">↓</span> Open PDF

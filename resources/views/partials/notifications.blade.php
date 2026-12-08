@@ -9,12 +9,10 @@
         @unless(auth()->user()->isAdmin())
             <h1 id="notifications-heading">Notifications</h1>
         @endunless
-        @unless($actionableAdminNotifications)
-            <form method="POST" action="{{ route('notifications.read-all') }}">
-                @csrf
-                <button type="submit" class="notification-page-button notification-page-button-secondary">Mark all as read</button>
-            </form>
-        @endunless
+        <form method="POST" action="{{ route('notifications.read-all') }}">
+            @csrf
+            <button type="submit" class="notification-page-button notification-page-button-secondary">Mark all as read</button>
+        </form>
     </header>
 
     <form class="notification-page-filters" method="GET" action="{{ route('notifications.index') }}">
@@ -41,7 +39,7 @@
                             <time datetime="{{ $notification['created_at']->toISOString() }}">{{ $notification['created_at']->diffForHumans() }}</time>
                         @endif
                     </div>
-                    <a class="notification-page-button notification-page-button-secondary" href="{{ $notification['link'] }}">{{ $notification['action_label'] }}</a>
+                    <a class="notification-page-button notification-page-button-secondary" href="{{ !empty($notification['id']) ? route('notifications.open', $notification['id']) : $notification['link'] }}">{{ $notification['action_label'] }}</a>
                 </article>
             @empty
                 <p class="notification-page-empty">No action is currently required.</p>
@@ -49,12 +47,7 @@
         @else
         @forelse($notifications as $notification)
             @php
-                $strikeSeverity = match ($notification->type) {
-                    'strike_warning' => ['class' => 'warning', 'label' => 'Warning'],
-                    'strike_suspension' => ['class' => 'suspension', 'label' => 'Suspended'],
-                    'strike_blocked' => ['class' => 'blocked', 'label' => 'Blocked'],
-                    default => null,
-                };
+                $strikeSeverity = \App\Models\Notification::strikeSeverityFor($notification->type);
             @endphp
             <article class="notification-page-item {{ $notification->read_at ? '' : 'is-unread' }}{{ $strikeSeverity ? ' notification-page-item--'.$strikeSeverity['class'] : '' }}">
                 <div class="notification-page-copy">
@@ -74,6 +67,9 @@
                         <time datetime="{{ $notification->created_at->toISOString() }}">{{ $notification->created_at->diffForHumans() }}</time>
                     @endif
                 </div>
+                @if($notification->link)
+                    <a class="notification-page-button notification-page-button-secondary" href="{{ route('notifications.open', $notification) }}">Open</a>
+                @endif
                 @if(! $notification->read_at)
                     <form method="POST" action="{{ route('notifications.read', $notification) }}">
                         @csrf

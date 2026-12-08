@@ -19,30 +19,35 @@
   <div class="callout amber mb"><b>Demo data</b>Ordinances named "Demo Ordinance" are sample text for testing. They are not official records of the municipality.</div>
 @endif
 
-<form class="filters sb-filter-bar card ordinance-standard-filters" method="GET" action="{{ route('staff.ordinances.index') }}">
-  <div><label for="fq">Search</label><input type="search" id="fq" name="q" value="{{ $filters['q'] }}" placeholder="Number or title"></div>
-  <div><label for="fy">Fiscal year</label>
-    <select id="fy" name="fiscal_year"><option value="">All fiscal years</option>
-      @foreach($fiscalYears as $year)<option value="{{ $year }}" @selected($filters['fiscal_year'] === (string) $year)>{{ $year }}</option>@endforeach
-    </select></div>
-  <div><label for="fp">SB member</label>
-    <select id="fp" name="published_by"><option value="">All SB members</option>
-      @foreach($publishers as $name)<option value="{{ $name }}" @selected($filters['published_by'] === $name)>{{ $name }}</option>@endforeach
-    </select></div>
-  <div><label for="fc">Category</label>
-    <select id="fc" name="category"><option value="">All categories</option>
-      @foreach($cats as $k => $c)@if($c['selectable'] ?? true)<option value="{{ $k }}" @selected($filters['category'] === $k)>{{ $c['label'] }}</option>@endif @endforeach
-    </select></div>
-  <div><label for="fs">Status</label>
-    <select id="fs" name="status"><option value="">All statuses</option>
-      @foreach(\App\Models\Ordinance::STATUSES as $s)<option @selected($filters['status'] === $s)>{{ $s }}</option>@endforeach
-    </select></div>
-  <div class="btns"><button class="btn primary" type="submit">Filter</button><a class="btn" href="{{ route('staff.ordinances.index') }}">Reset</a></div>
-</form>
+<details class="mobile-filter-toggle" open>
+  <summary>Filter &amp; Search</summary>
+  <div class="mobile-filter-content">
+    <form class="filters sb-filter-bar card ordinance-standard-filters" method="GET" action="{{ route('staff.ordinances.index') }}">
+      <div><label for="fq">Search</label><input type="search" id="fq" name="q" value="{{ $filters['q'] }}" placeholder="Number or title"></div>
+      <div><label for="fy">Fiscal year</label>
+        <select id="fy" name="fiscal_year"><option value="">All fiscal years</option>
+          @foreach($fiscalYears as $year)<option value="{{ $year }}" @selected($filters['fiscal_year'] === (string) $year)>{{ $year }}</option>@endforeach
+        </select></div>
+      <div><label for="fp">SB member</label>
+        <select id="fp" name="published_by"><option value="">All SB members</option>
+          @foreach($publishers as $name)<option value="{{ $name }}" @selected($filters['published_by'] === $name)>{{ $name }}</option>@endforeach
+        </select></div>
+      <div><label for="fc">Category</label>
+        <select id="fc" name="category"><option value="">All categories</option>
+          @foreach($cats as $k => $c)@if($c['selectable'] ?? true)<option value="{{ $k }}" @selected($filters['category'] === $k)>{{ $c['label'] }}</option>@endif @endforeach
+        </select></div>
+      <div><label for="fs">Status</label>
+        <select id="fs" name="status"><option value="">All statuses</option>
+          @foreach(\App\Models\Ordinance::STATUSES as $s)<option @selected($filters['status'] === $s)>{{ $s }}</option>@endforeach
+        </select></div>
+      <div class="btns"><button class="btn primary" type="submit">Filter</button><a class="btn" href="{{ route('staff.ordinances.index') }}">Reset</a></div>
+    </form>
+  </div>
+</details>
 
 <section class="card flush mb">
   <div class="table-card-header ordinance-register-heading"><h2>Ordinance register</h2><p class="muted small">Showing <strong>{{ $ordinances->firstItem() ?? 0 }}–{{ $ordinances->lastItem() ?? 0 }}</strong> of <strong>{{ $ordinances->total() }}</strong> ordinances</p></div>
-  <div class="table-wrap ordinance-register-wrap">
+  <div class="table-wrap ordinance-register-wrap mobile-desktop-table">
     <table class="table ordinance-register-table">
       <colgroup>
         <col class="ordinance-number-column">
@@ -65,6 +70,24 @@
       @endforelse
       </tbody>
     </table>
+  </div>
+  <div class="mobile-card-list mobile-ordinance-cards">
+    @forelse($ordinances as $o)
+      <a class="mobile-record-card mobile-ordinance-card" href="{{ route('staff.ordinances.show', $o) }}">
+        <div class="mobile-record-card-top">
+          <strong class="mobile-record-reference">{{ $o->number }}</strong>
+          <span class="badge {{ $o->statusClass() }}{{ $o->status === 'Pending effectivity' ? ' is-pending-effectivity' : '' }}">{{ $o->status }}</span>
+        </div>
+        <h3 class="mobile-record-card-title">{{ $o->title }}</h3>
+        <div class="mobile-record-card-meta">
+          <span class="chip {{ $cats[$o->category]['cls'] ?? 'other' }}">{{ $cats[$o->category]['label'] ?? $o->category }}</span>
+          <span>FY {{ $o->enacted_on?->format('Y') ?? 'Not recorded' }}</span>
+        </div>
+        <span class="mobile-record-card-byline">Published by {{ $o->published_by ?: 'Not recorded' }}</span>
+      </a>
+    @empty
+      <p class="mobile-card-empty">No ordinances match your filters.</p>
+    @endforelse
   </div>
   @if($ordinances->hasPages())
     <nav class="ordinance-pagination" aria-label="Ordinance pages">

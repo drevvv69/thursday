@@ -2,12 +2,15 @@
 @extends('layouts.staff')
 @section('title', 'Barangay Detail')
 @section('crumb', 'Barangay detail')
+@section('crumb-parent', 'Barangay directory')
+@section('crumb-parent-url', route('staff.barangays.index'))
+@section('back-url', route('staff.barangays.index'))
+@section('back-label', 'Back to barangay directory')
 
 @section('content')
 @php
     $cats = config('concerns.categories');
 @endphp
-<x-back-link :href="route('staff.barangays.index')" label="Back to barangay directory" />
 <div class="page-head"><div><h1>{{ $name }}</h1><p>{{ $total }} concerns recorded • {{ $matched }} matched • {{ $unmatched }} unmatched</p></div></div>
 
 <div data-tabs data-initial="{{ $tab }}">
@@ -69,7 +72,7 @@
       <input type="hidden" name="tab" value="co">
       <div><label for="cs">Status</label>
         <select id="cs" name="status"><option value="">All statuses</option>
-          @foreach(['Needs review', 'Reviewed', 'Rejected', 'Unmatched', 'No ordinance found'] as $s)<option @selected($status === $s)>{{ $s }}</option>@endforeach
+          @foreach(['Needs review', 'Reviewed', 'Disapproved', 'Unmatched', 'No ordinance found'] as $s)<option @selected($status === $s)>{{ $s }}</option>@endforeach
         </select></div>
       <div class="btns"><button class="btn primary" type="submit">Filter</button><a class="btn" href="{{ route('staff.barangays.show', [$name, 'tab' => 'co']) }}">Reset</a></div>
     </form>

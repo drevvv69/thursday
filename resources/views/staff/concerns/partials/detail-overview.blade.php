@@ -11,6 +11,9 @@
     $coordinates = $concern->latitude !== null && $concern->longitude !== null
         ? number_format((float) $concern->latitude, 4, '.', '').', '.number_format((float) $concern->longitude, 4, '.', '')
         : null;
+    if ($coordinates) {
+        $mapLocation = preg_replace('/\s*\(map pin:\s*[-\d.]+\s*,\s*[-\d.]+\)\s*$/i', '', $mapLocation);
+    }
     $reviewerLabels = collect($primaryReviewers)->map(fn ($reviewer) => str_contains($reviewer, 'MENRO')
         ? 'MENRO'
         : (str_starts_with($reviewer, 'Committee on Environmental Protection')
@@ -18,7 +21,7 @@
             : $reviewer));
 @endphp
 
-<x-back-link :href="route('staff.concerns.index')" label="Back to all concerns" />
+
 
 <section class="card staff-detail-card">
   <div class="staff-detail-topline">

@@ -17,7 +17,7 @@
         </div>
 
         <div class="split-callout">
-            Staff and Admin: use your registered official email address.
+            SB Members and Administrators: use your registered official email address.
         </div>
 
         <button type="submit" class="split-btn split-btn-navy">Send verification code</button>
@@ -86,7 +86,7 @@
     <p class="split-eyebrow">PASSWORD RECOVERY</p>
     <h1 class="split-heading">Password updated</h1>
     <p class="split-lead">Your password has been changed. You can now sign in with your new credentials.</p>
-    <a href="{{ route('login') }}" class="split-btn split-btn-navy">Back to sign in</a>
+    <a href="{{ route('login') }}" class="split-back-link">Back to sign in</a>
 @endif
 @endsection
 @push('scripts')

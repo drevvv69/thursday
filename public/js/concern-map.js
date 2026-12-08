@@ -11,6 +11,7 @@
       !longitudeInput || !locationInput || !barangaySelect) return;
 
   const victoriaCenter = [13.177, 121.278];
+  const initialMapMessage = "Select a barangay to center the map and set a starting pin, then click or drag the pin to the exact location inside Victoria.";
   let map;
   let marker;
   let mapInitialization;
@@ -301,6 +302,9 @@
       setMessage("The map could not load. Check your connection and retry.", true);
       return false;
     }).then(function (initialized) {
+      if (initialized && message.textContent === "Loading map...") {
+        setMessage(initialMapMessage);
+      }
       mapInitialization = null;
       return initialized;
     });

@@ -8,11 +8,13 @@ use App\Models\Committee;
 use App\Models\User;
 use App\Models\AuditLog;
 use App\Services\AuditLogger;
+use App\Services\ViolationStrikeManager;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Support\Carbon;
 use App\Support\PasswordPolicy;
 use App\Support\PsnFormatter;
 use App\Support\TemporaryPasswordGenerator;
@@ -92,6 +94,7 @@ class MemberController extends Controller
         $prepared = [];
         $seenEmails = [];
         $seenIds = [];
+        $seenCitizenIdentities = [];
         foreach ($rows as $item) {
             $row = $item['data'];
             $line = $item['line'];
@@ -129,7 +132,10 @@ class MemberController extends Controller
             $seenIds[$idKey] = true;
 
             $mappedRole = $role === 'sb' ? 'sb_member' : 'citizen';
-            $existingUser = User::withTrashed()->whereRaw('LOWER(email) = ?', [$email])->first();
+            $existingUser = User::withTrashed()->whereRaw('LOWER(TRIM(email)) = ?', [$email])->first();
+            if ($existingUser && $existingUser->status === User::STATUS_SUSPENDED) {
+                return back()->withErrors(['account_import' => "CSV row {$line}: ".$this->suspendedCitizenWarning($existingUser)]);
+            }
             if ($existingUser && $existingUser->trashed()) {
                 return back()->withErrors(['account_import' => "CSV row {$line}: the email belongs to a deleted account."]);
             }
@@ -137,21 +143,41 @@ class MemberController extends Controller
                 return back()->withErrors(['account_import' => "CSV row {$line}: the email is already assigned to a different role."]);
             }
 
-            $existingIdUser = User::withTrashed()->whereRaw('LOWER(id_number) = ?', [$idKey])->first();
+            $existingIdUser = User::withTrashed()->whereRaw('LOWER(TRIM(id_number)) = ?', [$idKey])->first();
+            if ($existingIdUser && $existingIdUser->status === User::STATUS_SUSPENDED) {
+                return back()->withErrors(['account_import' => "CSV row {$line}: ".$this->suspendedCitizenWarning($existingIdUser)]);
+            }
             if ($existingIdUser && (! $existingUser || $existingIdUser->id !== $existingUser->id)) {
                 return back()->withErrors(['account_import' => "CSV row {$line}: the ID number is already assigned to another account."]);
             }
 
-            $firstName = Str::before($name, ' ');
+            if ($mappedRole === 'citizen') {
+                $identityKey = $this->citizenIdentityKey($name, $birthdate);
+                if (isset($seenCitizenIdentities[$identityKey])) {
+                    return back()->withErrors(['account_import' => "CSV row {$line}: this citizen's first name, last name, and birthdate are duplicated in this file."]);
+                }
+                $seenCitizenIdentities[$identityKey] = true;
+
+                $identityMatch = $this->findCitizenIdentity($name, $birthdate, $existingUser?->id);
+                if ($identityMatch?->status === User::STATUS_SUSPENDED) {
+                    return back()->withErrors(['account_import' => "CSV row {$line}: ".$this->suspendedCitizenWarning($identityMatch)]);
+                }
+                if ($identityMatch) {
+                    return back()->withErrors(['account_import' => "CSV row {$line}: another citizen account already uses this first name, last name, and birthdate."]);
+                }
+            }
+
+            $barangayId = $barangay !== null ? (int) Barangay::query()->where('name', $barangay)->value('id') : null;
+            [$firstName, $lastName] = $this->nameParts($name);
             $prepared[] = [
                 'line' => $line,
                 'id_number' => $idNumber,
                 'name' => $name,
                 'first_name' => $firstName,
-                'last_name' => trim(substr($name, strlen($firstName))),
+                'last_name' => $lastName,
                 'email' => $email,
                 'birthdate' => $birthdate,
-                'barangay_id' => $barangay !== null ? Barangay::query()->where('name', $barangay)->value('id') : null,
+                'barangay_id' => $barangayId,
                 'role' => $mappedRole,
                 'existing_user_id' => $existingUser?->id,
             ];
@@ -161,11 +187,46 @@ class MemberController extends Controller
             $added = 0;
             $updated = 0;
             foreach ($prepared as $account) {
+                $idMatch = User::withTrashed()
+                    ->whereRaw('LOWER(TRIM(id_number)) = ?', [mb_strtolower(trim($account['id_number']))])
+                    ->lockForUpdate()
+                    ->first();
+                if ($idMatch && (int) $idMatch->id !== (int) $account['existing_user_id']) {
+                    if ($idMatch->status === User::STATUS_SUSPENDED) {
+                        throw ValidationException::withMessages([
+                            'account_import' => "CSV row {$account['line']}: ".$this->suspendedCitizenWarning($idMatch),
+                        ]);
+                    }
+                    throw ValidationException::withMessages([
+                        'account_import' => "CSV row {$account['line']}: the Citizen ID or account ID is already assigned to another account.",
+                    ]);
+                }
+
                 if ($account['existing_user_id'] !== null) {
-                    $user = User::query()->whereKey($account['existing_user_id'])->first();
+                    $user = User::query()->whereKey($account['existing_user_id'])->lockForUpdate()->first();
                     if (! $user || $user->role !== $account['role']) {
                         throw ValidationException::withMessages([
                             'account_import' => "CSV row {$account['line']}: the existing account changed during import. Please upload the CSV again.",
+                        ]);
+                    }
+                    if ($user->status === User::STATUS_SUSPENDED) {
+                        throw ValidationException::withMessages([
+                            'account_import' => "CSV row {$account['line']}: ".$this->suspendedCitizenWarning($user),
+                        ]);
+                    }
+                    $identityMatch = $account['role'] === 'citizen' ? $this->findCitizenIdentity(
+                        $account['name'],
+                        $account['birthdate'],
+                        $user->id,
+                    ) : null;
+                    if ($identityMatch?->status === User::STATUS_SUSPENDED) {
+                        throw ValidationException::withMessages([
+                            'account_import' => "CSV row {$account['line']}: ".$this->suspendedCitizenWarning($identityMatch),
+                        ]);
+                    }
+                    if ($identityMatch) {
+                        throw ValidationException::withMessages([
+                            'account_import' => "CSV row {$account['line']}: another citizen account already uses this first name, last name, and birthdate.",
                         ]);
                     }
 
@@ -178,7 +239,7 @@ class MemberController extends Controller
                     $alreadyActivated = $user->status === User::STATUS_ACTIVE
                         || $user->is_activated
                         || $user->email_verified_at !== null;
-                    if ($user->status !== User::STATUS_INACTIVE) {
+                    if (! in_array($user->status, [User::STATUS_INACTIVE, User::STATUS_SUSPENDED], true)) {
                         if ($alreadyActivated) {
                             $profile += [
                                 'is_active' => true,
@@ -208,6 +269,36 @@ class MemberController extends Controller
                     AuditLogger::security('Master list account updated', $user->username);
                     $updated++;
                     continue;
+                }
+
+                $emailMatch = User::withTrashed()
+                    ->whereRaw('LOWER(TRIM(email)) = ?', [$account['email']])
+                    ->lockForUpdate()
+                    ->first();
+                if ($emailMatch?->status === User::STATUS_SUSPENDED) {
+                    throw ValidationException::withMessages([
+                        'account_import' => "CSV row {$account['line']}: ".$this->suspendedCitizenWarning($emailMatch),
+                    ]);
+                }
+                if ($emailMatch) {
+                    throw ValidationException::withMessages([
+                        'account_import' => "CSV row {$account['line']}: the email is already assigned to another account.",
+                    ]);
+                }
+
+                $identityMatch = $account['role'] === 'citizen' ? $this->findCitizenIdentity(
+                    $account['name'],
+                    $account['birthdate'],
+                ) : null;
+                if ($identityMatch?->status === User::STATUS_SUSPENDED) {
+                    throw ValidationException::withMessages([
+                        'account_import' => "CSV row {$account['line']}: ".$this->suspendedCitizenWarning($identityMatch),
+                    ]);
+                }
+                if ($identityMatch) {
+                    throw ValidationException::withMessages([
+                        'account_import' => "CSV row {$account['line']}: another citizen account already uses this first name, last name, and birthdate.",
+                    ]);
                 }
 
                 $username = $this->usernameFor($account['email']);
@@ -245,9 +336,9 @@ class MemberController extends Controller
         $request->merge(['email' => strtolower(trim((string) $request->input('email', '')))]);
         $data = $request->validate([
             'role' => ['required', Rule::in(['citizen', 'sb'])],
-            'id_number' => ['required', 'string', 'max:60', 'unique:users,id_number'],
+            'id_number' => ['required', 'string', 'max:60'],
             'full_name' => ['required', 'string', 'max:120'],
-            'email' => ['required', 'email', 'max:190', 'unique:users,email'],
+            'email' => ['required', 'email', 'max:190'],
             'birthdate' => ['required', 'date', 'before:today'],
             'barangay' => [
                 $request->input('role') === 'citizen' ? 'required' : 'nullable',
@@ -257,31 +348,105 @@ class MemberController extends Controller
             ],
         ]);
 
+        $emailMatch = User::withTrashed()->whereRaw('LOWER(TRIM(email)) = ?', [$data['email']])->first();
+        $idMatch = User::withTrashed()->whereRaw('LOWER(TRIM(id_number)) = ?', [mb_strtolower(trim($data['id_number']))])->first();
+        $identityMatch = $data['role'] === 'citizen'
+            ? $this->findCitizenIdentity($data['full_name'], $data['birthdate'])
+            : null;
+
+        foreach ([$emailMatch, $idMatch, $identityMatch] as $matchedUser) {
+            if ($matchedUser?->status === User::STATUS_SUSPENDED) {
+                return back()->withErrors([
+                    'full_name' => $this->suspendedCitizenWarning($matchedUser),
+                ])->withInput();
+            }
+        }
+
+        if ($emailMatch) {
+            return back()->withErrors([
+                'email' => 'An account already exists with this email address.',
+            ])->withInput();
+        }
+        if ($idMatch) {
+            return back()->withErrors([
+                'id_number' => 'This Citizen ID or account ID is already assigned to an existing account.',
+            ])->withInput();
+        }
+        if ($identityMatch) {
+            return back()->withErrors([
+                'full_name' => 'A citizen account already exists with this first name, last name, and birthdate.',
+            ])->withInput();
+        }
+
+        $barangayId = ! empty($data['barangay'])
+            ? (int) Barangay::query()->where('name', $data['barangay'])->value('id')
+            : null;
+
         $name = trim($data['full_name']);
-        $firstName = Str::before($name, ' ');
+        [$firstName, $lastName] = $this->nameParts($name);
         $role = $data['role'] === 'sb' ? 'sb_member' : 'citizen';
-        $username = $this->usernameFor($data['email']);
-        $user = new User([
-            'name' => $name,
-            'first_name' => $firstName,
-            'last_name' => trim(substr($name, strlen($firstName))),
-            'username' => $username,
-            'email' => $data['email'],
-            'id_number' => $data['id_number'],
-            'birthdate' => $data['birthdate'],
-            'barangay_id' => ! empty($data['barangay'])
-                ? Barangay::query()->where('name', $data['barangay'])->value('id')
-                : null,
-            'password' => Hash::make(TemporaryPasswordGenerator::generate($data['id_number'], $data['birthdate'])),
-            'must_change_password' => true,
-            'is_victoria_masterlist' => $role === 'citizen',
-            'is_active' => false,
-            'is_activated' => false,
-            'email_verified_at' => null,
-            'status' => User::STATUS_PENDING,
-            'role' => $role,
-        ]);
-        $user->save();
+        $email = mb_strtolower(trim($data['email']));
+        $idNumber = trim($data['id_number']);
+        $user = DB::transaction(function () use ($data, $name, $firstName, $lastName, $role, $barangayId, $email, $idNumber) {
+            $emailMatch = User::withTrashed()
+                ->whereRaw('LOWER(TRIM(email)) = ?', [$email])
+                ->lockForUpdate()
+                ->first();
+            $idMatch = User::withTrashed()
+                ->whereRaw('LOWER(TRIM(id_number)) = ?', [mb_strtolower($idNumber)])
+                ->lockForUpdate()
+                ->first();
+            $identityMatch = $data['role'] === 'citizen'
+                ? $this->findCitizenIdentity($data['full_name'], $data['birthdate'])
+                : null;
+
+            foreach ([$emailMatch, $idMatch, $identityMatch] as $matchedUser) {
+                if ($matchedUser?->status === User::STATUS_SUSPENDED) {
+                    throw ValidationException::withMessages([
+                        'full_name' => $this->suspendedCitizenWarning($matchedUser),
+                    ]);
+                }
+            }
+
+            if ($emailMatch) {
+                throw ValidationException::withMessages([
+                    'email' => 'An account already exists with this email address.',
+                ]);
+            }
+            if ($idMatch) {
+                throw ValidationException::withMessages([
+                    'id_number' => 'This Citizen ID or account ID is already assigned to an existing account.',
+                ]);
+            }
+            if ($identityMatch) {
+                throw ValidationException::withMessages([
+                    'full_name' => 'A citizen account already exists with this first name, last name, and birthdate.',
+                ]);
+            }
+
+            $user = new User([
+                'name' => $name,
+                'first_name' => $firstName,
+                'last_name' => $lastName,
+                'username' => $this->usernameFor($email),
+                'email' => $email,
+                'id_number' => $idNumber,
+                'birthdate' => $data['birthdate'],
+                'barangay_id' => $barangayId,
+                'password' => Hash::make(TemporaryPasswordGenerator::generate($idNumber, $data['birthdate'])),
+                'must_change_password' => true,
+                'is_victoria_masterlist' => $role === 'citizen',
+                'is_active' => false,
+                'is_activated' => false,
+                'email_verified_at' => null,
+                'status' => User::STATUS_PENDING,
+                'role' => $role,
+            ]);
+            $user->save();
+
+            return $user;
+        });
+        $username = $user->username;
 
         AuditLogger::security('Master list account created', $username.' · '.$role);
 
@@ -302,6 +467,59 @@ class MemberController extends Controller
         }
 
         return $username;
+    }
+
+    private function findCitizenIdentity(string $name, string $birthdate, ?int $exceptUserId = null): ?User
+    {
+        [$firstName, $lastName] = $this->nameParts($name);
+        $normalizedName = $this->normalizedFullName($firstName, $lastName);
+        $normalizedBirthdate = Carbon::parse($birthdate)->toDateString();
+
+        return User::withTrashed()
+            ->where('role', 'citizen')
+            ->whereDate('birthdate', $normalizedBirthdate)
+            ->when($exceptUserId !== null, fn ($query) => $query->where('id', '!=', $exceptUserId))
+            ->lockForUpdate()
+            ->get(['id', 'name', 'first_name', 'last_name', 'birthdate', 'email', 'id_number', 'status'])
+            ->first(function (User $user) use ($normalizedName) {
+                $firstName = trim((string) $user->first_name);
+                $lastName = trim((string) $user->last_name);
+                if ($firstName === '' || $lastName === '') {
+                    [$firstName, $lastName] = $this->nameParts($user->name);
+                }
+
+                return $this->normalizedFullName($firstName, $lastName) === $normalizedName;
+            });
+    }
+
+    private function citizenIdentityKey(string $name, string $birthdate): string
+    {
+        [$firstName, $lastName] = $this->nameParts($name);
+
+        return implode('|', [
+            $this->normalizedFullName($firstName, $lastName),
+            Carbon::parse($birthdate)->toDateString(),
+        ]);
+    }
+
+    private function nameParts(string $name): array
+    {
+        $name = Str::squish($name);
+        $firstName = Str::before($name, ' ');
+
+        return [$firstName, trim(substr($name, strlen($firstName)))];
+    }
+
+    private function normalizedFullName(string $firstName, string $lastName): string
+    {
+        return mb_strtolower(Str::squish($firstName.' '.$lastName));
+    }
+
+    private function suspendedCitizenWarning(User $user): string
+    {
+        $citizenId = filled($user->id_number) ? $user->id_number : 'Unavailable';
+
+        return "A matching citizen account is currently suspended. Citizen ID: {$citizenId}. Status: Suspended (active suspension).";
     }
 
     public function update(Request $request, User $member)
@@ -465,10 +683,17 @@ class MemberController extends Controller
         return null;
     }
 
-    public function toggle(Request $request, User $member)
+    public function toggle(Request $request, User $member, ViolationStrikeManager $strikeManager)
     {
         if ($member->isAdmin() && $member->id === $request->user()->id) {
             return back()->withErrors(['members'=>'You cannot deactivate or reactivate your own administrator account.']);
+        }
+        if ($member->role === 'citizen' && $strikeManager->activeCount($member) >= 3) {
+            $strikeManager->reconcile($member, (int) $member->violation_count);
+            return back()->withErrors(['members' => 'This citizen is suspended at strike 3 and cannot be reactivated. Dismiss a violation to review the account state.']);
+        }
+        if ($member->status === User::STATUS_SUSPENDED) {
+            return back()->withErrors(['members' => 'A strike suspension can only be lifted by dismissing a violation record.']);
         }
         $deactivate = $member->status !== User::STATUS_INACTIVE;
         $alreadyActivated = $member->is_activated || $member->email_verified_at !== null;
@@ -532,7 +757,7 @@ class MemberController extends Controller
                 }
             }))
             ->when($role && in_array($role,['citizen','sb_member','admin'],true), fn ($query) => $query->where('role',$role))
-            ->when($status && in_array($status,[User::STATUS_ACTIVE, User::STATUS_PENDING, User::STATUS_INACTIVE],true), fn ($query) => $query->where('status',$status))
+            ->when($status && in_array($status,[User::STATUS_ACTIVE, User::STATUS_PENDING, User::STATUS_INACTIVE, User::STATUS_SUSPENDED],true), fn ($query) => $query->where('status',$status))
             ->orderByDesc('is_active')->orderBy('name')->get();
         return view('admin.members', [
             'members' => $members,

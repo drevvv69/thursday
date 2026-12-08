@@ -53,7 +53,7 @@ class AuthController extends Controller
         $firstName = mb_strtolower(trim($data['first_name']));
         $lastName = mb_strtolower(trim($data['last_name']));
 
-        $user = User::query()
+        $matchingUsers = User::query()
             ->where('role', 'citizen')
             ->where('is_victoria_masterlist', true)
             ->whereNotNull('id_number')
@@ -62,7 +62,11 @@ class AuthController extends Controller
             ->whereRaw('LOWER(TRIM(last_name)) = ?', [$lastName])
             ->whereDate('birthdate', $data['birthdate'])
             ->whereHas('barangay', fn ($query) => $query->where('name', $data['barangay']))
-            ->first();
+            ->get();
+        $hasSuspendedMatch = $matchingUsers->contains(
+            fn (User $candidate) => $candidate->status === User::STATUS_SUSPENDED
+        );
+        $user = $hasSuspendedMatch ? null : $matchingUsers->first();
 
         if ($user) {
             try {
@@ -99,7 +103,12 @@ class AuthController extends Controller
         $normalizedEmail = mb_strtolower($email);
         $verifiedUser = DB::transaction(function () use ($user, $email, $normalizedEmail) {
             $lockedUser = User::query()->lockForUpdate()->findOrFail($user->id);
-            if ($lockedUser->role !== 'citizen' || ! $lockedUser->is_victoria_masterlist || blank($lockedUser->id_number)) {
+            if (
+                $lockedUser->role !== 'citizen'
+                || ! $lockedUser->is_victoria_masterlist
+                || blank($lockedUser->id_number)
+                || $lockedUser->status === User::STATUS_SUSPENDED
+            ) {
                 return null;
             }
 
@@ -152,6 +161,7 @@ class AuthController extends Controller
             filter_var($email, FILTER_VALIDATE_EMAIL)
                 && $user->role === 'citizen'
                 && $user->is_victoria_masterlist
+                && $user->status !== User::STATUS_SUSPENDED
                 && filled($user->id_number),
             404
         );
@@ -197,6 +207,31 @@ class AuthController extends Controller
                 ->withErrors([
                     'identifier' => 'Your account has been deactivated. Please contact the Municipal Hall.',
                 ]);
+        }
+
+        if ($user->status === User::STATUS_SUSPENDED) {
+            if ($user->role !== 'citizen' || ! $user->is_victoria_masterlist) {
+                return back()
+                    ->withInput($request->only('identifier', 'remember'))
+                    ->withErrors([
+                        'identifier' => 'This account is suspended. Please contact the Municipal Hall.',
+                    ]);
+            }
+
+            $request->session()->forget([
+                'staff_verification_user_id',
+                'password_reset',
+                'pending_activation_user_id',
+                'pending_activation_remember',
+                'url.intended',
+            ]);
+            $request->session()->regenerate();
+            Auth::login($user, $request->boolean('remember'));
+            $request->session()->regenerate();
+            $user->forceFill(['last_login_at' => now()])->save();
+            AuditLogger::activity('Signed in', 'Suspended account access notice', $user);
+
+            return redirect()->route('citizen.suspended');
         }
 
         if (! in_array($user->role, ['admin', 'sb_member', 'citizen'], true)) {
@@ -339,17 +374,35 @@ class AuthController extends Controller
             ]);
         }
 
-        $user->forceFill([
-            'password' => Hash::make($data['password']),
-            'password_changed_at' => now(),
-            'must_change_password' => false,
-            'is_active' => true,
-            'is_activated' => true,
-            'email_verified_at' => now(),
-            'verified_at' => now(),
-            'last_login_at' => now(),
-            'status' => User::STATUS_ACTIVE,
-        ])->save();
+        $activatedUser = DB::transaction(function () use ($user, $data) {
+            $lockedUser = User::query()->lockForUpdate()->find($user->id);
+            if (
+                ! $lockedUser
+                || $lockedUser->status !== User::STATUS_PENDING
+                || ! in_array($lockedUser->role, ['sb_member', 'citizen'], true)
+                || ($lockedUser->role === 'citizen' && ! $lockedUser->is_victoria_masterlist)
+            ) {
+                return null;
+            }
+
+            $lockedUser->forceFill([
+                'password' => Hash::make($data['password']),
+                'password_changed_at' => now(),
+                'must_change_password' => false,
+                'is_active' => true,
+                'is_activated' => true,
+                'email_verified_at' => now(),
+                'verified_at' => now(),
+                'last_login_at' => now(),
+                'status' => User::STATUS_ACTIVE,
+            ])->save();
+
+            return $lockedUser;
+        });
+        if (! $activatedUser) {
+            return $this->forgetPendingActivation($request);
+        }
+        $user = $activatedUser;
 
         $remember = (bool) $request->session()->pull('pending_activation_remember', false);
         $openConcernForm = $request->session()->pull('guest_action_after_login') === 'submit-concern'

@@ -1,4 +1,4 @@
-{{-- Community overview: stats, filters, map, chart and a table per barangay. --}}
+{{-- Community overview: key stats, filters, and focused visual reports. --}}
 @extends('layouts.staff')
 @section('title', 'Dashboard')
 @section('heading', 'Dashboard')
@@ -13,13 +13,43 @@
 @endpush
 
 @section('content')
-{{-- Stat cards --}}
-<div class="stats dashboard-stats">
-  <a class="stat" href="{{ route('staff.concerns.index') }}" title="View all concerns"><span>Total concerns</span><b>{{ number_format($total) }}</b></a>
-  <a class="stat" href="{{ route('staff.concerns.index',['status'=>'Reviewed']) }}" title="View reviewed concerns"><span>Matched</span><b>{{ number_format($matched) }}</b></a>
-  <a class="stat" href="{{ route('staff.concerns.index',['status'=>'Needs review']) }}" title="View concerns needing review"><span>Pending</span><b>{{ number_format($pending) }}</b></a>
-  <a class="stat" href="{{ route('staff.recurring') }}" title="View recurring issues"><span>Recurring issues</span><b>{{ $recurring }}</b></a>
-  <a class="stat" href="{{ route('staff.ordinances.index') }}" title="View flagged ordinances"><span>Ordinances flagged</span><b>{{ $flagged }}</b></a>
+{{-- Key indicators --}}
+<div class="stats dashboard-stats civic-kpi-grid civic-kpi-grid--five">
+  <a class="stat dashboard-stat civic-kpi civic-kpi-primary" href="{{ route('staff.concerns.index') }}" title="View all concerns">
+    <div class="dashboard-stat-copy civic-kpi-copy">
+      <span class="civic-kpi-label">Total concerns</span>
+      <b class="civic-kpi-value">{{ number_format($total) }}</b>
+    </div>
+    <span class="civic-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 3h8l4 4v14H7z"/><path d="M15 3v5h5M4 7v14h3M10 12h6M10 16h6"/></svg></span>
+  </a>
+  <a class="stat dashboard-stat civic-kpi civic-kpi-secondary" href="{{ route('staff.concerns.index',['status'=>'Reviewed']) }}" title="View reviewed concerns">
+    <div class="dashboard-stat-copy civic-kpi-copy">
+      <span class="civic-kpi-label">Matched</span>
+      <b class="civic-kpi-value">{{ number_format($matched) }}</b>
+    </div>
+    <span class="civic-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span>
+  </a>
+  <a class="stat dashboard-stat civic-kpi civic-kpi-secondary" href="{{ route('staff.concerns.index',['status'=>'Needs review']) }}" title="View concerns needing review">
+    <div class="dashboard-stat-copy civic-kpi-copy">
+      <span class="civic-kpi-label">Pending</span>
+      <b class="civic-kpi-value">{{ number_format($pending) }}</b>
+    </div>
+    <span class="civic-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg></span>
+  </a>
+  <a class="stat dashboard-stat civic-kpi civic-kpi-secondary" href="{{ route('staff.recurring') }}" title="View recurring issues">
+    <div class="dashboard-stat-copy civic-kpi-copy">
+      <span class="civic-kpi-label">Recurring issues</span>
+      <b class="civic-kpi-value">{{ $recurring }}</b>
+    </div>
+    <span class="civic-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 17 9 12l4 3 7-8"/><path d="M15 7h5v5"/></svg></span>
+  </a>
+  <a class="stat dashboard-stat civic-kpi civic-kpi-secondary" href="{{ route('staff.ordinances.index') }}" title="View flagged ordinances">
+    <div class="dashboard-stat-copy civic-kpi-copy">
+      <span class="civic-kpi-label">Ordinances flagged</span>
+      <b class="civic-kpi-value">{{ $flagged }}</b>
+    </div>
+    <span class="civic-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v5h5M9 13h7M9 17h7"/></svg></span>
+  </a>
 </div>
 
 {{-- Filters (the page reloads with the chosen values) --}}
@@ -43,58 +73,77 @@
   <div class="btns"><button class="btn primary" type="submit">Apply filters</button><a class="btn" href="{{ route('staff.dashboard') }}">Reset</a></div>
 </form>
 
-{{-- Interactive marker map: barangays and exact concern locations. --}}
-<section class="card mb">
-  <h2>Citizen-submitted concerns</h2>
-  <p class="muted small">Markers show submitted concerns with saved coordinates. Barangay and category filters apply; the date range does not. Drag, zoom or select a marker to see details.</p>
-  <div class="heat-wrap">
-    <div class="map-tools map-toolbar">
-      <div class="map-toggles" aria-label="Map layers">
-        <label><input id="toggleHeatmap" type="checkbox" checked> Show heatmap</label>
-        <label><input id="toggleRecurring" type="checkbox" checked> Show recurring issue markers</label>
+<div class="dashboard-visual-grid">
+  {{-- Interactive marker map: barangays and exact concern locations. --}}
+  <section class="card dashboard-panel dashboard-panel-heatmap">
+    <h2>Citizen-submitted concerns heatmap</h2>
+    <p class="muted small">Markers show submitted concerns with saved coordinates. Barangay and category filters apply; the date range does not.</p>
+    <div class="heat-wrap">
+      <div class="map-tools map-toolbar">
+        <div class="map-toggles" aria-label="Map layers">
+          <label><input id="toggleHeatmap" type="checkbox" checked> Show heatmap</label>
+          <label><input id="toggleRecurring" type="checkbox" checked> Show recurring issue markers</label>
+        </div>
+        <div class="map-legend" aria-label="Map legend">
+          <div class="map-legend-row"><span class="heatmap-gradient" aria-hidden="true"></span><span><b>Heatmap intensity</b> · Low → High concentration of reports</span></div>
+          <div class="map-legend-row"><span class="map-marker-swatch recurring" aria-hidden="true"></span><span><b>Recurring issue</b> · Reported across multiple months</span></div>
+          <div class="map-legend-row"><span class="map-marker-swatch standard" aria-hidden="true"></span><span><b>Standard concern</b> · Blue / amber marker</span></div>
+        </div>
       </div>
-      <div class="map-legend" aria-label="Map legend">
-        <div class="map-legend-row"><span class="heatmap-gradient" aria-hidden="true"></span><span><b>Heatmap intensity</b> · Low → High concentration of reports</span></div>
-        <div class="map-legend-row"><span class="map-marker-swatch recurring" aria-hidden="true"></span><span><b>Recurring issue</b> · Reported across multiple months</span></div>
-        <div class="map-legend-row"><span class="map-marker-swatch standard" aria-hidden="true"></span><span><b>Standard concern</b> · Blue / amber marker</span></div>
+      <p class="muted small" id="mapStatus" role="status" aria-live="polite">Loading map markers...</p>
+      <div class="map" id="overview-map" role="region" aria-label="Interactive map of concern locations" aria-live="polite"></div>
+      <button class="btn" id="mapRetry" type="button" hidden>Retry map</button>
+    </div>
+  </section>
+
+  <section class="card dashboard-panel dashboard-panel-coverage">
+    <h2>Ordinance Match Coverage</h2>
+    <p class="muted small">Coverage for the selected date range. Disapproved concerns are excluded.</p>
+    <div class="dashboard-chart-box dashboard-coverage-chart">
+      <canvas id="coverageChart" aria-label="Doughnut chart of ordinance match coverage" role="img"></canvas>
+      <div class="dashboard-coverage-center" aria-hidden="true">
+        <strong>{{ $matchRate }}%</strong>
+        <span>Match Rate</span>
       </div>
     </div>
-    <p class="muted small" id="mapStatus" role="status" aria-live="polite">Loading map markers...</p>
-    <div class="map" id="overview-map" role="region" aria-label="Interactive map of concern locations" aria-live="polite"></div>
-    <button class="btn" id="mapRetry" type="button" hidden>Retry map</button>
-  </div>
-</section>
+    <div class="dashboard-coverage-legend" aria-label="Match coverage counts">
+      @foreach($coverage as $item)
+        <div class="dashboard-coverage-legend-item">
+          <span class="dashboard-coverage-legend-dot" aria-hidden="true"></span>
+          <span>{{ $item['label'] }}</span>
+          <strong>{{ number_format($item['count']) }}</strong>
+        </div>
+      @endforeach
+    </div>
+    <p class="muted small dashboard-chart-fallback" hidden>Chart could not load. Check your connection and retry.</p>
+  </section>
 
-{{-- Recent citizen reports matching the dashboard filters. --}}
-<section class="card mb">
-  <h2>Recent citizen reports</h2>
-  <p class="muted small">Latest 10 concerns matching the selected filters.</p>
-  @forelse($recentConcerns as $concern)
-    @php($status = $concern->staffStatus())
-    <a class="kv dashboard-report-row" href="{{ route('staff.concerns.show', $concern) }}">
-      <span class="dashboard-report-copy">
-        <b>{{ $concern->reference }}</b>
-        <span>{{ $concern->barangay }} · {{ $concern->submitted_at->format('j M Y, h:i A') }}</span>
-        @if($concern->title)<strong>{{ $concern->title }}</strong>@endif
-        <span>{{ \Illuminate\Support\Str::limit($concern->description, 160) }}</span>
-      </span>
-      <span class="dashboard-report-action">
-        <span class="badge {{ $status[1] }}">{{ $status[0] }}</span>
-        <span class="dashboard-report-chevron" aria-hidden="true">›</span>
-      </span>
-    </a>
-  @empty
-    <p class="muted small">No citizen reports match the selected filters.</p>
-  @endforelse
-</section>
+  <section class="card dashboard-panel dashboard-panel-trend">
+    <h2>Concerns Over Time — 6-Month Stacked Trend</h2>
+    <p class="muted small">Monthly reports over the last six calendar months{{ $barangay ? ' in '.$barangay : '' }}. A concern with multiple categories is counted in each; barangay and category filters apply, but the date range does not.</p>
+    <div class="dashboard-chart-box">
+      <canvas id="trendChart" aria-label="Six-month stacked bar chart of concerns by category" role="img"></canvas>
+    </div>
+    <p class="muted small dashboard-chart-fallback" hidden>Chart could not load. Check your connection and retry.</p>
+  </section>
 
-{{-- Chart: concerns per month by category --}}
-<section class="card">
-  <h2>Concerns over time, by category</h2>
-  <p class="muted small">Monthly concerns received{{ $barangay ? ' in '.$barangay : '' }}. A concern with several categories is counted in each. Click a legend item to hide a category.</p>
-  <div class="chart-box"><canvas id="chart" aria-label="Stacked bar chart of concerns per month by category" role="img"></canvas></div>
-  <p class="muted small" id="chartFallback" hidden>The chart could not load. <button type="button" class="btn" onclick="location.reload()">Retry</button></p>
-</section>
+  <section class="card dashboard-panel dashboard-panel-top">
+    <div class="dashboard-panel-heading">
+      <div>
+        <h2>Top Affected</h2>
+        <p class="muted small">Most reported locations or categories for the selected filters.</p>
+      </div>
+      <div class="dashboard-chart-tabs" role="tablist" aria-label="Top affected chart view">
+        <button class="dashboard-chart-tab active" type="button" role="tab" id="topBarangayTab" aria-selected="true" aria-controls="topAffectedChartPanel" data-top-chart-tab="barangay">By Barangay</button>
+        <button class="dashboard-chart-tab" type="button" role="tab" id="topCategoryTab" aria-selected="false" aria-controls="topAffectedChartPanel" data-top-chart-tab="category" tabindex="-1">By Category</button>
+      </div>
+    </div>
+    <div class="dashboard-chart-box" id="topAffectedChartPanel" role="tabpanel" aria-labelledby="topBarangayTab">
+      <canvas id="topAffectedChart" aria-label="Horizontal bar chart of top affected barangays" role="img"></canvas>
+    </div>
+    <p class="muted small dashboard-chart-fallback" hidden>Chart could not load. Check your connection and retry.</p>
+  </section>
+</div>
 @endsection
 
 @push('scripts')
@@ -104,7 +153,12 @@
 <script>
 const LABELS = @json($labels);
 const SERIES = @json($chart);
-const COLORS = { waste: "#2e9e6b", flood: "#3b78b8", health: "#d9577e", road: "#e0a02e", fire: "#d97706", other: "#8b7fc7" };
+const COVERAGE = @json($coverage);
+const TOP_BARANGAYS = @json($topBarangays);
+const TOP_CATEGORIES = @json($topCategories);
+const NAVY = "#0F294A";
+const NAVY_TONES = ["#0F294A", "#294360", "#435B73", "#5D7388", "#778B9D", "#91A2B0", "#AAB7C2"];
+const COVERAGE_COLORS = ["#10B981", "#F59E0B", "#EF4444"];
 const el = id => document.getElementById(id);
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -114,15 +168,112 @@ document.addEventListener("DOMContentLoaded", () => {
   initOverviewMap(mapUrl, "overview-map");
 });
 
-/* ---- chart (Chart.js) ---- */
-if (!window.Chart) { el("chartFallback").hidden = false; }
-else {
-  new Chart(el("chart"), {
+/* ---- dashboard charts ---- */
+if (!window.Chart) {
+  document.querySelectorAll(".dashboard-chart-fallback").forEach(fallback => { fallback.hidden = false; });
+} else {
+  new Chart(el("coverageChart"), {
+    type: "doughnut",
+    data: {
+      labels: COVERAGE.map(item => item.label),
+      datasets: [{
+        data: COVERAGE.map(item => item.count),
+        backgroundColor: COVERAGE_COLORS,
+        borderColor: "#fff",
+        borderWidth: 3
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: "68%",
+      plugins: { legend: { display: false } }
+    }
+  });
+
+  new Chart(el("trendChart"), {
     type: "bar",
-    data: { labels: LABELS, datasets: SERIES.map(s => ({ label: s.label, data: s.data, backgroundColor: COLORS[s.key] })) },
-    options: { responsive: true, maintainAspectRatio: false,
-      scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: "Concerns" } } },
-      plugins: { legend: { position: "bottom" } } }
+    data: {
+      labels: LABELS,
+      datasets: SERIES.map((series, index) => ({
+        label: series.label,
+        data: series.data,
+        backgroundColor: NAVY_TONES[index % NAVY_TONES.length],
+        borderRadius: 3,
+        maxBarThickness: 32,
+        stack: "concerns"
+      }))
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        x: { stacked: true, grid: { display: false } },
+        y: { stacked: true, beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: "Concerns" } }
+      },
+      plugins: { legend: { position: "bottom" } }
+    }
+  });
+
+  const topChartData = {
+    barangay: TOP_BARANGAYS,
+    category: TOP_CATEGORIES
+  };
+  const topChart = new Chart(el("topAffectedChart"), {
+    type: "bar",
+    data: {
+      labels: topChartData.barangay.map(item => item.label),
+      datasets: [{
+        label: "Concerns",
+        data: topChartData.barangay.map(item => item.total),
+        backgroundColor: NAVY,
+        borderRadius: 3,
+        maxBarThickness: 32
+      }]
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        x: { beginAtZero: true, ticks: { precision: 0 } },
+        y: {
+          grid: { display: false },
+          ticks: {
+            callback(value) {
+              const label = this.getLabelForValue(value);
+              return label.length > 24 ? label.slice(0, 21) + "…" : label;
+            }
+          }
+        }
+      },
+      plugins: { legend: { display: false } }
+    }
+  });
+
+  document.querySelectorAll("[data-top-chart-tab]").forEach(tab => {
+    tab.addEventListener("click", () => {
+      const selected = tab.dataset.topChartTab;
+      document.querySelectorAll("[data-top-chart-tab]").forEach(item => {
+        const active = item === tab;
+        item.classList.toggle("active", active);
+        item.setAttribute("aria-selected", active ? "true" : "false");
+        item.tabIndex = active ? 0 : -1;
+      });
+      topChart.data.labels = topChartData[selected].map(item => item.label);
+      topChart.data.datasets[0].data = topChartData[selected].map(item => item.total);
+      topChart.data.datasets[0].label = selected === "barangay" ? "Concerns" : "Category reports";
+      topChart.options.scales.y.ticks.callback = function (value) {
+        const label = this.getLabelForValue(value);
+        return label.length > 24 ? label.slice(0, 21) + "…" : label;
+      };
+      el("topAffectedChart").setAttribute(
+        "aria-label",
+        selected === "barangay" ? "Horizontal bar chart of top affected barangays" : "Horizontal bar chart of concerns by category"
+      );
+      el("topAffectedChartPanel").setAttribute("aria-labelledby", tab.id);
+      topChart.update();
+    });
   });
 }
 </script>

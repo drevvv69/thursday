@@ -4,6 +4,10 @@
 @section('heading', $concern->reference)
 @section('lead', 'Review concern information, supporting evidence, ordinance matches, and decision history.')
 @section('crumb', 'Concern detail')
+@section('crumb-parent', 'Assigned Concerns')
+@section('crumb-parent-url', route('staff.concerns.index'))
+@section('back-url', route('staff.concerns.index'))
+@section('back-label', 'Back to assigned concerns')
 
 @section('content')
 @php
@@ -26,7 +30,6 @@
       <section class="card staff-detail-card" data-panel="ordinances" id="concern-ordinances" role="tabpanel">
         <h2>Ordinances</h2>
         <p class="staff-detail-no-match">No matching ordinances were found.</p>
-        <p class="muted small">No ordinance in the current library matched this concern.</p>
       </section>
       <div data-panel="decision" id="concern-decision" role="tabpanel" hidden>
         <section class="card staff-detail-card">
@@ -46,7 +49,7 @@
               @unless($isEnvironmentConcern)
                 <form class="inline-form" method="POST" action="{{ route('staff.concerns.suggest', $concern) }}">@csrf<button class="btn primary" type="submit">Suggest new ordinance</button></form>
               @endunless
-              <button class="btn primary" type="button" data-open="link">{{ $isEnvironmentConcern ? 'Approve concern' : 'Manually link ordinance' }}</button>
+              <button class="btn {{ $isEnvironmentConcern ? 'primary' : 'outline' }}" type="button" data-open="link">{{ $isEnvironmentConcern ? 'Approve concern' : 'Manually link ordinance' }}</button>
               <button class="btn staff-detail-disapprove" type="button" data-open="{{ $isEnvironmentConcern ? 'disapproveConcern' : 'unmatchedConcern' }}">{{ $isEnvironmentConcern ? 'Disapprove concern' : 'Mark as unmatched' }}</button>
             </div>
           @elseif(! $canDecide)
@@ -75,12 +78,20 @@
       <div class="modal-head"><h2 id="lTitle">{{ $isEnvironmentConcern ? 'Approve concern' : 'Manually link ordinance' }}</h2><button type="button" data-close aria-label="Close">×</button></div>
       <p class="muted">Pick the ordinance that staff believe applies to this concern.</p>
       <label for="lOrd">Ordinance</label>
-      <select id="lOrd" name="ordinance_id">@foreach($ordinances as $o)<option value="{{ $o->id }}">{{ $o->title }}</option>@endforeach</select>
+      <select id="lOrd" name="ordinance_id" required @disabled($ordinances->isEmpty())>
+        <option value="">Select an active ordinance</option>
+        @foreach($ordinances as $o)
+          <option value="{{ $o->id }}" @selected(old('ordinance_id') == $o->id)>{{ $o->title }}</option>
+        @endforeach
+      </select>
+      @if($ordinances->isEmpty())
+        <p class="muted small" role="status">No active ordinances are available to apply to this concern.</p>
+      @endif
       <label for="lWhy">Message (optional)</label>
       <textarea id="lWhy" name="reason" maxlength="500" placeholder="Add a message for the citizen.">{{ old('reason') }}</textarea>
       <div class="modal-actions">
         <button class="btn" type="button" data-close>Cancel</button>
-        <button class="btn primary" type="submit">{{ $isEnvironmentConcern ? 'Approve concern' : 'Link ordinance' }}</button>
+        <button class="btn primary" type="submit" @disabled($ordinances->isEmpty())>{{ $isEnvironmentConcern ? 'Approve concern' : 'Link ordinance' }}</button>
       </div>
     </form>
   </div>

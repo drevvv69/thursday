@@ -1,9 +1,13 @@
-{{-- One concern with candidate ordinances: compare the text, then confirm, reject or reassign. --}}
+{{-- One concern with candidate ordinances: compare the text, then confirm, disapprove or reassign. --}}
 @extends('layouts.staff')
 @section('title', 'Concern Details')
 @section('heading', $concern->reference)
 @section('lead', 'Review concern information, supporting evidence, ordinance matches, and decision history.')
 @section('crumb', 'Concern detail')
+@section('crumb-parent', 'Assigned Concerns')
+@section('crumb-parent-url', route('staff.concerns.index'))
+@section('back-url', route('staff.concerns.index'))
+@section('back-label', 'Back to assigned concerns')
 
 @section('content')
 @php
@@ -56,7 +60,7 @@
         <section class="card staff-detail-card">
           <h2>{{ $isEnvironmentConcern ? 'Concern decision' : 'Staff decision' }}</h2>
           @if($decided)
-            <div class="callout {{ $concern->decision === 'confirmed' ? 'green' : 'red' }} mt"><b>{{ $isEnvironmentConcern ? ($concern->decision === 'confirmed' ? 'Concern approved' : 'Concern disapproved') : ($concern->decision === 'confirmed' ? 'Match confirmed' : 'Match rejected') }}</b>
+            <div class="callout {{ $concern->decision === 'confirmed' ? 'green' : 'red' }} mt"><b>{{ $concern->decision === 'confirmed' ? ($isEnvironmentConcern ? 'Concern approved' : 'Match confirmed') : 'Concern disapproved' }}</b>
               {{ $concern->matchedOrdinance ? $concern->matchedOrdinance->title.' • ' : '' }}{{ $concern->reviewed_at->format('j M Y, h:i A') }}{{ $canDecide && $concern->decision !== 'confirmed' ? '. You can still change the decision below.' : '.' }}</div>
           @endif
           @if($canDecide)
@@ -67,7 +71,7 @@
               <textarea id="note" name="note" maxlength="500" required placeholder="Add a message for the activity log">{{ old('note') }}</textarea>
               <div class="staff-detail-actions">
                 <button class="btn primary" type="submit" name="action" value="confirm" {{ $concern->decision==='confirmed'?'disabled':'' }}>{{ $concern->decision==='confirmed' ? ($isEnvironmentConcern ? 'Concern approved' : 'Match confirmed').' on '.($concern->match_confirmed_at?->format('j M Y') ?: 'a previous date') : ($isEnvironmentConcern ? 'Approve concern' : 'Confirm match') }}</button>
-                <button class="btn danger" type="button" data-open="disapproveConcern" {{ $decided ? 'disabled' : '' }}>{{ $isEnvironmentConcern ? 'Disapprove concern' : 'Reject' }}</button>
+                <button class="btn danger" type="button" data-open="disapproveConcern" {{ $decided ? 'disabled' : '' }}>Disapprove concern</button>
                 @unless($isEnvironmentConcern)<button class="btn outline" type="button" data-open="reassign">Reassign</button>@endunless
               </div>
             </form>

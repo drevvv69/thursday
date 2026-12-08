@@ -3,12 +3,17 @@ body.sb-member-portal .portal-mobile-brand {
   display: none;
 }
 
+@media (max-width: 767.98px) {
+  body.citizen-portal #locationMap.location-map {
+    height: 14rem;
+  }
+}
+
 @media (max-width: 768px) {
   body.citizen-portal .role-utility-bar,
   body.sb-member-portal .role-utility-bar {
-    position: sticky;
-    top: 0;
-    z-index: 120;
+    position: relative;
+    z-index: 40;
     display: flex;
     width: 100%;
     max-width: none;
@@ -16,8 +21,8 @@ body.sb-member-portal .portal-mobile-brand {
     justify-content: space-between;
     gap: 12px;
     padding: 10px 16px;
-    border-bottom: 1px solid #e5e7eb;
-    background: #fff;
+    border-bottom: 1px solid rgba(226,232,240,.8);
+    background: #EEF2F6;
     color: #334155;
   }
 
@@ -28,9 +33,9 @@ body.sb-member-portal .portal-mobile-brand {
     flex: 1 1 auto;
     margin: 0;
     overflow: hidden;
-    color: #fff;
+    color: #0f172a;
     font-size: 15px;
-    font-weight: 700;
+    font-weight: 600;
     line-height: 1.2;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -44,7 +49,7 @@ body.sb-member-portal .portal-mobile-brand {
     height: 38px;
     border-color: #cbd5e1;
     background: #fff;
-    color: #0B2A5B;
+    color: #0f294a;
   }
 
   body.citizen-portal .portal-mobile-brand,
@@ -79,7 +84,9 @@ body.sb-member-portal .portal-mobile-brand {
 
   body.citizen-portal .role-utility-bar .notification-menu-wrap>summary.notification-bell,
   body.sb-member-portal .role-utility-bar .notification-menu-wrap>summary.notification-bell {
-    color: #0B2A5B;
+    border: 1px solid #0f294a;
+    background: #0f294a;
+    color: #fff;
   }
 
   body.citizen-portal .role-utility-bar .account-menu-wrap.mobile-account-menu-hidden,
@@ -95,10 +102,10 @@ body.sb-member-portal .portal-mobile-brand {
     min-width: 38px;
     min-height: 38px;
     place-items: center;
-    border: 1px solid #e5e7eb;
+    border: 1px solid #0f294a;
     border-radius: 50%;
-    background: #f8fafc;
-    color: #0F2942;
+    background: #0f294a;
+    color: #fff;
   }
 
   body.citizen-portal .role-utility-bar .account-menu-btn span,
@@ -112,6 +119,9 @@ body.sb-member-portal .portal-mobile-brand {
     width: 100%;
     height: 100%;
     place-items: center;
+    border-radius: 50%;
+    background: #0f294a;
+    color: #fff;
     content: attr(data-initials);
     font-size: 12px;
     font-weight: 700;
@@ -135,9 +145,9 @@ body.sb-member-portal .portal-mobile-brand {
     flex-direction: column;
     padding: 18px 12px 14px;
     overflow: visible;
-    background: #0B2A5B;
+    background: #EEF2F6;
     box-shadow: 8px 0 28px rgba(0,0,0,.22);
-    color: #fff;
+    color: #0f294a;
     transform: translateX(-105%);
     transition: transform .25s ease;
   }
@@ -159,38 +169,40 @@ body.sb-member-portal .portal-mobile-brand {
     flex: 1 1 auto;
     flex-direction: column;
     align-items: stretch;
-    gap: 4px;
+    gap: 6px;
     overflow-x: hidden;
     overflow-y: auto;
-    padding: 0 0 10px;
+    padding: 12px 0 10px;
   }
 
   body.citizen-portal .role-sidebar-link,
   body.sb-member-portal .role-sidebar-link {
     width: 100%;
     min-width: 0;
-    min-height: 44px;
+    min-height: 52px;
     justify-content: flex-start;
     gap: 12px;
-    padding: 9px 12px;
-    border-radius: 10px;
-    color: rgba(255,255,255,.88);
-    font-size: 12px;
-    font-weight: 600;
+    padding: 10px 14px;
+    border-radius: 16px;
+    color: #475569;
+    font-size: 14px;
+    font-weight: 500;
     white-space: normal;
   }
 
   body.citizen-portal .role-sidebar-link:hover,
   body.sb-member-portal .role-sidebar-link:hover {
-    background: rgba(255,255,255,.09);
-    color: #fff;
+    background: rgba(226, 232, 240, .5);
+    color: #0f172a;
   }
 
   body.citizen-portal .role-sidebar-link.active,
   body.sb-member-portal .role-sidebar-link.active {
-    background: rgba(255,255,255,.14);
-    color: #fff;
-    font-weight: 700;
+    border-color: #cbd5e1;
+    background: #e2e8f0;
+    color: #0f294a;
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(15,23,42,.05);
   }
 
   body.citizen-portal .role-sidebar-icon,
@@ -212,7 +224,7 @@ body.sb-member-portal .portal-mobile-brand {
   html.sidebar-collapsed body.sb-member-portal .role-sidebar-link {
     justify-content: flex-start;
     gap: 12px;
-    padding: 9px 12px;
+    padding: 10px 14px;
   }
 
   html.sidebar-collapsed body.citizen-portal .role-sidebar-label,

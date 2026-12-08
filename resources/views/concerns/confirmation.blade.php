@@ -1,5 +1,10 @@
 @extends('layouts.citizen')
 @section('title', 'Concern Received')
+@section('crumb', 'Concern received')
+@section('crumb-parent', 'My concerns')
+@section('crumb-parent-url', route('citizen.dashboard'))
+@section('back-url', route('citizen.dashboard'))
+@section('back-label', 'Back to my concerns')
 
 @section('content')
 @php $cats = config('concerns.categories'); @endphp

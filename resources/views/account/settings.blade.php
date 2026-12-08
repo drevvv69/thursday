@@ -2,11 +2,9 @@
 @section('title', 'Account Settings')
 @section('heading', 'Account Settings')
 @section('lead', 'Manage your password, contact details, and account access.')
-
-@section('content')
-@php($pendingContact = session('account_contact_pending', []))
 @php
   $settingsDashboard = route($user->homeRoute());
+  $settingsParent = $user->role === 'citizen' ? 'My concerns' : 'Dashboard';
   $settingsBackUrl = request()->headers->has('referer')
       ? url()->previous($settingsDashboard)
       : $settingsDashboard;
@@ -16,13 +14,17 @@
       $settingsBackUrl = $settingsDashboard;
   }
 @endphp
+@section('crumb-parent', $settingsParent)
+@section('crumb-parent-url', $settingsDashboard)
+@section('back-url', $settingsBackUrl)
+@section('back-label', 'Back')
+
+@section('content')
+@php($pendingContact = session('account_contact_pending', []))
 <style>
   .settings-container{max-width:64rem;margin:0 auto}
-  .settings-page-heading{display:flex;align-items:center;gap:12px;margin:0 0 8px}
+  .settings-page-heading{margin:0 0 8px}
   .settings-page-title{font-size:1.5rem;line-height:1.2;margin:0;color:#0B1E46}
-  .settings-back{display:inline-flex;min-height:34px;align-items:center;gap:6px;padding:5px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#0B2A5B;font-size:.8rem;font-weight:600;text-decoration:none}
-  .settings-back:hover{background:#f1f5f9;text-decoration:none}
-  .settings-back:focus-visible{outline:2px solid #1d4ed8;outline-offset:2px}
   .settings-page-lead{color:#64748b;margin:0 0 1.5rem}
   .settings-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:1.5rem;background:linear-gradient(135deg,var(--card,#fff) 0%,var(--blue-bg,#e4eef9) 100%);border:1px solid #e5e7eb;border-radius:.75rem;box-shadow:0 1px 2px rgba(15,23,42,.06);padding:1.5rem;margin-bottom:1.5rem}
   .settings-card-danger{border-color:#fecaca;background:linear-gradient(135deg,var(--red-bg,#fdf1f0) 0%,var(--card,#fff) 100%)}
@@ -54,7 +56,6 @@
   .settings-flash{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;padding:.75rem 1rem;border-radius:.5rem;margin:0 0 1rem}
   .settings-deactivate-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1rem;align-items:end}
   @media(max-width:767px){
-    .settings-page-heading{align-items:flex-start;gap:9px}
     .settings-page-title{font-size:1.3rem}
     .settings-card{grid-template-columns:1fr;padding:1.25rem}
     .settings-card-aside{gap:.65rem}
@@ -66,7 +67,6 @@
 
 <div class="settings-container">
     <div class="settings-page-heading">
-      <a class="settings-back" href="{{ $settingsBackUrl }}">← Back</a>
       <h1 class="settings-page-title">Account Settings</h1>
     </div>
     <p class="settings-page-lead">Manage your password, contact details, and account access.</p>

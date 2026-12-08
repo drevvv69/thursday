@@ -56,7 +56,7 @@
           <thead><tr><th>Barangay</th><th>Punong Barangay</th><th>Contact</th><th>Last updated</th></tr></thead>
           <tbody>
           @foreach(collect(config('concerns.barangays'))->sort() as $name)
-            <tr><td><b>{{ $name }}</b></td><td class="muted">Not yet added</td><td class="muted">Not yet added</td><td class="muted">—</td></tr>
+            <tr><td><b>{{ $name }}</b></td><td class="muted">—</td><td class="muted">—</td><td class="muted">—</td></tr>
           @endforeach
           </tbody>
         </table>

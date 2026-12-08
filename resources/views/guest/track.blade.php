@@ -1,13 +1,13 @@
 @extends('layouts.citizen')
-@section('title', 'Track Concerns')
-@section('crumb', 'Track Concerns')
+@section('title', 'Track a concern')
+@section('crumb', 'Track a concern')
 
 @section('content')
 <section class="card dashboard-recent guest-public-tracker" aria-labelledby="guest-tracker-title">
   <div class="card-head">
     <div>
       <p class="dashboard-eyebrow">Public concern list</p>
-      <h1 id="guest-tracker-title">Track Concerns</h1>
+      <h1 id="guest-tracker-title">Track a concern</h1>
       <p class="guest-public-tracker-intro">Follow community concern progress by category, barangay, and status.</p>
     </div>
     <span class="muted small">{{ $recentConcerns->total() }} public concerns</span>

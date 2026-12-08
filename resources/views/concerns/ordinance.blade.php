@@ -1,8 +1,11 @@
 @extends('layouts.citizen')
 @section('title','Ordinance Detail')
+@section('crumb', $ordinance->number)
+@section('crumb-parent', 'Ordinances')
+@section('crumb-parent-url', route('concerns.ordinances'))
+@section('back-url', route('concerns.ordinances'))
+@section('back-label', 'Back to ordinances')
 @section('content')
-<x-back-link :href="route('concerns.ordinances')" label="Back to ordinances" />
-
 @php
   $cats = config('concerns.categories');
   $sections = $ordinance->sections ?? [];

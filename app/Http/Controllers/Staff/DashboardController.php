@@ -10,7 +10,7 @@ use App\Services\ReviewAttention;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 
-/** SB member home page: community overview with stats, map, chart and a table per barangay. */
+/** SB member home page: community overview with stats, maps, and charts. */
 class DashboardController extends Controller
 {
     /** Marker-map data for the SB dashboard. It is separate from the dashboard HTML. */
@@ -75,7 +75,7 @@ class DashboardController extends Controller
         ]);
     }
 
-    /** Show the overview for the chosen barangay, category and period (3 or 6 months). */
+    /** Show the overview for the chosen barangay, category, and period. */
     public function index(Request $request, RecurringIssues $recurring, ReviewAttention $reviewAttention)
     {
         $preset = $request->query('period', 'month');
@@ -94,14 +94,12 @@ class DashboardController extends Controller
         };
         $barangay = $request->query('barangay');
         $category = $request->query('category');
-        $labels   = RecurringIssues::monthLabels($months);
 
         $concerns = Concern::filter(['barangay' => $barangay, 'category' => $category])
             ->whereNull('canonical_concern_id')
             ->where('submitted_at', '>=', $from)
             ->where('submitted_at', '<=', now())
-            ->get(['id','reference','barangay','description','categories','submitted_at','matched_at','reviewed_at','decision','reports_count','rejection_reason']);
-        $recentConcerns = $concerns->sortByDesc('submitted_at')->take(10)->values();
+            ->get(['barangay', 'categories', 'submitted_at', 'analyzed_at', 'matched_at', 'reviewed_at', 'decision']);
 
         // One row per barangay: total, matched, unmatched
         $rows = collect(config('concerns.barangays'))
@@ -118,19 +116,74 @@ class DashboardController extends Controller
         $total   = $rows->sum('total');
         $matched = $rows->sum('matched');
 
-        // Chart: concerns per month, stacked by category (a concern with several categories counts in each)
-        $chart = [];
+        $coverageConcerns = $concerns->reject(fn (Concern $concern) => $concern->decision === 'rejected');
+        $totalValidConcerns = $coverageConcerns->count();
+        $coverageMatched = $coverageConcerns
+            ->filter(fn (Concern $concern) => $concern->isMatched() && ($concern->reviewed_at !== null || $concern->decision === 'confirmed'))
+            ->count();
+        $coveragePolicyGap = $coverageConcerns
+            ->filter(fn (Concern $concern) => $concern->decision === 'unmatched' || ($concern->analyzed_at !== null && $concern->matched_at === null))
+            ->count();
+        $coveragePending = max(0, $totalValidConcerns - $coverageMatched - $coveragePolicyGap);
+        $matchRate = (int) round(($coverageMatched / max($totalValidConcerns, 1)) * 100);
+        $coverage = [
+            ['label' => 'Matched', 'count' => $coverageMatched],
+            ['label' => 'Pending', 'count' => $coveragePending],
+            ['label' => 'Unmatched / Policy Gap', 'count' => $coveragePolicyGap],
+        ];
+
+        $topBarangays = $rows
+            ->filter(fn (array $row) => $row['total'] > 0)
+            ->take(10)
+            ->map(fn (array $row) => ['label' => $row['name'], 'total' => $row['total']])
+            ->values();
+
+        $categoryTotals = [];
         foreach (config('concerns.categories') as $key => $cat) {
-            if ($category && $key !== $category) continue;
-
-            $perMonth = array_fill_keys(array_keys($labels), 0);
-            foreach ($concerns as $c) {
-                if (! \in_array($key, $c->categoryKeys(), true)) continue;
-
-                $month = $c->submitted_at->format('Y-m');
-                if (isset($perMonth[$month])) $perMonth[$month]++;
+            if ($category && $key !== $category) {
+                continue;
             }
-            $chart[] = ['key' => $key, 'label' => $cat['label'], 'data' => array_values($perMonth)];
+
+            $categoryTotals[$key] = ['label' => $cat['label'], 'total' => 0];
+        }
+        foreach ($concerns as $concern) {
+            foreach ($concern->categoryKeys() as $key) {
+                if (isset($categoryTotals[$key])) {
+                    $categoryTotals[$key]['total']++;
+                }
+            }
+        }
+        $topCategories = collect($categoryTotals)
+            ->map(fn (array $item) => ['label' => $item['label'], 'total' => $item['total']])
+            ->filter(fn (array $item) => $item['total'] > 0)
+            ->sortByDesc('total')
+            ->take(10)
+            ->values();
+
+        $trendMonths = RecurringIssues::monthLabels(6);
+        $trendFrom = now()->startOfMonth()->subMonths(5);
+        $trendConcerns = Concern::filter(['barangay' => $barangay, 'category' => $category])
+            ->whereNull('canonical_concern_id')
+            ->whereBetween('submitted_at', [$trendFrom, now()])
+            ->get(['categories', 'submitted_at']);
+        $trendChart = [];
+        foreach (config('concerns.categories') as $key => $cat) {
+            if ($category && $key !== $category) {
+                continue;
+            }
+
+            $perMonth = array_fill_keys(array_keys($trendMonths), 0);
+            foreach ($trendConcerns as $concern) {
+                if (! \in_array($key, $concern->categoryKeys(), true)) {
+                    continue;
+                }
+
+                $month = $concern->submitted_at->format('Y-m');
+                if (isset($perMonth[$month])) {
+                    $perMonth[$month]++;
+                }
+            }
+            $trendChart[] = ['key' => $key, 'label' => $cat['label'], 'data' => array_values($perMonth)];
         }
 
         // Map pins (only barangays that have coordinates in config/staff.php)
@@ -148,14 +201,17 @@ class DashboardController extends Controller
             'barangay'  => $barangay,
             'category'  => $category,
             'rows'      => $rows,
-            'recentConcerns' => $recentConcerns,
             'total'     => $total,
             'matched'   => $matched,
             'pending'   => $total - $matched,
             'recurring' => $recurring->find($months, $barangay, $category)->count(),
             'flagged'   => IssueFlag::where('type', IssueFlag::REVIEW)->whereNotNull('ordinance_id')->distinct('ordinance_id')->count('ordinance_id'),
-            'chart'     => $chart,
-            'labels'    => array_values($labels),
+            'coverage' => $coverage,
+            'matchRate' => $matchRate,
+            'topBarangays' => $topBarangays,
+            'topCategories' => $topCategories,
+            'chart'     => $trendChart,
+            'labels'    => array_values($trendMonths),
             'pins'      => $pins,
         ]);
     }

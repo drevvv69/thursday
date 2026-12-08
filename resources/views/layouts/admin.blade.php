@@ -38,6 +38,9 @@
         </header>
 
         <main class="main role-main admin-main{{ request()->routeIs('admin.dashboard') ? ' admin-dashboard-main' : '' }}" id="main-content">
+            @if(trim($__env->yieldContent('back-url')) !== '')
+                <x-back-link :href="trim($__env->yieldContent('back-url'))" :label="trim($__env->yieldContent('back-label')) ?: 'Back'" class="role-page-back" />
+            @endif
             @unless(request()->routeIs('account.settings'))
                 <div class="page-heading-row">
                     <div class="page-heading-copy">

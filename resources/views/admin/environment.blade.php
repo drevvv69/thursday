@@ -38,6 +38,7 @@
     </div>
   </form>
 
+  <div class="table-wrap">
   <table class="table responsive-table" data-sortable>
     <caption>Environment-sector concern categories</caption>
     <thead>
@@ -76,6 +77,7 @@
       @endforelse
     </tbody>
   </table>
+  </div>
 </section>
 
 @foreach($categories as $category)

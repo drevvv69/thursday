@@ -20,36 +20,6 @@
     <a href="{{ request()->fullUrl() }}" class="btn health-refresh">Refresh status</a>
   </div>
 </div>
-<div class="kpi-grid">
-  <a class="card kpi-card" href="{{ route('admin.members.index') }}">
-    <div class="kpi-value">{{ $kpiMetricsAvailable ? number_format($totalUsers) : '—' }}</div>
-    <h2 class="kpi-label">Total Users</h2>
-    @if($kpiMetricsAvailable)
-      @if($selectedPeriod !== null || $selectedUserStatus !== null)
-        <p class="kpi-detail">{{ $selectedUserStatus ? ucfirst($selectedUserStatus).' accounts' : 'Accounts' }}{{ $periodSuffix }}</p>
-      @else
-        <p class="kpi-detail">+{{ number_format($newUsersThisMonth) }} this month</p>
-      @endif
-    @else
-      <p class="kpi-detail">Count unavailable</p>
-    @endif
-  </a>
-  <a class="card kpi-card" href="{{ route('admin.members.index', ['role' => 'citizen']) }}">
-    <div class="kpi-value">{{ $kpiMetricsAvailable ? number_format($citizenCount) : '—' }}</div>
-    <h2 class="kpi-label">Victoria masterlist</h2>
-    <p class="kpi-detail">{{ $selectedUserStatus ? ucfirst($selectedUserStatus).' masterlist accounts' : 'Authorized citizen accounts' }}{{ $periodSuffix }}</p>
-  </a>
-  <a class="card kpi-card" href="{{ route('admin.members.index', ['role' => 'sb_member']) }}">
-    <div class="kpi-value">{{ $kpiMetricsAvailable ? number_format($sbMemberCount) : '—' }}</div>
-    <h2 class="kpi-label">SB Members</h2>
-    <p class="kpi-detail">{{ $selectedUserStatus ? ucfirst($selectedUserStatus).' SB accounts' : 'Active council' }}{{ $periodSuffix }}</p>
-  </a>
-  <a class="card kpi-card" href="{{ route('staff.concerns.index') }}">
-    <div class="kpi-value">{{ $kpiMetricsAvailable ? number_format($totalConcerns) : '—' }}</div>
-    <h2 class="kpi-label">Total Concerns</h2>
-    <p class="kpi-detail">{{ $kpiMetricsAvailable ? number_format($resolvedConcerns).' resolved'.$periodSuffix : 'Count unavailable' }}</p>
-  </a>
-</div>
 <form class="health-kpi-filters" method="GET" action="{{ route('admin.dashboard') }}">
   <label for="kpi-period">
     Time period
@@ -69,11 +39,42 @@
       @endforeach
     </select>
   </label>
-  <div style="display:flex;align-items:center;gap:8px;margin-left:auto;">
-    <button type="submit" class="btn primary">Apply filters</button>
+  <div class="health-kpi-filter-actions">
+    <button type="submit" class="btn primary">Filter</button>
     <a class="btn" href="{{ route('admin.dashboard') }}">Reset</a>
   </div>
 </form>
+<div class="kpi-grid civic-kpi-grid civic-kpi-grid--four">
+  <a class="card kpi-card civic-kpi civic-kpi-primary" href="{{ route('admin.members.index') }}">
+    <div class="civic-kpi-copy">
+      <h2 class="kpi-label civic-kpi-label">Total Users</h2>
+      <div class="kpi-value civic-kpi-value">{{ $kpiMetricsAvailable ? number_format($totalUsers) : '—' }}</div>
+    </div>
+    <span class="civic-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M20 8v6m3-3h-6"/></svg></span>
+  </a>
+  <a class="card kpi-card civic-kpi civic-kpi-secondary" href="{{ route('admin.members.index', ['role' => 'citizen']) }}">
+    <div class="civic-kpi-copy">
+      <h2 class="kpi-label civic-kpi-label">Victoria Masterlist</h2>
+      <div class="kpi-value civic-kpi-value">{{ $kpiMetricsAvailable ? number_format($citizenCount) : '—' }}</div>
+    </div>
+    <span class="civic-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2"/><path d="M17 11a4 4 0 1 0 0-8m5 18v-2a4 4 0 0 0-3-3.87"/></svg></span>
+  </a>
+  <a class="card kpi-card civic-kpi civic-kpi-secondary" href="{{ route('admin.members.index', ['role' => 'sb_member']) }}">
+    <div class="civic-kpi-copy">
+      <h2 class="kpi-label civic-kpi-label">SB Members</h2>
+      <div class="kpi-value civic-kpi-value">{{ $kpiMetricsAvailable ? number_format($sbMemberCount) : '—' }}</div>
+    </div>
+    <span class="civic-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2"/><path d="M17 11a4 4 0 1 0 0-8m5 18v-2a4 4 0 0 0-3-3.87"/></svg></span>
+  </a>
+  <a class="card kpi-card civic-kpi civic-kpi-secondary" href="{{ route('staff.concerns.index') }}">
+    <div class="civic-kpi-copy">
+      <h2 class="kpi-label civic-kpi-label">Total Concerns</h2>
+      <div class="kpi-value civic-kpi-value">{{ $kpiMetricsAvailable ? number_format($totalConcerns) : '—' }}</div>
+    </div>
+    <span class="civic-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 3h8l4 4v18H5V3h2Z"/><path d="M9 9h6M9 13h6M9 17h4"/></svg></span>
+  </a>
+</div>
+<h2 class="admin-section-heading">System Health &amp; Diagnostics</h2>
 <div class="grid-2 health-grid">
   <section class="card">
     <div class="health-card-heading">

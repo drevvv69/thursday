@@ -1,5 +1,10 @@
 @extends('layouts.citizen')
 @section('title','Similar Concern')
+@section('crumb', 'Similar concern')
+@section('crumb-parent', 'Submit a concern')
+@section('crumb-parent-url', route('concerns.create'))
+@section('back-url', route('concerns.create'))
+@section('back-label', 'Back to submit concern')
 @section('content')
 <section class="card" role="dialog" aria-modal="true" aria-labelledby="duplicateTitle">
   <h1 id="duplicateTitle">A similar concern was already reported</h1>

@@ -6,6 +6,7 @@
     } else {
         $unreadNotifications = $notificationUser->notifications()->whereNull('read_at')->count();
         $recentNotifications = $notificationUser->notifications()->latest()->limit(7)->get()->map(fn ($notification) => [
+            'id' => $notification->id,
             'title' => $notification->title,
             'message' => $notification->message,
             'created_at' => $notification->created_at,
@@ -24,25 +25,29 @@
     @if($unreadNotifications)<span class="notification-count">{{ $unreadNotifications > 99 ? '99+' : $unreadNotifications }}</span>@endif
   </summary>
   <section class="notification-panel" aria-label="Recent notifications">
-    <h2>Notifications</h2>
+    <div class="notification-panel-heading">
+      <h2>Notifications</h2>
+      @if($unreadNotifications > 0)
+        <form method="POST" action="{{ route('notifications.read-all') }}">
+          @csrf
+          <button type="submit">Mark all as read</button>
+        </form>
+      @endif
+    </div>
     <div class="notification-list">
       @forelse($recentNotifications as $notification)
-        @php
-          $strikeSeverity = match ($notification['type'] ?? '') {
-              'strike_warning' => ['class' => 'warning', 'label' => 'Warning'],
-              'strike_suspension' => ['class' => 'suspension', 'label' => 'Suspended'],
-              'strike_blocked' => ['class' => 'blocked', 'label' => 'Blocked'],
-              default => null,
-          };
-        @endphp
+        @php($strikeSeverity = \App\Models\Notification::strikeSeverityFor($notification['type'] ?? null))
         <article class="notification-item {{ $notification['read_at'] ? '' : 'unread' }}{{ $strikeSeverity ? ' notification-item--'.$strikeSeverity['class'] : '' }}">
           <div class="notification-item-copy">
             @if($strikeSeverity)<span class="notification-strike-badge notification-strike-badge--{{ $strikeSeverity['class'] }}">{{ $strikeSeverity['label'] }}</span>@endif
+            @if(! $notification['read_at'])
+              <span class="notification-unread-indicator"><span aria-hidden="true"></span>{{ $notificationUser->isAdmin() ? 'Action needed' : 'Unread' }}</span>
+            @endif
             <strong>{{ $notification['title'] }}</strong>
-            @if($notification['message'])<p>{{ $notification['message'] }}</p>@endif
+            @if($notification['message'])<p class="line-clamp-3">{{ $notification['message'] }}</p>@endif
             <time datetime="{{ $notification['created_at']->toISOString() }}">{{ $notification['created_at']->diffForHumans() }}</time>
           </div>
-          <a href="{{ $notification['link'] ?: route('notifications.index') }}">{{ $notification['action_label'] }}</a>
+          <a href="{{ !empty($notification['id']) ? route('notifications.open', $notification['id']) : ($notification['link'] ?: route('notifications.index')) }}">{{ $notification['action_label'] }}</a>
         </article>
       @empty
         <p class="notification-empty">{{ $notificationUser->isAdmin() ? 'No actions or critical issues right now.' : 'No notifications yet.' }}</p>

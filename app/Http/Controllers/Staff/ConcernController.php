@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Staff;
 use App\Http\Controllers\Controller;
 use App\Models\Concern;
 use App\Models\Ordinance;
+use App\Models\Violation;
 use App\Models\UserViolation;
 use App\Services\AuditLogger;
 use App\Services\OrdinanceMatcher;
+use App\Services\ViolationStrikeManager;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use App\Models\Notification;
@@ -52,14 +54,17 @@ class ConcernController extends Controller
         }
 
         $concern->load(['user.barangay', 'matches.ordinance', 'matchedOrdinance', 'logs.user']);
-        $candidates = $concern->matches->sortByDesc('score')->values();
+        $candidates = $concern->matches
+            ->filter(fn ($match) => $match->ordinance?->status === 'Active')
+            ->sortByDesc('score')
+            ->values();
         $photoAvailable = $concern->photo_path && Storage::disk('local')->exists($concern->photo_path);
 
         // No suggestions: show the page for manual linking
         if ($candidates->isEmpty()) {
             return view('staff.concerns.nomatch', [
                 'concern'   => $concern,
-                'ordinances' => Ordinance::orderBy('title')->get(['id', 'title', 'number']),
+                'ordinances' => Ordinance::published()->orderBy('title')->get(['id', 'title', 'number']),
                 'photoAvailable' => $photoAvailable,
             ]);
         }
@@ -110,9 +115,10 @@ class ConcernController extends Controller
 
         $data = $request->validate([
             'action'       => ['required', Rule::in(['confirm'])],
-            'ordinance_id' => ['required', 'exists:ordinances,id'],
+            'ordinance_id' => ['required', Rule::exists('ordinances', 'id')->where('status', 'Active')],
             'note'         => ['required', 'string', 'max:500'],
         ], [
+            'ordinance_id.exists' => 'Select an active ordinance before confirming the match.',
             'note.required' => 'Please add a message before confirming the match.',
         ]);
 
@@ -150,8 +156,8 @@ class ConcernController extends Controller
         return redirect()->route('staff.dashboard')->with('status', $message.' Reviewed by '.$request->user()->username.'.');
     }
 
-    /** Disapprove a concern and automatically record strikes for selected violation categories. */
-    public function disapprove(Request $request, Concern $concern)
+    /** Disapprove a concern and record at most one strike for selected violation categories. */
+    public function disapprove(Request $request, Concern $concern, ViolationStrikeManager $strikeManager)
     {
         $this->authorizeConcernMutation($request, $concern, true);
 
@@ -185,7 +191,7 @@ class ConcernController extends Controller
         $reasonLabel = implode(', ', array_map(fn ($category) => $labels[$category], $data['categories']));
         $remarks = trim($data['remarks']);
 
-        $result = DB::transaction(function () use ($concern, $actor, $data, $reasonLabel, $remarks, $selectedViolationCategories, $recordViolation, $labels) {
+        $result = DB::transaction(function () use ($concern, $actor, $data, $reasonLabel, $remarks, $selectedViolationCategories, $recordViolation, $labels, $strikeManager) {
             $lockedConcern = Concern::whereKey($concern->id)->lockForUpdate()->firstOrFail();
             if ($lockedConcern->decision === 'confirmed') {
                 return 'A confirmed concern cannot be disapproved.';
@@ -206,72 +212,62 @@ class ConcernController extends Controller
             ])->save();
             $lockedConcern->log('Concern disapproved. Categories: '.$reasonLabel.'. Remarks: '.$remarks, $actor);
 
-            if ($recordViolation) {
-                foreach ($selectedViolationCategories as $violationCategory) {
-                    $user->violation_count = min(255, ((int) $user->violation_count) + 1);
-                    $strike = (int) $user->violation_count;
-                    $action = match (true) {
-                        $strike === 1 => 'warning',
-                        $strike === 2 => '7_day_cooldown',
-                        default => 'account_suspended',
-                    };
+            if ($recordViolation && ! Violation::where('concern_id', $lockedConcern->id)->exists()) {
+                $previousActiveCount = $strikeManager->activeCount($user);
+                $violationLabels = array_map(fn ($category) => $labels[$category], $selectedViolationCategories);
+                $violationDescription = implode(', ', $violationLabels);
+                $violation = UserViolation::create([
+                    'user_id' => $user->id,
+                    'concern_id' => $lockedConcern->id,
+                    'recorded_by' => $actor->id,
+                    'created_by' => $actor->id,
+                    'updated_by' => $actor->id,
+                    'barangay' => $lockedConcern->barangay,
+                    'category' => 'user_violation',
+                    'reason' => $selectedViolationCategories[0],
+                    'reasons' => $selectedViolationCategories,
+                    'remarks' => $remarks,
+                    'description' => $remarks,
+                    'occurred_at' => now()->toDateString(),
+                    'status' => 'open',
+                ]);
+                $strike = $strikeManager->reconcile($user, $previousActiveCount);
+                $action = match ($strike) {
+                    1 => 'warning',
+                    2 => '7_day_cooldown',
+                    default => 'account_suspended',
+                };
+                $violation->forceFill([
+                    'reference' => 'VIC-VIO-'.now()->format('Y').'-'.str_pad((string) $violation->id, 6, '0', STR_PAD_LEFT),
+                    'action_taken' => $action,
+                ])->save();
+                $lockedConcern->log('User violation strike '.$strike.' recorded for '.$violationDescription.'. Action: '.$action.'.', $actor);
+                AuditLogger::activity('User violation recorded', $violation->reference.' · strike '.$strike.' · '.$action, $actor);
 
-                    if ($action === '7_day_cooldown') {
-                        $user->submission_suspended_until = now()->addDays(7);
-                    } elseif ($action === 'account_suspended') {
-                        $user->status = User::STATUS_SUSPENDED;
-                        $user->is_active = false;
-                    }
-
-                    $violation = UserViolation::create([
-                        'user_id' => $user->id,
-                        'concern_id' => $lockedConcern->id,
-                        'recorded_by' => $actor->id,
-                        'created_by' => $actor->id,
-                        'updated_by' => $actor->id,
-                        'barangay' => $lockedConcern->barangay,
-                        'category' => 'user_violation',
-                        'reason' => $violationCategory,
-                        'remarks' => $remarks,
-                        'action_taken' => $action,
-                        'description' => $remarks,
-                        'occurred_at' => now()->toDateString(),
-                        'status' => 'open',
-                    ]);
-                    $violation->reference = 'VIC-VIO-'.now()->format('Y').'-'.str_pad((string) $violation->id, 6, '0', STR_PAD_LEFT);
-                    $violation->save();
-                    $lockedConcern->log('User violation strike '.$strike.' recorded for '.$labels[$violationCategory].'. Action: '.$action.'.', $actor);
-
-                    AuditLogger::activity('User violation recorded', $violation->reference.' · strike '.$strike.' · '.$action, $actor);
-
-                    [$strikeTitle, $strikeMessage, $notificationType] = match ($action) {
-                        'warning' => [
-                            'Account Warning (Strike 1 of 3)',
-                            'A violation was recorded for '.$labels[$violationCategory].' on concern '.$lockedConcern->reference.'. A 2nd strike triggers a 7-day submission suspension.',
-                            'strike_warning',
-                        ],
-                        '7_day_cooldown' => [
-                            '7-Day Submission Suspension (Strike 2 of 3)',
-                            'A violation was recorded for '.$labels[$violationCategory].' on concern '.$lockedConcern->reference.'. Submissions resume on '.$user->submission_suspended_until->format('M j, Y').' at '.$user->submission_suspended_until->format('g:i A').'. A 3rd strike will permanently block submission privileges.',
-                            'strike_suspension',
-                        ],
-                        default => [
-                            'Account Blocked / Suspended (Strike 3 of 3)',
-                            'A violation was recorded for '.$labels[$violationCategory].' on concern '.$lockedConcern->reference.'. Submission privileges are permanently blocked pending Municipal Admin review.',
-                            'strike_blocked',
-                        ],
-                    };
-
-                    Notification::create([
-                        'user_id' => $user->id,
-                        'title' => $strikeTitle,
-                        'message' => $strikeMessage,
-                        'type' => $notificationType,
-                        'link' => route('concerns.status', ['ref' => $lockedConcern->reference]),
-                    ]);
-                }
-
-                $user->save();
+                [$strikeTitle, $strikeMessage, $notificationType] = match ($action) {
+                    'warning' => [
+                        'Account Warning (Strike 1 of 3)',
+                        'Violations recorded for '.$violationDescription.' on concern '.$lockedConcern->reference.'. A 2nd strike triggers a 7-day submission cooldown.',
+                        'strike_warning',
+                    ],
+                    '7_day_cooldown' => [
+                        '7-Day Submission Cooldown (Strike 2 of 3)',
+                        'Violations recorded for '.$violationDescription.' on concern '.$lockedConcern->reference.'. Submissions resume on '.$user->submission_suspended_until->format('M j, Y').' at '.$user->submission_suspended_until->format('g:i A').'. A 3rd strike suspends the account.',
+                        'strike_suspension',
+                    ],
+                    default => [
+                        'Account Suspended (Strike 3 of 3)',
+                        'Violations recorded for '.$violationDescription.' on concern '.$lockedConcern->reference.'. Your account is suspended. Contact Municipal Hall to request a review.',
+                        'strike_blocked',
+                    ],
+                };
+                Notification::create([
+                    'user_id' => $user->id,
+                    'title' => $strikeTitle,
+                    'message' => $strikeMessage,
+                    'type' => $notificationType,
+                    'link' => route('concerns.status', ['ref' => $lockedConcern->reference]),
+                ]);
             }
 
             Notification::create([
@@ -319,8 +315,10 @@ class ConcernController extends Controller
         $this->authorizeConcernMutation($request, $concern, true);
 
         $data = $request->validate([
-            'ordinance_id' => ['required', 'exists:ordinances,id'],
+            'ordinance_id' => ['required', Rule::exists('ordinances', 'id')->where('status', 'Active')],
             'reason'       => ['nullable', 'string', 'max:500'],
+        ], [
+            'ordinance_id.exists' => 'Select an active ordinance to approve or link this concern.',
         ]);
 
         $ordinance = Ordinance::findOrFail($data['ordinance_id']);

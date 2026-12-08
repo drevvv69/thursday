@@ -8,10 +8,11 @@ use Illuminate\Database\Eloquent\Model;
 class Violation extends Model
 {
     public const STATUSES = ['open', 'resolved', 'dismissed'];
+    public const USER_VIOLATION_REASONS = ['sexual_harassment', 'troll_spam', 'misinformation'];
 
     protected $fillable = [
         'reference', 'barangay', 'category', 'description', 'occurred_at', 'status', 'created_by', 'updated_by',
-        'user_id', 'concern_id', 'recorded_by', 'reason', 'remarks', 'action_taken', 'cleared_at',
+        'user_id', 'concern_id', 'recorded_by', 'reason', 'reasons', 'remarks', 'action_taken', 'cleared_at',
     ];
 
     protected function casts(): array
@@ -19,6 +20,7 @@ class Violation extends Model
         return [
             'occurred_at' => 'date',
             'cleared_at' => 'datetime',
+            'reasons' => 'array',
         ];
     }
 

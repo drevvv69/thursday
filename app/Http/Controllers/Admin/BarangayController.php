@@ -33,8 +33,11 @@ class BarangayController extends Controller
     {
         $data = $request->validate([
             'name' => ['required','string','max:60','unique:barangays,name'],
-            'latitude' => ['required','numeric','between:-90,90'],
-            'longitude' => ['required','numeric','between:-180,180'],
+            'latitude' => ['required','numeric','between:13.00,13.35'],
+            'longitude' => ['required','numeric','between:121.10,121.45'],
+        ], [
+            'latitude.between' => 'Latitude must be between 13.00 and 13.35 for Victoria, Oriental Mindoro.',
+            'longitude.between' => 'Longitude must be between 121.10 and 121.45 for Victoria, Oriental Mindoro.',
         ]);
         $barangay = Barangay::create($data);
         AuditLogger::security('Barangay added',$barangay->name);
@@ -46,8 +49,11 @@ class BarangayController extends Controller
     {
         $data = $request->validate([
             'name' => ['required','string','max:60','unique:barangays,name,'.$barangay->id],
-            'latitude' => ['required','numeric','between:-90,90'],
-            'longitude' => ['required','numeric','between:-180,180'],
+            'latitude' => ['required','numeric','between:13.00,13.35'],
+            'longitude' => ['required','numeric','between:121.10,121.45'],
+        ], [
+            'latitude.between' => 'Latitude must be between 13.00 and 13.35 for Victoria, Oriental Mindoro.',
+            'longitude.between' => 'Longitude must be between 121.10 and 121.45 for Victoria, Oriental Mindoro.',
         ]);
         $barangay->update($data);
         AuditLogger::security('Barangay edited',$barangay->name);

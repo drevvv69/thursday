@@ -152,8 +152,6 @@ body.sb-member-portal .portal-mobile-brand {
     transition: transform .25s ease;
   }
 
-  body.citizen-portal .role-sidebar-collapse,
-  body.sb-member-portal .role-sidebar-collapse,
   body.citizen-portal .role-sidebar-utilities,
   body.sb-member-portal .role-sidebar-utilities {
     display: none;
@@ -218,19 +216,6 @@ body.sb-member-portal .portal-mobile-brand {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  html.sidebar-collapsed body.citizen-portal .role-sidebar-link,
-  html.sidebar-collapsed body.sb-member-portal .role-sidebar-link {
-    justify-content: flex-start;
-    gap: 12px;
-    padding: 10px 14px;
-  }
-
-  html.sidebar-collapsed body.citizen-portal .role-sidebar-label,
-  html.sidebar-collapsed body.sb-member-portal .role-sidebar-label {
-    flex: 1 1 auto;
-    opacity: 1;
   }
 
   body.citizen-portal .role-sidebar.is-open,

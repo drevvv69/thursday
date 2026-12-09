@@ -173,14 +173,26 @@ const CATS = @json($cats);
 const $ = id => document.getElementById(id);
 let selected = @json(array_values((array) old('categories', $draft['categories'] ?? [])))
   .filter(k => CATS[k] && CATS[k].selectable !== false);
+const manuallySelected = new Set(selected);
+const autoMatched = new Set();
 let dismissed = new Set();
 
 function detect(){
-  const t = $("concern").value.toLowerCase();
-  Object.entries(CATS).filter(([,c])=>c.selectable !== false).forEach(([k,c])=>{
-    const hits = (c.kw || []).filter(w=>t.includes(w));
-    if(hits.length){
-      if(!dismissed.has(k) && !selected.includes(k)) selected.push(k);
+  const text = ($("concernTitle").value + " " + $("concern").value).toLowerCase();
+  const matched = new Set(Object.entries(CATS)
+    .filter(([,c])=>c.selectable !== false && (c.kw || []).some(w=>text.includes(w)))
+    .map(([k])=>k));
+
+  autoMatched.forEach(k=>{
+    if(!matched.has(k)){
+      autoMatched.delete(k);
+      if(!manuallySelected.has(k)) selected = selected.filter(i=>i!==k);
+    }
+  });
+  matched.forEach(k=>{
+    if(!dismissed.has(k) && !manuallySelected.has(k) && !autoMatched.has(k)){
+      autoMatched.add(k);
+      selected.push(k);
     }
   });
 }
@@ -191,7 +203,13 @@ function render(){
     const s = document.createElement("span"); s.className = "chip " + CATS[k].cls;
     s.textContent = CATS[k].label + " ";
     const x = document.createElement("button"); x.type = "button"; x.setAttribute("aria-label","Remove"); x.textContent = "×";
-    x.onclick = ()=>{ selected = selected.filter(i=>i!==k); dismissed.add(k); render(); };
+    x.onclick = ()=>{
+      selected = selected.filter(i=>i!==k);
+      manuallySelected.delete(k);
+      autoMatched.delete(k);
+      dismissed.add(k);
+      render();
+    };
     s.appendChild(x); $("chips").appendChild(s);
 
     const h = document.createElement("input"); h.type = "hidden"; h.name = "categories[]"; h.value = k;
@@ -200,7 +218,13 @@ function render(){
   $("menu").innerHTML = "";
   Object.entries(CATS).filter(([k,c])=>c.selectable !== false && !selected.includes(k)).forEach(([k,c])=>{
     const b = document.createElement("button"); b.type = "button"; b.textContent = c.label;
-    b.onclick = ()=>{ selected.push(k); dismissed.delete(k); closeMenu(); render(); };
+    b.onclick = ()=>{
+      selected.push(k);
+      manuallySelected.add(k);
+      dismissed.delete(k);
+      closeMenu();
+      render();
+    };
     $("menu").appendChild(b);
   });
 }
@@ -216,14 +240,20 @@ $("addBtn").onclick = e=>{
 };
 document.addEventListener("click", closeMenu);
 
+let detectTimer;
+function scheduleDetection(){
+  clearTimeout(detectTimer);
+  detectTimer = setTimeout(()=>{ detect(); render(); }, 250);
+}
 $("concern").addEventListener("input", ()=>{
   const length=$("concern").value.length;
   $("count").textContent = length;
   $("count").style.color = length >= 20 ? "#15803D" : "#B45309";
   if(length>=1800&&length<2000) window.UI?.announce("Concern text is at 90 percent of the character limit.");
   if(length>=2000) window.UI?.announce("Concern text has reached 2,000 characters.");
-  detect(); render();
+  scheduleDetection();
 });
+$("concernTitle").addEventListener("input", scheduleDetection);
 $("photo").addEventListener("change", e=>{
   const f = e.target.files[0];
   if(f){

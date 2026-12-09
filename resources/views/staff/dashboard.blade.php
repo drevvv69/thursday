@@ -19,6 +19,7 @@
     <div class="dashboard-stat-copy civic-kpi-copy">
       <span class="civic-kpi-label">Total concerns</span>
       <b class="civic-kpi-value">{{ number_format($total) }}</b>
+      <span class="civic-kpi-trend">{{ number_format($todayCount) }} today</span>
     </div>
     <span class="civic-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 3h8l4 4v14H7z"/><path d="M15 3v5h5M4 7v14h3M10 12h6M10 16h6"/></svg></span>
   </a>

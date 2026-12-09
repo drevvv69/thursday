@@ -32,6 +32,19 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
+        RateLimiter::for('citizen-id-recovery', function (Request $request) {
+            $email = mb_strtolower(trim((string) $request->input('email', '')));
+
+            return [
+                Limit::perMinutes(10, 10)->by(
+                    'citizen-id-email:'.hash('sha256', $email)
+                ),
+                Limit::perMinutes(10, 30)->by(
+                    'citizen-id-ip:'.$request->ip()
+                ),
+            ];
+        });
+
         if ($this->app->environment('production')) {
             URL::forceScheme('https');
         }

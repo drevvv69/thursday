@@ -12,7 +12,6 @@
 <link rel="stylesheet" href="{{ asset('css/role-sidebar.css') }}">
 <link rel="stylesheet" href="{{ asset('css/portal-mobile.css') }}">
 @stack('head')
-@include('partials.role-sidebar-state')
 <script src="{{ asset('js/ui.js') }}" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous" defer></script>
 <script src="{{ asset('js/role-sidebar.js') }}" defer></script>

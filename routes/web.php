@@ -35,7 +35,7 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login')->name('login.attempt');
     Route::get('/find-citizen-id', [AuthController::class, 'showCitizenIdRecovery'])->name('citizen-id.recovery.form');
     Route::post('/find-citizen-id', [AuthController::class, 'recoverCitizenId'])
-        ->middleware('throttle:3,10')->name('citizen-id.recovery');
+        ->middleware('throttle:citizen-id-recovery')->name('citizen-id.recovery');
     Route::get('/activate-otp', [AuthController::class, 'showActivation'])->name('activation.show');
     Route::post('/activate-otp', [AuthController::class, 'verifyActivation'])
         ->middleware('throttle:login')->name('activation.verify');

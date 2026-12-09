@@ -100,6 +100,7 @@ class DashboardController extends Controller
             ->where('submitted_at', '>=', $from)
             ->where('submitted_at', '<=', now())
             ->get(['barangay', 'categories', 'submitted_at', 'analyzed_at', 'matched_at', 'reviewed_at', 'decision']);
+        $todayCount = $concerns->filter(fn (Concern $concern) => $concern->submitted_at->isToday())->count();
 
         // One row per barangay: total, matched, unmatched
         $rows = collect(config('concerns.barangays'))
@@ -202,6 +203,7 @@ class DashboardController extends Controller
             'category'  => $category,
             'rows'      => $rows,
             'total'     => $total,
+            'todayCount' => $todayCount,
             'matched'   => $matched,
             'pending'   => $total - $matched,
             'recurring' => $recurring->find($months, $barangay, $category)->count(),

@@ -57,10 +57,6 @@
         </span>
     </a>
 
-    <button class="role-sidebar-collapse" id="roleSidebarCollapse" type="button" aria-label="Collapse sidebar" aria-expanded="true">
-        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m14.5 5-7 7 7 7"/></svg>
-    </button>
-
     <nav class="role-sidebar-nav" aria-label="Main navigation">
         @php($lastSection = null)
         @foreach($menuItems as $item)

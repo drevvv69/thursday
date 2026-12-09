@@ -400,13 +400,22 @@ class ConcernController extends Controller
             : '';
         $fiscalYear = $request->query('fiscal_year');
         $fiscalYear = is_scalar($fiscalYear) ? (string) $fiscalYear : '';
-        $publisher = $request->query('published_by');
-        $publisher = is_scalar($publisher) ? (string) $publisher : '';
-        $fiscalYears = (clone $query)->whereNotNull('enacted_on')->orderByDesc('enacted_on')->pluck('enacted_on')
-            ->map(fn ($date) => (int) substr((string) $date, 0, 4))->unique()->values();
-        $sbMembers = User::withTrashed()->where('role', 'sb_member')->orderBy('name')->pluck('name');
-        $publishers = $sbMembers->merge((clone $query)->whereNotNull('published_by')->whereDoesntHave('authors')->distinct()->pluck('published_by'))
-            ->filter()->unique()->sort()->values();
+        $memberId = $request->query('member_id');
+        $memberId = is_scalar($memberId) ? (string) $memberId : '';
+        $fiscalYears = (clone $query)->whereNotNull('enacted_on')
+            ->selectRaw('YEAR(enacted_on) as year')
+            ->distinct()
+            ->orderByDesc('year')
+            ->pluck('year')
+            ->map(fn ($year) => (int) $year);
+        $members = User::withTrashed()
+            ->where('role', 'sb_member')
+            ->orderBy('name')
+            ->get(['id', 'name']);
+        $categories = (clone $query)->whereNotNull('category')
+            ->distinct()
+            ->orderBy('category')
+            ->pluck('category');
 
         if ($q !== '') {
             $like = '%'.addcslashes($q, '%_\\').'%';
@@ -417,13 +426,10 @@ class ConcernController extends Controller
         if (in_array($fiscalYear, $fiscalYears->map(fn ($year) => (string) $year)->all(), true)) {
             $query->whereYear('enacted_on', $fiscalYear);
         }
-        if ($publisher !== '' && $publishers->contains($publisher)) {
-            $query->where(function ($query) use ($publisher) {
-                $query->whereHas('authors', fn ($authors) => $authors->withTrashed()->where('users.name', $publisher))
-                    ->orWhere('published_by', $publisher);
-            });
+        if ($memberId !== '' && $members->contains(fn ($member) => (string) $member->id === $memberId)) {
+            $query->whereHas('authors', fn ($authors) => $authors->withTrashed()->where('users.id', (int) $memberId));
         }
-        if ($category && array_key_exists($category, config('concerns.categories'))) {
+        if ($category && $categories->contains($category)) {
             $query->where('category', $category);
         }
         if ($status !== '') {
@@ -434,8 +440,9 @@ class ConcernController extends Controller
         return view('concerns.ordinances', [
             'ordinances' => $ordinances,
             'fiscalYears' => $fiscalYears,
-            'publishers' => $publishers,
-            'filters' => ['q' => $q, 'fiscal_year' => $fiscalYear, 'published_by' => $publisher, 'category' => $category, 'status' => $status],
+            'members' => $members,
+            'categories' => $categories,
+            'filters' => ['q' => $q, 'fiscal_year' => $fiscalYear, 'member_id' => $memberId, 'category' => $category, 'status' => $status],
         ]);
     }
 

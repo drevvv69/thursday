@@ -10,8 +10,8 @@
     <form class="card filters citizen-ordinance-filters ordinance-standard-filters" method="GET">
       <div><label for="citizen-ordinance-search">Search</label><input id="citizen-ordinance-search" type="search" name="q" value="{{ $filters['q'] }}" placeholder="Search ordinance number or title"></div>
       <div><label for="citizen-ordinance-year">Fiscal year</label><select id="citizen-ordinance-year" name="fiscal_year"><option value="">All fiscal years</option>@foreach($fiscalYears as $year)<option value="{{ $year }}" @selected($filters['fiscal_year'] === (string) $year)>{{ $year }}</option>@endforeach</select></div>
-      <div><label for="citizen-ordinance-member">SB member</label><select id="citizen-ordinance-member" name="published_by"><option value="">All SB members</option>@foreach($publishers as $name)<option value="{{ $name }}" @selected($filters['published_by'] === $name)>{{ $name }}</option>@endforeach</select></div>
-      <div><label for="citizen-ordinance-category">Category</label><select id="citizen-ordinance-category" name="category"><option value="">All categories</option>@foreach($cats as $key=>$cat)@if($cat['selectable'] ?? true)<option value="{{ $key }}" @selected($filters['category']===$key)>{{ $cat['label'] }}</option>@endif @endforeach</select></div>
+      <div><label for="citizen-ordinance-member">SB member</label><select id="citizen-ordinance-member" name="member_id"><option value="">All SB members</option>@foreach($members as $member)<option value="{{ $member->id }}" @selected($filters['member_id'] === (string) $member->id)>{{ $member->name }}</option>@endforeach</select></div>
+      <div><label for="citizen-ordinance-category">Category</label><select id="citizen-ordinance-category" name="category"><option value="">All categories</option>@foreach($categories as $category)<option value="{{ $category }}" @selected($filters['category']===$category)>{{ $category }}</option>@endforeach</select></div>
       <div><label for="citizen-ordinance-status">Status</label><select id="citizen-ordinance-status" name="status"><option value="">All statuses</option>@foreach(\App\Models\Ordinance::CITIZEN_STATUSES as $status)<option value="{{ $status }}" @selected($filters['status'] === $status)>{{ $status }}</option>@endforeach</select></div>
       <div class="btns"><button type="submit" class="btn primary">Filter</button><a href="{{ route('concerns.ordinances') }}" class="btn">Reset</a></div>
     </form>
@@ -38,7 +38,7 @@
           <td class="ordinance-number-cell"><a class="ref-link" href="{{ route('concerns.ordinance', $ordinance) }}"><b>{{ $ordinance->number }}</b></a></td>
           <td><div class="ordinance-register-title">{{ $ordinance->title }}</div></td>
           <td>{{ $ordinance->enacted_on?->format('Y') ?? 'Not recorded' }}</td>
-          <td><div class="chips"><span class="chip {{ $cats[$ordinance->category]['cls'] ?? 'other' }}">{{ $cats[$ordinance->category]['label'] ?? $ordinance->category }}</span></div></td>
+          <td><div class="chips"><span class="chip {{ $cats[$ordinance->category]['cls'] ?? 'other' }}">{{ $ordinance->category }}</span></div></td>
           <td><span class="badge {{ $ordinance->statusClass() }}">{{ $ordinance->status }}</span></td>
         </tr>
       @empty
@@ -56,7 +56,7 @@
         </div>
         <h3 class="mobile-record-card-title">{{ $ordinance->title }}</h3>
         <div class="mobile-record-card-meta">
-          <span class="chip {{ $cats[$ordinance->category]['cls'] ?? 'other' }}">{{ $cats[$ordinance->category]['label'] ?? $ordinance->category }}</span>
+          <span class="chip {{ $cats[$ordinance->category]['cls'] ?? 'other' }}">{{ $ordinance->category }}</span>
           <span>FY {{ $ordinance->enacted_on?->format('Y') ?? 'Not recorded' }}</span>
         </div>
         <span class="mobile-record-card-byline">Published by {{ $ordinance->published_by ?: 'Not recorded' }}</span>

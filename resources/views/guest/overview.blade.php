@@ -37,40 +37,5 @@
     </div>
   </section>
 
-  <section class="card dashboard-recent" aria-labelledby="guest-recent-concerns-title">
-    <div class="card-head">
-      <div>
-        <p class="dashboard-eyebrow">Community activity</p>
-        <h2 id="guest-recent-concerns-title">Recent public concerns</h2>
-      </div>
-      <a class="btn" href="{{ route('guest.track') }}">View public tracker</a>
-    </div>
-    <p class="guest-public-privacy-note">For privacy, public listings omit reporter names, report references, descriptions, and street addresses.</p>
-    @if($recentConcerns->isEmpty())
-      <div class="dashboard-empty-state" role="status">
-        <h3>No public concerns yet</h3>
-        <p>Community concern updates will appear here when reports are recorded.</p>
-      </div>
-    @else
-      <div class="table-wrap">
-        <table class="dtable responsive-table guest-public-table">
-          <caption>Recent anonymized public concerns</caption>
-          <thead>
-            <tr>
-              <th scope="col">CONCERN TYPE</th>
-              <th scope="col">BARANGAY</th>
-              <th scope="col">REPORTED</th>
-              <th scope="col">STATUS</th>
-            </tr>
-          </thead>
-          <tbody>
-            @foreach($recentConcerns as $concern)
-              @include('guest.partials.concern-row', ['concern' => $concern])
-            @endforeach
-          </tbody>
-        </table>
-      </div>
-    @endif
-  </section>
 </div>
 @endsection

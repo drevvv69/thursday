@@ -2313,10 +2313,286 @@ html[data-theme="dark"] .citizen-ordinance-register-table tbody tr:hover td:firs
   line-height: 1.5
 }
 
-.guest-public-tracker-intro {
-  margin: 6px 0 0;
+.role-workspace.guest-track-workspace {
+  min-height: 100vh;
+  background: #F4F7FA
+}
+
+.role-workspace.guest-track-workspace .guest-track-main-wrap {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  background: #F4F7FA
+}
+
+.role-workspace.guest-track-workspace .guest-track-main-wrap>.role-main {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column
+}
+
+.role-workspace.guest-track-workspace .guest-track-main-inner {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column
+}
+
+.role-workspace.guest-track-workspace>.system-footer {
+  background: #fff
+}
+
+.guest-track-page {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: 20px
+}
+
+.role-workspace.guest-track-workspace .guest-track-header h1 {
+  margin: 0 0 6px;
+  color: #0f294a;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.25
+}
+
+.role-workspace.guest-track-workspace .guest-track-header p {
+  margin: 0;
   color: #64748b;
+  font-size: 14px;
+  line-height: 1.5
+}
+
+body.citizen-portal .role-workspace.guest-track-workspace .role-main .guest-track-search-card:not(.flush):not(.dark-card) {
+  width: 100%;
+  margin: 0;
+  padding: 24px
+}
+
+.guest-track-input-wrap {
+  position: relative;
+  min-width: 0;
+  flex: 1 1 auto
+}
+
+.guest-track-input-wrap svg {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: #94a3b8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+  transform: translateY(-50%);
+  pointer-events: none
+}
+
+#guest-track-reference {
+  min-height: 48px;
+  padding: 0 12px 0 42px
+}
+
+.role-workspace.guest-track-workspace .role-main .guest-track-search-form button.btn {
+  height: 48px;
+  min-height: 48px;
+  padding-right: 24px;
+  padding-left: 24px
+}
+
+.guest-concern-lookup {
+  margin: 20px 0;
+  padding: 0 20px 18px;
+  overflow: hidden
+}
+
+.guest-concern-lookup-tab {
+  margin: 0 -20px 16px;
+  padding: 0 20px
+}
+
+.guest-concern-lookup-tab h1,
+.guest-concern-lookup-tab h2 {
+  width: max-content;
+  margin: 0;
+  padding: 16px 2px 12px;
+  border-bottom: 3px solid var(--brand-gold);
+  color: var(--ink);
+  font-size: 17px
+}
+
+.guest-concern-divider {
+  margin: 0 0 16px;
+  border: 0;
+  border-top: 1px solid var(--line)
+}
+
+.guest-concern-lookup-form {
+  display: flex;
+  align-items: center;
+  gap: 10px
+}
+
+.guest-concern-lookup-form input {
+  min-width: 0;
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit
+}
+
+.guest-concern-lookup-form .btn {
+  min-width: 110px
+}
+
+.guest-concern-help,
+.guest-concern-feedback {
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 1.5
+}
+
+.guest-concern-help {
+  color: var(--muted)
+}
+
+.guest-concern-help a {
+  color: var(--brand-navy);
+  font-weight: 600
+}
+
+.guest-concern-feedback-error {
+  color: var(--red)
+}
+
+.guest-concern-result {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--accent-bg)
+}
+
+.guest-concern-result-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px
+}
+
+.guest-concern-result-heading .dashboard-eyebrow {
+  margin: 0 0 3px
+}
+
+.guest-concern-result-heading h2,
+.guest-concern-result-heading h3 {
+  margin: 0;
+  font-size: 16px
+}
+
+.guest-concern-result-details {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 14px 0 0
+}
+
+.guest-concern-result-details dt {
+  color: var(--muted);
+  font-size: 11px
+}
+
+.guest-concern-result-details dd {
+  margin: 3px 0 0;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600
+}
+
+.guest-concern-result-details {
+  margin-bottom: 0
+}
+
+.guest-concern-matched-ordinance,
+.guest-concern-timeline {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line)
+}
+
+.guest-concern-matched-ordinance h3,
+.guest-concern-timeline h3 {
+  margin: 0 0 8px;
+  color: var(--ink);
+  font-size: 14px
+}
+
+.guest-concern-matched-ordinance a {
+  color: var(--brand-navy);
   font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px
+}
+
+.guest-concern-timeline ol {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none
+}
+
+.guest-concern-timeline li {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr);
+  gap: 10px
+}
+
+.guest-concern-timeline-marker {
+  width: 9px;
+  height: 9px;
+  margin-top: 4px;
+  border: 2px solid var(--brand-gold);
+  border-radius: 50%;
+  background: var(--card)
+}
+
+.guest-concern-timeline li strong {
+  color: var(--ink);
+  font-size: 12px
+}
+
+.guest-concern-timeline li p {
+  margin: 2px 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45
+}
+
+.guest-concern-timeline li time {
+  color: var(--muted);
+  font-size: 11px
+}
+
+.guest-concern-not-found {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  background: var(--red-bg)
+}
+
+.guest-concern-private-note {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 11px;
   line-height: 1.5
 }
 
@@ -2330,14 +2606,38 @@ html[data-theme="dark"] .citizen-ordinance-register-table tbody tr:hover td:firs
   white-space: nowrap
 }
 
-.guest-public-tracker .card-head {
-  align-items: flex-start
-}
-
 @media (max-width: 540px) {
-  .guest-public-tracker .card-head {
-    flex-direction: column;
-    gap: 8px
+  .guest-concern-lookup {
+    padding-right: 14px;
+    padding-left: 14px
+  }
+
+  body.citizen-portal .role-workspace.guest-track-workspace .role-main .guest-track-search-card:not(.flush):not(.dark-card) {
+    padding: 16px
+  }
+
+  .guest-concern-lookup-tab {
+    margin-right: -14px;
+    margin-left: -14px;
+    padding-right: 14px;
+    padding-left: 14px
+  }
+
+  .guest-concern-lookup-form {
+    align-items: stretch;
+    flex-direction: column
+  }
+
+  .guest-concern-lookup-form input {
+    width: 100%
+  }
+
+  .guest-concern-lookup-form .btn {
+    width: 100%
+  }
+
+  .guest-concern-result-details {
+    grid-template-columns: minmax(0, 1fr)
   }
 }
 

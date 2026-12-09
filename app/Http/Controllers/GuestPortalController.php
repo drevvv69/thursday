@@ -14,18 +14,42 @@ class GuestPortalController extends Controller
             return redirect()->route(auth()->user()->homeRoute());
         }
 
+        return view('guest.overview', $this->overviewData());
+    }
+
+    public function trackConcern(Request $request)
+    {
+        if ($request->user()) {
+            return redirect()->route($request->user()->homeRoute());
+        }
+
+        $validated = $request->validate([
+            'reference' => ['required', 'string', 'max:20'],
+        ]);
+        $reference = strtoupper(trim($validated['reference']));
+        $trackedConcern = Concern::query()
+            ->with(['matchedOrdinance' => fn ($query) => $query->visibleToCitizens()->select(['id', 'number', 'title', 'category', 'status'])])
+            ->where('reference', $reference)
+            ->first([
+                'id', 'reference', 'categories', 'barangay', 'decision', 'matched_ordinance_id',
+                'submitted_at', 'analyzed_at', 'matched_at', 'reviewed_at', 'resolved_at',
+            ]);
+
+        return view('guest.track', [
+            'trackedConcern' => $trackedConcern,
+            'trackingAttempted' => true,
+            'trackingReference' => $reference,
+        ]);
+    }
+
+    private function overviewData(): array
+    {
         $concerns = Concern::query()->whereNull('canonical_concern_id');
         $stats = [
             'public_concerns' => (clone $concerns)->count(),
             'ordinances' => Ordinance::visibleToCitizens()->count(),
         ];
-        $recentConcerns = (clone $concerns)
-            ->select(['categories', 'barangay', 'submitted_at', 'reviewed_at', 'resolved_at'])
-            ->latest('submitted_at')
-            ->limit(6)
-            ->get();
-
-        return view('guest.overview', compact('stats', 'recentConcerns'));
+        return compact('stats');
     }
 
     public function track(Request $request)
@@ -34,13 +58,10 @@ class GuestPortalController extends Controller
             return redirect()->route($request->user()->homeRoute());
         }
 
-        $recentConcerns = Concern::query()
-            ->whereNull('canonical_concern_id')
-            ->select(['categories', 'barangay', 'submitted_at', 'reviewed_at', 'resolved_at'])
-            ->latest('submitted_at')
-            ->paginate(10)
-            ->withQueryString();
-
-        return view('guest.track', compact('recentConcerns'));
+        return view('guest.track', [
+            'trackedConcern' => null,
+            'trackingAttempted' => false,
+            'trackingReference' => '',
+        ]);
     }
 }

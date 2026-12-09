@@ -20,3 +20,4 @@ return [
     // How many suggestions to keep per concern
     'max_results' => 5,
 ];
+    

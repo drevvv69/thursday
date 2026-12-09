@@ -21,7 +21,11 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [GuestPortalController::class, 'overview'])->name('home');
-Route::get('/track-concerns', [GuestPortalController::class, 'track'])->name('guest.track');
+Route::post('/track-concern', [GuestPortalController::class, 'trackConcern'])
+    ->middleware('throttle:6,1')
+    ->name('guest.track-concern');
+Route::get('/track-concern', [GuestPortalController::class, 'track'])->name('guest.track');
+Route::redirect('/track-concerns', '/track-concern')->name('guest.track-legacy');
 Route::get('/ordinances', [ConcernController::class, 'ordinances'])->name('concerns.ordinances');
 Route::get('/ordinances/{ordinance}', [ConcernController::class, 'ordinance'])->name('concerns.ordinance');
 Route::get('/ordinances/{ordinance}/download', [ConcernController::class, 'downloadOrdinance'])->name('concerns.ordinance.download');

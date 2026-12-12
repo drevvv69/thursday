@@ -28,11 +28,27 @@ class OrdinanceMatcher
 
         $results = [];
 
-        foreach (Ordinance::published()->matchingEligible()->with('keywordEntries')->get() as $ordinance) {
+        foreach (Ordinance::published()->matchingEligible()->with(['keywordEntries', 'categoryRecord'])->get() as $ordinance) {
             $keywords = $ordinance->keywordEntries
                 ->map(fn ($entry) => ['keyword' => $entry->keyword, 'word_type' => $entry->word_type])
                 ->all();
-            $r = self::score($categoryIds, $text, $ordinance->category_id, $keywords, $rules);
+            $categoryMatch = in_array((int) $ordinance->category_id, $categoryIds, true);
+            if (! $categoryMatch && $ordinance->categoryRecord) {
+                $categoryMatch = collect($concern->categories ?: [])
+                    ->contains(fn ($key) => in_array(
+                        $ordinance->categoryRecord->key,
+                        $rules['category_aliases'][$key] ?? [],
+                        true,
+                    ));
+            }
+            $r = self::score(
+                $categoryIds,
+                $text,
+                $ordinance->category_id,
+                $keywords,
+                $rules,
+                $categoryMatch,
+            );
 
             if ($r['score'] < $rules['thresholds']['minimum']) {
                 continue;
@@ -53,10 +69,10 @@ class OrdinanceMatcher
     }
 
     /** Run the matching and save the suggestions. Returns how many ordinances were suggested. */
-    public function matchAndSave(Concern $concern): int
+    public function matchAndSave(Concern $concern, bool $force = false): int
     {
         // Never change a concern that staff already reviewed
-        if ($concern->reviewed_at) return 0;
+        if ($concern->reviewed_at && ! $force) return 0;
 
         $matches = $this->match($concern);
 
@@ -91,13 +107,16 @@ class OrdinanceMatcher
         string $text,
         int|string|null $ordinanceCategoryId,
         iterable $keywords,
-        array $rules
+        array $rules,
+        ?bool $categoryMatchOverride = null
     ): array
     {
         $normalizedText = self::normalizeText($text);
         $normalizedCategoryIds = array_map('intval', $concernCategoryIds);
-        $categoryMatch = $ordinanceCategoryId !== null
-            && in_array((int) $ordinanceCategoryId, $normalizedCategoryIds, true);
+        $categoryMatch = $categoryMatchOverride ?? (
+            $ordinanceCategoryId !== null
+            && in_array((int) $ordinanceCategoryId, $normalizedCategoryIds, true)
+        );
         $matchedByType = array_fill_keys(array_keys($rules['word_type_weights']), []);
 
         foreach ($keywords as $entry) {

@@ -13,19 +13,23 @@ class MatchConcerns extends Command
 
     protected $description = 'Run the rule-based ordinance matching on submitted concerns';
 
-    /** By default only concerns that were never analyzed; with --all, every concern not yet reviewed. */
+    /** By default only concerns that were never analyzed; --all re-runs open triage tickets. */
     public function handle(OrdinanceMatcher $matcher): int
     {
-        $query = Concern::whereNull('reviewed_at');
-
-        if (! $this->option('all')) $query->whereNull('analyzed_at');
+        $query = Concern::query();
+        $forceOpen = (bool) $this->option('all');
+        if ($forceOpen) {
+            $query->whereIn('triage_status', ['pending_review', 'in_progress']);
+        } else {
+            $query->whereNull('analyzed_at');
+        }
 
         $done = 0;
         $withMatches = 0;
 
         foreach ($query->cursor() as $concern) {
             $done++;
-            if ($matcher->matchAndSave($concern) > 0) $withMatches++;
+            if ($matcher->matchAndSave($concern, $forceOpen) > 0) $withMatches++;
         }
 
         $this->info("Checked {$done} concern(s). {$withMatches} had at least one suggested ordinance.");

@@ -16,23 +16,27 @@
   </div>
 @endif
 
-<section class="triage-kpis row g-3 mb-4" aria-label="Concern queue and service level summary">
-  <div class="col-12 col-sm-6 col-xl-3"><article class="card h-100 triage-kpi">
-    <span class="text-secondary">Pending Review (FIFO)</span><strong>{{ number_format($kpis['pending']) }}</strong>
-    <small>Oldest complete submission first</small>
-  </article></div>
-  <div class="col-12 col-sm-6 col-xl-3"><article class="card h-100 triage-kpi triage-kpi--warning">
-    <span class="text-secondary">Nearing 72-Hour EO No. 6 Limit</span><strong>{{ number_format($kpis['nearing']) }}</strong>
-    <small>Due within the next {{ $slaHoursThreshold }} hours</small>
-  </article></div>
-  <div class="col-12 col-sm-6 col-xl-3"><article class="card h-100 triage-kpi">
-    <span class="text-secondary">Active / In Progress</span><strong>{{ number_format($kpis['active']) }}</strong>
-    <small>RA 11032 resolution target assigned</small>
-  </article></div>
-  <div class="col-12 col-sm-6 col-xl-3"><article class="card h-100 triage-kpi triage-kpi--duplicate">
-    <span class="text-secondary">Flagged Duplicate Clusters</span><strong>{{ number_format($kpis['duplicate_clusters']) }}</strong>
-    <small>Master tickets with linked reports</small>
-  </article></div>
+<section class="kpi-grid triage-kpi-grid" aria-label="Concern queue and service level summary">
+  <article class="kpi-card kpi-card--primary triage-kpi">
+    <span class="kpi-label">Pending Review (FIFO)</span>
+    <strong class="kpi-value">{{ number_format($kpis['pending']) }}</strong>
+    <span class="kpi-detail">Oldest complete submission first</span>
+  </article>
+  <article class="kpi-card triage-kpi {{ $kpis['nearing'] > 0 ? 'triage-kpi--warning' : '' }}">
+    <span class="kpi-label">Nearing 72-Hour EO No. 6 Limit</span>
+    <strong class="kpi-value">{{ number_format($kpis['nearing']) }}</strong>
+    <span class="kpi-detail">Due within the next {{ $slaHoursThreshold }} hours</span>
+  </article>
+  <article class="kpi-card triage-kpi">
+    <span class="kpi-label">Active / In Progress</span>
+    <strong class="kpi-value">{{ number_format($kpis['active']) }}</strong>
+    <span class="kpi-detail">RA 11032 resolution target assigned</span>
+  </article>
+  <article class="kpi-card triage-kpi">
+    <span class="kpi-label">Flagged Duplicate Clusters</span>
+    <strong class="kpi-value">{{ number_format($kpis['duplicate_clusters']) }}</strong>
+    <span class="kpi-detail">Master tickets with linked reports</span>
+  </article>
 </section>
 
 <form class="card card-body triage-filter-bar mb-3" method="GET" action="{{ route('admin.concerns.index') }}">
@@ -91,49 +95,33 @@
     </div>
   </div>
 
-  <div class="triage-bulk-toolbar" id="triageBulkToolbar" hidden>
-    <strong><span id="triageSelectedCount">0</span> selected</strong>
-    <form method="POST" action="{{ route('admin.concerns.bulk-merge') }}" id="bulkMergeForm" class="triage-bulk-form">
-      @csrf
-      <div id="bulkMergeTicketIds"></div>
-      <label for="batchMasterTicket" class="visually-hidden">Choose master ticket</label>
-      <select class="form-select form-select-sm" id="batchMasterTicket" name="master_ticket_id" required disabled>
-        <option value="">Choose selected master</option>
-      </select>
-      <button type="submit" class="btn btn-sm btn-primary" id="batchMergeButton" disabled>Batch Merge into Master Ticket</button>
-    </form>
-    <form method="POST" action="{{ route('admin.concerns.bulk-reject') }}" id="bulkRejectForm" class="triage-bulk-reject-form">
-      @csrf
-      <div id="bulkRejectTicketIds"></div>
-      <label for="batchRejectReason" class="visually-hidden">Reason for batch rejection</label>
-      <input class="form-control form-control-sm" id="batchRejectReason" name="remarks" minlength="20" maxlength="2000" placeholder="Reason (20+ characters)" required>
-      <button type="submit" class="btn btn-sm btn-danger" id="batchRejectButton" disabled>Batch Reject as Nuisance</button>
-    </form>
-  </div>
-
   <div class="table-responsive">
     <table class="table table-hover align-middle triage-table mb-0">
       <caption class="visually-hidden">Admin concern triage queue, ordered oldest submission first</caption>
+      <colgroup>
+        <col style="width:20%">
+        <col style="width:30%">
+        <col style="width:22%">
+        <col style="width:17%">
+        <col style="width:11%">
+      </colgroup>
       <thead><tr>
-        <th scope="col"><input type="checkbox" class="form-check-input" id="selectAllTriage" aria-label="Select eligible tickets on this page"></th>
-        <th scope="col">Ticket # &amp; Timestamp</th>
-        <th scope="col">Photo</th>
-        <th scope="col">Concern Title &amp; Barangay</th>
+        <th scope="col">Ticket</th>
+        <th scope="col">Concern &amp; Citizen</th>
         <th scope="col">Auto-Matched Ordinance</th>
-        <th scope="col">Citizen &amp; Strikes</th>
-        <th scope="col">72-Hr SLA</th>
-        <th scope="col">Status &amp; Quick Actions</th>
+        <th scope="col">SLA &amp; Status</th>
+        <th scope="col" class="triage-action-heading">Action</th>
       </tr></thead>
       <tbody>
       @if($concerns->isEmpty())
-        <tr><td colspan="8" class="text-center text-secondary py-5">No tickets match these filters.</td></tr>
+        <tr><td colspan="5" class="text-center text-secondary py-5">No tickets match these filters.</td></tr>
       @elseif($groupedConcerns)
         @foreach($groupedConcerns as $group)
           @php
             $first = $group->first();
             $best = $first->matchedOrdinance ?: $first->matches->sortByDesc('score')->first()?->ordinance;
           @endphp
-          <tr class="triage-group-heading"><th colspan="8">{{ $first->incidentBarangay?->name ?: $first->barangay }} · {{ $best?->displayLabel() ?: 'No ordinance match' }} <span class="badge text-bg-secondary">{{ $group->count() }} tickets</span></th></tr>
+          <tr class="triage-group-heading"><th colspan="5">{{ $first->incidentBarangay?->name ?: $first->barangay }} · {{ $best?->displayLabel() ?: 'No ordinance match' }} <span class="badge text-bg-secondary">{{ $group->count() }} tickets</span></th></tr>
           @foreach($group as $concern)
             @include('admin.concerns.partials.triage-row', ['concern' => $concern])
           @endforeach
@@ -149,6 +137,11 @@
   <div class="card-footer">{{ $concerns->links() }}</div>
 </section>
 
+<dialog id="triagePhotoLightbox" class="triage-photo-lightbox" aria-label="Full-size evidence photo">
+  <button type="button" class="triage-photo-lightbox-close" data-triage-photo-close aria-label="Close full-size photo">×</button>
+  <img id="triagePhotoLightboxImage" src="" alt="Full-size concern evidence">
+</dialog>
+
 @foreach($concerns as $concern)
   @include('admin.concerns.partials.triage-modal', ['concern' => $concern])
 @endforeach
@@ -157,71 +150,60 @@
 @push('scripts')
 <script>
 (() => {
-  const checkboxes = Array.from(document.querySelectorAll("[data-triage-select]"));
-  const toolbar = document.getElementById("triageBulkToolbar");
-  const selectAll = document.getElementById("selectAllTriage");
-  const masterSelect = document.getElementById("batchMasterTicket");
-  const selectedCount = document.getElementById("triageSelectedCount");
-  const mergeButton = document.getElementById("batchMergeButton");
-  const rejectButton = document.getElementById("batchRejectButton");
-
-  function selectedTickets() {
-    return checkboxes.filter((input) => input.checked);
-  }
-
-  function addTicketInputs(containerId, tickets) {
-    const container = document.getElementById(containerId);
-    container.replaceChildren();
-    tickets.forEach((ticket) => {
-      const input = document.createElement("input");
-      input.type = "hidden";
-      input.name = "ticket_ids[]";
-      input.value = ticket.value;
-      container.appendChild(input);
+  const photoLightbox = document.getElementById("triagePhotoLightbox");
+  const photoLightboxImage = document.getElementById("triagePhotoLightboxImage");
+  document.querySelectorAll("[data-triage-photo-url]").forEach((button) => {
+    button.addEventListener("click", () => {
+      photoLightboxImage.src = button.dataset.triagePhotoUrl;
+      photoLightbox.showModal();
     });
-  }
-
-  function updateBulkToolbar() {
-    const selected = selectedTickets();
-    toolbar.hidden = selected.length === 0;
-    selectedCount.textContent = String(selected.length);
-    addTicketInputs("bulkMergeTicketIds", selected);
-    addTicketInputs("bulkRejectTicketIds", selected);
-    masterSelect.replaceChildren(new Option("Choose selected master", ""));
-    selected.forEach((ticket) => {
-      masterSelect.add(new Option(ticket.dataset.reference, ticket.value));
-    });
-    masterSelect.disabled = selected.length < 2;
-    mergeButton.disabled = selected.length < 2 || !masterSelect.value;
-    rejectButton.disabled = selected.length < 1;
-    if (selectAll) {
-      const eligible = checkboxes.filter((input) => !input.disabled);
-      selectAll.checked = eligible.length > 0 && eligible.every((input) => input.checked);
-      selectAll.indeterminate = eligible.some((input) => input.checked) && !selectAll.checked;
-    }
-  }
-
-  checkboxes.forEach((input) => input.addEventListener("change", updateBulkToolbar));
-  if (selectAll) {
-    selectAll.addEventListener("change", () => {
-      checkboxes.filter((input) => !input.disabled).forEach((input) => input.checked = selectAll.checked);
-      updateBulkToolbar();
-    });
-  }
-  masterSelect.addEventListener("change", updateBulkToolbar);
-  document.getElementById("batchMergeForm").addEventListener("submit", (event) => {
-    if (!masterSelect.value || selectedTickets().length < 2) event.preventDefault();
   });
-  document.getElementById("bulkRejectForm").addEventListener("submit", (event) => {
-    const reason = document.getElementById("batchRejectReason");
-    if (selectedTickets().length < 1 || reason.value.trim().length < 20) {
-      event.preventDefault();
-      reason.setCustomValidity(reason.value.trim().length < 20 ? "Write at least 20 characters explaining this batch rejection." : "");
-      reason.reportValidity();
-    } else {
-      reason.setCustomValidity("");
-    }
+  document.querySelector("[data-triage-photo-close]")?.addEventListener("click", () => photoLightbox.close());
+  photoLightbox?.addEventListener("click", (event) => {
+    if (event.target === photoLightbox) photoLightbox.close();
   });
+
+  document.querySelectorAll(".triage-inspect-modal").forEach((modal) => {
+    modal.querySelectorAll("[data-triage-decision-tab]").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        modal.querySelectorAll("[data-triage-decision-tab]").forEach((item) => {
+          item.setAttribute("aria-selected", item === tab ? "true" : "false");
+        });
+        modal.querySelectorAll("[data-triage-decision-panel]").forEach((panel) => {
+          panel.hidden = panel.dataset.triageDecisionPanel !== tab.dataset.triageDecisionTab;
+        });
+      });
+    });
+  });
+
+  const inspectModals = Array.from(document.querySelectorAll(".triage-inspect-modal"));
+  function updateModalNavigation(modal) {
+    const index = inspectModals.indexOf(modal);
+    modal.querySelector('[data-triage-modal-nav="previous"]').disabled = index <= 0;
+    modal.querySelector('[data-triage-modal-nav="next"]').disabled = index < 0 || index >= inspectModals.length - 1;
+  }
+  inspectModals.forEach((modal) => {
+    updateModalNavigation(modal);
+    modal.addEventListener("shown.bs.modal", () => updateModalNavigation(modal));
+  });
+  document.querySelectorAll("[data-triage-modal-nav]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const current = button.closest(".triage-inspect-modal");
+      const index = inspectModals.indexOf(current);
+      const delta = button.dataset.triageModalNav === "previous" ? -1 : 1;
+      const target = inspectModals[index + delta];
+      if (!target || !window.bootstrap) return;
+      const currentInstance = window.bootstrap.Modal.getInstance(current);
+      const targetInstance = window.bootstrap.Modal.getOrCreateInstance(target);
+      if (currentInstance) {
+        current.addEventListener("hidden.bs.modal", () => targetInstance.show(), { once: true });
+        currentInstance.hide();
+      } else {
+        targetInstance.show();
+      }
+    });
+  });
+
   document.querySelectorAll(".triage-master-select").forEach((select) => {
     const currentBarangay = select.dataset.incidentBarangay;
     const categories = JSON.parse(select.dataset.categories || "[]");
@@ -249,7 +231,6 @@
       node.classList.toggle("text-warning-emphasis", seconds >= 0 && seconds <= 86400);
     });
   }
-  updateBulkToolbar();
   updateDeadlines();
   window.setInterval(updateDeadlines, 30000);
 })();

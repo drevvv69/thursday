@@ -73,7 +73,7 @@ class FolderOrdinanceSeeder extends Seeder
 
             if (! $ordinance->exists) {
                 $ordinance->fill([
-                    'title' => $knownTitles[$filename] ?? ($number ?? $stem).' (Metadata Pending)',
+                    'title' => Ordinance::cleanTitle($knownTitles[$filename] ?? ($number ?? $stem).' (Metadata Pending)'),
                     'category' => 'other',
                     'status' => 'Pending effectivity',
                     'version' => 'v1',
@@ -83,7 +83,7 @@ class FolderOrdinanceSeeder extends Seeder
                     'sections' => [],
                 ]);
             } elseif (isset($knownTitles[$filename]) && $ordinance->title === $number.' (Metadata Pending)') {
-                $ordinance->title = $knownTitles[$filename];
+                $ordinance->title = Ordinance::cleanTitle($knownTitles[$filename]);
             }
 
             $ordinance->file_path = $filePath;

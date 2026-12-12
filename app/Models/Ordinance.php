@@ -51,19 +51,29 @@ class Ordinance extends Model
             return $title;
         }
 
-        $numberLabel = preg_match('/^Ordinance\s+No\./i', $number)
-            ? $number
-            : 'Ordinance No. '.$number;
-        $digits = preg_replace('/\D+/', '', $number) ?? '';
-        if ($digits !== '') {
+        preg_match('/(\d+(?:-\d+)*)/', $number, $numberMatch);
+        $digits = $numberMatch[1] ?? '';
+        $numberLabel = $digits !== '' ? 'Ord. No. '.$digits : 'Ord. No. '.trim($number);
+        $title = self::cleanTitle($title, $digits);
+
+        return trim($numberLabel.' — '.$title, " \t\n\r\0\x0B-");
+    }
+
+    public static function cleanTitle(string $title, string $numberDigits = ''): string
+    {
+        $title = preg_replace('/\s+/', ' ', trim($title)) ?? trim($title);
+        if ($numberDigits !== '') {
             $title = preg_replace(
-                '/^\s*(?:Ordinance\s+No\.\s*)?'.preg_quote($digits, '/').'\s*(?:[-:]\s*)?/i',
+                '/^\s*(?:Municipal\s+)?(?:Ordinance|Ord\.)\s*No\.?\s*'.preg_quote($numberDigits, '/').'\s*(?:[-:]\s*)?/i',
                 '',
                 $title
             ) ?? $title;
         }
+        $title = preg_replace('/^\s*(?:AN\s+)?ORDINANCE(?:\s+ORDINANCE)*\s+/i', '', $title) ?? $title;
+        $title = preg_replace('/\b([A-Za-z]+)\s+\1\b/iu', '$1', $title) ?? $title;
+        $title = preg_replace('/^\s*(?:AN\s+)?ORDINANCE(?:\s+ORDINANCE)*\s+/i', '', $title) ?? $title;
 
-        return trim($numberLabel.' - '.$title, " \t\n\r\0\x0B-");
+        return trim($title);
     }
 
     public function isMatchingEligible(): bool

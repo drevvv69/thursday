@@ -2,6 +2,9 @@
 
 return [
     'category_weight' => 50,
+    'category_aliases' => [
+        'dumping' => ['litter'],
+    ],
     'word_type_weights' => [
         'verb' => 20,
         'location' => 15,

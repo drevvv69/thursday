@@ -66,7 +66,6 @@ class ConcernTriageController extends Controller
         $concerns = $query
             ->orderByRaw("CASE WHEN triage_status IN ('pending_review', 'in_progress') THEN 0 ELSE 1 END")
             ->orderBy('created_at')
-            ->orderBy('id')
             ->paginate(25)
             ->withQueryString();
         $userIds = $concerns->getCollection()->pluck('user_id')->unique()->values();

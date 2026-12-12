@@ -41,7 +41,6 @@
         <p><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Mon – Fri&nbsp; | &nbsp;8:00 AM – 5:00 PM</span></p>
         <div class="site-footer-badges">
           <span class="site-footer-badge foi"><b aria-hidden="true">✓</b> FOI Compliant</span>
-          <span class="site-footer-badge philsys"><b aria-hidden="true">▥</b> PhilSys Ready</span>
         </div>
       </section>
     </div>

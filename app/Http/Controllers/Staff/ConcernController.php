@@ -11,6 +11,8 @@ use App\Models\UserViolation;
 use App\Services\AuditLogger;
 use App\Services\OrdinanceMatcher;
 use App\Services\ViolationStrikeManager;
+use App\Support\ExportSecurity;
+use App\Support\SimpleReportPdf;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use App\Models\Notification;
@@ -18,7 +20,6 @@ use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use App\Support\SimpleSpreadsheetXlsx;
 
 /** SB members reviewing concerns: list, detail with candidate ordinances, and their decisions. */
 class ConcernController extends Controller
@@ -45,30 +46,48 @@ class ConcernController extends Controller
         $concerns = $this->exportConcernQuery($request)->get();
         $headers = $this->standardConcernHeaders();
 
-        return response()->streamDownload(function () use ($concerns, $headers) {
-            $output = fopen('php://output', 'w');
-            if ($output === false) {
-                throw new \RuntimeException('Unable to open the CSV output stream.');
-            }
-            fputcsv($output, $headers, ',', '"', '');
-            foreach ($concerns as $concern) {
-                fputcsv($output, $this->standardConcernRow($concern), ',', '"', '');
-            }
-            fclose($output);
-        }, 'citizen-concerns-'.now()->format('Y-m-d').'.csv', [
+        $output = fopen('php://temp', 'w+');
+        if ($output === false) {
+            throw new \RuntimeException('Unable to create the CSV export.');
+        }
+        fputcsv($output, $headers, ',', '"', '');
+        foreach ($concerns as $concern) {
+            fputcsv($output, array_map(
+                fn ($value) => ExportSecurity::csvSafe((string) $value),
+                $this->standardConcernRow($concern),
+            ), ',', '"', '');
+        }
+        rewind($output);
+        $csv = stream_get_contents($output);
+        fclose($output);
+        if ($csv === false) {
+            throw new \RuntimeException('Unable to read the CSV export.');
+        }
+        ExportSecurity::audit('CSV', 'Assigned Concerns', $request->query(), $concerns->count(), $csv);
+
+        return response($csv, 200, [
             'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="citizen-concerns-'.now()->format('Y-m-d').'.csv"',
         ]);
     }
 
-    public function exportExcel(Request $request)
+    public function exportPdf(Request $request)
     {
         $concerns = $this->exportConcernQuery($request)->get();
+        $headers = $this->standardConcernHeaders();
         $rows = $concerns->map(fn (Concern $concern) => $this->standardConcernRow($concern))->all();
-        $xlsx = SimpleSpreadsheetXlsx::render('Citizen Concerns', $this->standardConcernHeaders(), $rows);
+        $columns = array_map(fn (string $label) => ['label' => $label, 'width' => 80], $headers);
+        $pdf = SimpleReportPdf::render('Citizen Concerns', $columns, $rows, [
+            'Filters: '.json_encode($request->query(), JSON_UNESCAPED_SLASHES),
+            'Records: '.$concerns->count(),
+        ]);
+        ExportSecurity::audit('PDF', 'Assigned Concerns', $request->query(), $concerns->count(), $pdf);
 
-        return response($xlsx, 200, [
-            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            'Content-Disposition' => 'attachment; filename="citizen-concerns-'.now()->format('Y-m-d').'.xlsx"',
+        return response($pdf, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="citizen-concerns-'.now()->format('Y-m-d').'.pdf"',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
         ]);
     }
 

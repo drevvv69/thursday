@@ -25,7 +25,6 @@
         <x-data-toolbar
             :count="$logs->total().' events'"
             :csv-url="route('admin.audit.export.csv', request()->except('page') + ['tab' => $tab])"
-            :excel-url="route('admin.audit.export.excel', request()->except('page') + ['tab' => $tab])"
             :pdf-url="route('admin.audit.export', request()->except('page') + ['tab' => $tab])"
         />
     </x-slot:actions>

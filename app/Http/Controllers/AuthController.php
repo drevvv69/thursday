@@ -375,7 +375,7 @@ class AuthController extends Controller
             return redirect()->route('concerns.create');
         }
 
-        return redirect()->route($user->homeRoute());
+        return redirect()->intended(route($user->homeRoute()));
     }
 
     public function showActivation(Request $request)

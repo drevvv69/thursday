@@ -103,13 +103,11 @@ Route::middleware(['auth', 'auth.session', 'active', 'citizen'])->group(function
     Route::get('dashboard', [ConcernController::class, 'dashboard'])->name('citizen.dashboard');
     Route::get('account-suspended', function (Request $request) {
         $user = $request->user();
-        $accountIdentifier = $user->id_number ?: $user->psn;
+        $accountIdentifier = $user->id_number ?: $user->username;
 
         return view('concerns.suspended', [
             'accountIdentifier' => $accountIdentifier,
-            'accountIdentifierLabel' => $user->id_number
-                ? 'Citizen ID'
-                : ($user->psn ? 'PhilSys Number (PSN)' : 'Account ID'),
+            'accountIdentifierLabel' => $user->id_number ? 'Citizen ID' : 'Account ID',
             'activeViolationReferences' => $user->violations()
                 ->where('status', '!=', 'dismissed')
                 ->whereNotNull('reference')
@@ -134,7 +132,7 @@ Route::middleware(['auth', 'auth.session', 'active', 'citizen'])->group(function
 Route::prefix('staff')->name('staff.')->middleware(['auth', 'auth.session', 'active', 'session.timeout', 'sb'])->group(function () {
     Route::get('/', [Staff\DashboardController::class, 'index'])->name('dashboard');
     Route::get('concerns/export/csv', [Staff\ConcernController::class, 'exportCsv'])->name('concerns.export-csv');
-    Route::get('concerns/export/excel', [Staff\ConcernController::class, 'exportExcel'])->name('concerns.export-excel');
+    Route::get('concerns/export/pdf', [Staff\ConcernController::class, 'exportPdf'])->name('concerns.export-pdf');
     Route::get('concerns', [Staff\ConcernController::class, 'index'])->name('concerns.index');
     Route::get('concerns/{concern}', [Staff\ConcernController::class, 'show'])->name('concerns.show');
     Route::get('concerns/{concern}/photo', [Staff\ConcernController::class, 'photo'])->name('concerns.photo');
@@ -153,9 +151,8 @@ Route::prefix('staff')->name('staff.')->middleware(['auth', 'auth.session', 'act
     Route::put('ordinances/{ordinance}', [Staff\OrdinanceController::class, 'update'])->name('ordinances.update');
     Route::get('reports/export/pdf', [ActionReportController::class, 'exportPdf'])->name('reports.export-pdf');
     Route::get('reports/export/csv', [ActionReportController::class, 'exportCsv'])->name('reports.export-csv');
-    Route::get('reports/export/excel', [ActionReportController::class, 'exportExcel'])->name('reports.export-excel');
     Route::get('reports/export/{format}', [ActionReportController::class, 'export'])
-        ->whereIn('format', ['csv', 'excel', 'pdf'])->name('reports.export');
+        ->whereIn('format', ['csv', 'pdf'])->name('reports.export');
     Route::get('reports', [ActionReportController::class, 'index'])->name('reports');
 });
 
@@ -176,7 +173,6 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'auth.session', 'act
     Route::get('audit', [AuditController::class, 'index'])->name('audit.index');
     Route::get('audit/export', [AuditController::class, 'export'])->name('audit.export');
     Route::get('audit/export/csv', [AuditController::class, 'exportCsv'])->name('audit.export.csv');
-    Route::get('audit/export/excel', [AuditController::class, 'exportExcel'])->name('audit.export.excel');
     Route::get('concerns', [ConcernTriageController::class, 'index'])->name('concerns.index');
     Route::get('concerns/{concern}/photo', [ConcernTriageController::class, 'photo'])->name('concerns.photo');
     Route::post('concerns/{concern}/endorse', [ConcernTriageController::class, 'endorse'])->name('concerns.endorse');
@@ -187,12 +183,10 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'auth.session', 'act
     Route::post('concerns/bulk/reject', [ConcernTriageController::class, 'bulkReject'])->name('concerns.bulk-reject');
     Route::get('violations', [ViolationController::class, 'index'])->name('violations.index');
     Route::get('violations/export/csv', [ViolationController::class, 'exportCsv'])->name('violations.export.csv');
-    Route::get('violations/export/excel', [ViolationController::class, 'exportExcel'])->name('violations.export.excel');
     Route::get('violations/export/pdf', [ViolationController::class, 'exportPdf'])->name('violations.export.pdf');
     Route::post('violations', [ViolationController::class, 'store'])->name('violations.store');
     Route::put('violations/{violation}', [ViolationController::class, 'update'])->name('violations.update');
     Route::get('barangays/export/csv', [BarangayController::class, 'exportCsv'])->name('barangays.export.csv');
-    Route::get('barangays/export/excel', [BarangayController::class, 'exportExcel'])->name('barangays.export.excel');
     Route::get('barangays/export/pdf', [BarangayController::class, 'exportPdf'])->name('barangays.export.pdf');
     Route::get('accounts', [MemberController::class, 'index'])->name('members.index');
     Route::get('accounts/import-template', [MemberController::class, 'citizenCsvTemplate'])->name('members.import-template');
@@ -200,7 +194,6 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'auth.session', 'act
     Route::post('accounts/resident-registry/import', [MemberController::class, 'importResidentRegistry'])->name('members.resident-registry.import');
     Route::get('accounts/{member}/residency-proof', [MemberController::class, 'residencyProof'])->name('members.residency-proof');
     Route::get('accounts/export/csv', [MemberController::class, 'exportCsv'])->name('members.export.csv');
-    Route::get('accounts/export/excel', [MemberController::class, 'exportExcel'])->name('members.export.excel');
     Route::post('accounts/import', [MemberController::class, 'importPersonnel'])->name('members.import');
     Route::post('accounts', [MemberController::class, 'store'])->name('members.store');
     Route::post('accounts/{member}/reject-registration', [MemberController::class, 'rejectRegistration'])->name('members.reject-registration');

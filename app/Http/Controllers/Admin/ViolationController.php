@@ -9,7 +9,7 @@ use App\Models\Violation;
 use App\Services\AuditLogger;
 use App\Services\ViolationStrikeManager;
 use App\Support\SimpleReportPdf;
-use App\Support\SimpleSpreadsheetXlsx;
+use App\Support\ExportSecurity;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -65,6 +65,7 @@ class ViolationController extends Controller
     {
         $violations = $this->filteredViolations($this->validatedFilters($request))->get();
         AuditLogger::security('Violations CSV exported', $violations->count().' records');
+        ExportSecurity::audit('CSV', 'Violations', $request->query(), $violations->count(), json_encode($violations->toArray(), JSON_UNESCAPED_SLASHES));
 
         return response()->streamDownload(function () use ($violations) {
             $output = fopen('php://output', 'w');
@@ -114,37 +115,11 @@ class ViolationController extends Controller
             'Generated: '.now()->format('Y-m-d H:i:s'),
             'Range: '.$this->rangeLabel($filters),
         ]);
+        ExportSecurity::audit('PDF', 'Violations', $filters, $violations->count(), $pdf);
 
         return response($pdf, 200, [
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'attachment; filename="violations-'.now()->format('Y-m-d').'.pdf"',
-            'Cache-Control' => 'private, no-store',
-            'X-Content-Type-Options' => 'nosniff',
-        ]);
-    }
-
-    public function exportExcel(Request $request)
-    {
-        $violations = $this->filteredViolations($this->validatedFilters($request))->get();
-        AuditLogger::security('Violations Excel exported', $violations->count().' records');
-        $rows = $violations->map(fn (Violation $violation) => [
-            $violation->reference,
-            $violation->category,
-            $violation->description,
-            $violation->citedUser?->name ?: $violation->user?->name,
-            $violation->ordinance?->number,
-            $violation->barangay,
-            $violation->occurred_at?->format('Y-m-d'),
-            $violation->status,
-        ])->all();
-
-        return response(SimpleSpreadsheetXlsx::render(
-            'Violations',
-            ['Reference', 'Category', 'Description', 'Cited person', 'Ordinance', 'Barangay', 'Occurred', 'Status'],
-            $rows,
-        ), 200, [
-            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            'Content-Disposition' => 'attachment; filename="violations-'.now()->format('Y-m-d').'.xlsx"',
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
         ]);

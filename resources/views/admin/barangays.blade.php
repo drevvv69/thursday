@@ -36,7 +36,6 @@
     <x-data-toolbar
       :count="$barangays->total().' barangays'"
       :csv-url="route('admin.barangays.export.csv', request()->query())"
-      :excel-url="route('admin.barangays.export.excel', request()->query())"
       :pdf-url="route('admin.barangays.export.pdf', request()->query())"
     />
   </x-slot:actions>

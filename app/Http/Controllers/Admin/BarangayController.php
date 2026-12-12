@@ -8,7 +8,7 @@ use App\Models\Concern;
 use App\Models\User;
 use App\Services\AuditLogger;
 use App\Support\SimpleReportPdf;
-use App\Support\SimpleSpreadsheetXlsx;
+use App\Support\ExportSecurity;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -32,6 +32,7 @@ class BarangayController extends Controller
     {
         $barangays = $this->filteredBarangays($request)->get();
         AuditLogger::security('Barangays CSV exported', $barangays->count().' records');
+        ExportSecurity::audit('CSV', 'Barangays', $request->query(), $barangays->count(), json_encode($barangays->toArray(), JSON_UNESCAPED_SLASHES));
 
         return response()->streamDownload(function () use ($barangays) {
             $output = fopen('php://output', 'w');
@@ -68,33 +69,11 @@ class BarangayController extends Controller
             'Generated: '.now()->format('Y-m-d H:i:s'),
             'Records: '.$barangays->count(),
         ]);
+        ExportSecurity::audit('PDF', 'Barangays', $request->query(), $barangays->count(), $pdf);
 
         return response($pdf, 200, [
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'attachment; filename="barangays-'.now()->format('Y-m-d').'.pdf"',
-            'Cache-Control' => 'private, no-store',
-            'X-Content-Type-Options' => 'nosniff',
-        ]);
-    }
-
-    public function exportExcel(Request $request)
-    {
-        $barangays = $this->filteredBarangays($request)->get();
-        AuditLogger::security('Barangays Excel exported', $barangays->count().' records');
-        $rows = $barangays->map(fn (Barangay $barangay) => [
-            $barangay->name,
-            $barangay->latitude,
-            $barangay->longitude,
-            $barangay->is_active ? 'Active' : 'Inactive',
-        ])->all();
-
-        return response(SimpleSpreadsheetXlsx::render(
-            'Barangays',
-            ['Name', 'Latitude', 'Longitude', 'Status'],
-            $rows,
-        ), 200, [
-            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            'Content-Disposition' => 'attachment; filename="barangays-'.now()->format('Y-m-d').'.xlsx"',
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
         ]);

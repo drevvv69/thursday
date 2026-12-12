@@ -2,12 +2,10 @@
 
 namespace App\Models;
 
-use App\Support\PsnFormatter;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use InvalidArgumentException;
 
 /** An account. Admins, SB members and citizens are all stored here, told apart by the role column. */
 class User extends Authenticatable
@@ -20,7 +18,7 @@ class User extends Authenticatable
     public const STATUS_SUSPENDED = 'suspended';
 
     protected $fillable = [
-        'name', 'first_name', 'middle_name', 'last_name', 'username', 'employee_id', 'office_or_committee', 'id_number', 'birthdate', 'barangay_id', 'psn',
+        'name', 'first_name', 'middle_name', 'last_name', 'suffix', 'username', 'employee_id', 'office_or_committee', 'id_number', 'birthdate', 'barangay_id',
         'email', 'mobile', 'password', 'must_change_password', 'is_victoria_masterlist', 'is_active', 'is_activated', 'status',
         'password_changed_at', 'verified_at', 'terms_accepted_at', 'last_login_at', 'committees', 'residency_proof_path',
         'role',
@@ -47,26 +45,6 @@ class User extends Authenticatable
             'submission_suspended_until' => 'datetime',
             'committees'            => 'array',
         ];
-    }
-
-    public function setPsnAttribute(?string $value): void
-    {
-        if ($value === null || trim($value) === '') {
-            $this->attributes['psn'] = null;
-            return;
-        }
-
-        $normalized = PsnFormatter::normalize($value);
-        if ($normalized === null) {
-            throw new InvalidArgumentException('A PSN must contain exactly 12 digits.');
-        }
-
-        $this->attributes['psn'] = $normalized;
-    }
-
-    public function maskedPsn(): ?string
-    {
-        return PsnFormatter::mask($this->psn);
     }
 
     public function isAdmin(): bool
@@ -113,9 +91,9 @@ class User extends Authenticatable
     public function homeRoute(): string
     {
         return match ($this->role) {
-            'admin' => 'admin.members.index',
-            'staff' => 'staff.concerns.index',
-            'sb_member' => 'staff.concerns.index',
+            'admin' => 'admin.dashboard',
+            'staff' => 'staff.dashboard',
+            'sb_member' => 'staff.dashboard',
             'citizen' => 'citizen.dashboard',
             default => abort(403, 'This account has an invalid role.'),
         };

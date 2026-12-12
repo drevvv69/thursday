@@ -12,7 +12,7 @@
 </head>
 <body>
 <header class="site-header"><div class="inner">
-  <a class="brand brand-with-seal" href="{{ route('concerns.create') }}">
+  <a class="brand brand-with-seal" href="{{ route(auth()->user()?->homeRoute() ?? 'home') }}">
     @include('partials.seal')
     <span class="brand-copy">
       <span class="brand-title">Municipality of Victoria</span>

@@ -39,9 +39,6 @@
         <dd>{{ $user->barangay?->name ?: ($user->isSbMember() ? 'Municipality-Wide (SB / Staff)' : 'Not provided') }}</dd>
       </div>
     @endunless
-    @if($user->role === 'citizen')
-      <div><dt>PhilSys Number (PSN)</dt><dd>{{ $user->psn ?: 'Not provided' }}</dd></div>
-    @endif
     @if($user->mobile !== null && trim($user->mobile) !== '')
       <div><dt>Mobile</dt><dd>{{ $user->mobile }}</dd></div>
     @endif

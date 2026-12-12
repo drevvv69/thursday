@@ -14,6 +14,7 @@ class BarangayMasterlist extends Model
         'first_name',
         'middle_name',
         'last_name',
+        'suffix',
         'birthdate',
         'barangay_id',
         'is_claimed',

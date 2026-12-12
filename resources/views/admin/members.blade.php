@@ -92,7 +92,6 @@
         ['label' => 'Import Staff / SB Accounts', 'dialog' => 'importAccounts', 'mode' => 'personnel'],
       ]"
       :csv-url="route('admin.members.export.csv', request()->query())"
-      :excel-url="route('admin.members.export.excel', request()->query())"
     />
   </x-slot:actions>
   <x-slot:filters>
@@ -156,7 +155,6 @@
             <span class="tag">{{ $member->roleLabel() }}</span>
             @if($member->role === 'citizen')
               <span class="muted small account-role-meta">{{ $member->is_victoria_masterlist ? 'Victoria masterlist' : 'Not on Victoria masterlist' }}</span>
-              @if($member->psn)<span class="muted small account-role-meta">PSN {{ $member->maskedPsn() }}</span>@endif
             @endif
           </div>
         </td>
@@ -247,16 +245,6 @@
         </div>
       @endunless
       <div class="field"><label for="em-{{ $member->id }}">Mobile</label><input id="em-{{ $member->id }}" name="mobile" value="{{ $isEditingMember ? old('mobile', $member->mobile) : $member->mobile }}">@if($isEditingMember)@error('mobile', 'editMember')<div class="error" role="alert">{{ $message }}</div>@enderror @endif</div>
-      @if($member->role === 'citizen')
-        <section class="account-edit-role-section" aria-labelledby="psn-heading-{{ $member->id }}">
-          <h3 id="psn-heading-{{ $member->id }}">PhilSys Number (PSN)</h3>
-          <div class="field">
-            <label for="psn-{{ $member->id }}">PhilSys Number (PSN) @if($member->psn)*@else(optional)@endif</label>
-            <input id="psn-{{ $member->id }}" name="psn" value="{{ $isEditingMember ? old('psn', $member->psn) : $member->psn }}" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="1234-5678-9012" @required($member->psn)>
-            @if($isEditingMember)@error('psn', 'editMember')<div class="error" role="alert">{{ $message }}</div>@enderror @endif
-          </div>
-        </section>
-      @endif
       @if($member->isSbMember())
         <section class="account-edit-role-section" aria-labelledby="committee-heading-{{ $member->id }}">
           <h3 id="committee-heading-{{ $member->id }}">Committee assignments</h3>

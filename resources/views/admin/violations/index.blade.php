@@ -81,7 +81,6 @@
     <x-data-toolbar
       :count="$violations->total().' records'"
       :csv-url="route('admin.violations.export.csv', request()->query())"
-      :excel-url="route('admin.violations.export.excel', request()->query())"
       :pdf-url="route('admin.violations.export.pdf', request()->query())"
     />
   </x-slot:actions>

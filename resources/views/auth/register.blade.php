@@ -17,7 +17,7 @@
     .register-tabs button[aria-selected="true"]{background:#0f172a;color:#fff}
     .register-panel[hidden]{display:none}
     .register-grid{display:grid;gap:10px}
-    .register-grid--names{grid-template-columns:1fr .85fr 1fr}
+    .register-grid--names{grid-template-columns:1fr .85fr 1fr .55fr}
     .register-grid--two{grid-template-columns:1fr 1fr}
     .register-panel .split-field{min-width:0;margin:0}
     .register-panel .split-field label{margin-bottom:4px;font-size:12.5px}
@@ -25,6 +25,7 @@
     .register-page .register-panel .split-field select{height:38px;min-height:38px;padding:7px 11px;font-size:13.5px}
     .register-page .register-panel .split-field input[type="file"]{height:38px;padding:6px 8px;font-size:12px}
     .register-password-hint{margin:5px 0 0;color:#64748b;font-size:11.5px;line-height:1.25}
+    .register-name-helper{margin:6px 0 0;color:#64748b;font-size:12px;line-height:1.35}
     .register-section{margin-top:10px}
     .register-section--email{margin-top:10px}
     .register-section--verification{margin-top:10px}
@@ -87,18 +88,27 @@
         <div class="register-grid register-grid--names">
             <div class="split-field">
                 <label for="activate-first-name">First name *</label>
-                <input id="activate-first-name" name="first_name" value="{{ old('first_name') }}" autocomplete="given-name" required>
+                <input id="activate-first-name" name="first_name" value="{{ old('first_name') }}" autocomplete="given-name" placeholder="e.g., Juan Carlos" data-legal-name required>
             </div>
             <div class="split-field">
                 <label for="activate-middle-name">Middle name</label>
-                <input id="activate-middle-name" name="middle_name" value="{{ old('middle_name') }}" autocomplete="additional-name">
+                <input id="activate-middle-name" name="middle_name" value="{{ old('middle_name') }}" autocomplete="additional-name" placeholder="e.g., Reyes (Optional)" data-legal-name>
             </div>
             <div class="split-field">
                 <label for="activate-last-name">Last name *</label>
-                <input id="activate-last-name" name="last_name" value="{{ old('last_name') }}" autocomplete="family-name" required>
+                <input id="activate-last-name" name="last_name" value="{{ old('last_name') }}" autocomplete="family-name" placeholder="e.g., Dela Cruz" data-legal-name required>
+            </div>
+            <div class="split-field">
+                <label for="activate-suffix">Suffix</label>
+                <select id="activate-suffix" name="suffix">
+                    <option value="" @selected(old('suffix') === '')>None</option>
+                    @foreach(['Jr.', 'Sr.', 'II', 'III', 'IV'] as $suffix)
+                        <option value="{{ $suffix }}" @selected(old('suffix') === $suffix)>{{ $suffix }}</option>
+                    @endforeach
+                </select>
             </div>
         </div>
-        <p class="register-password-hint">Must match an unclaimed Barangay RBI Masterlist entry.</p>
+        <p class="register-name-helper">Enter your full legal name as shown on your PSA Birth Certificate or Valid ID. Spell out middle names completely (no initials).</p>
         <div class="register-grid register-grid--two register-section">
             <div class="split-field">
                 <label for="activate-barangay">Registered barangay *</label>
@@ -154,17 +164,27 @@
         <div class="register-grid register-grid--names">
             <div class="split-field">
                 <label for="new-first-name">First name *</label>
-                <input id="new-first-name" name="first_name" value="{{ old('first_name') }}" autocomplete="given-name" required>
+                <input id="new-first-name" name="first_name" value="{{ old('first_name') }}" autocomplete="given-name" placeholder="e.g., Juan Carlos" data-legal-name required>
             </div>
             <div class="split-field">
                 <label for="new-middle-name">Middle name</label>
-                <input id="new-middle-name" name="middle_name" value="{{ old('middle_name') }}" autocomplete="additional-name">
+                <input id="new-middle-name" name="middle_name" value="{{ old('middle_name') }}" autocomplete="additional-name" placeholder="e.g., Reyes (Optional)" data-legal-name>
             </div>
             <div class="split-field">
                 <label for="new-last-name">Last name *</label>
-                <input id="new-last-name" name="last_name" value="{{ old('last_name') }}" autocomplete="family-name" required>
+                <input id="new-last-name" name="last_name" value="{{ old('last_name') }}" autocomplete="family-name" placeholder="e.g., Dela Cruz" data-legal-name required>
+            </div>
+            <div class="split-field">
+                <label for="new-suffix">Suffix</label>
+                <select id="new-suffix" name="suffix">
+                    <option value="" @selected(old('suffix') === '')>None</option>
+                    @foreach(['Jr.', 'Sr.', 'II', 'III', 'IV'] as $suffix)
+                        <option value="{{ $suffix }}" @selected(old('suffix') === $suffix)>{{ $suffix }}</option>
+                    @endforeach
+                </select>
             </div>
         </div>
+        <p class="register-name-helper">Enter your full legal name as shown on your PSA Birth Certificate or Valid ID. Spell out middle names completely (no initials).</p>
         <div class="register-grid register-grid--two register-section">
             <div class="split-field">
                 <label for="new-barangay">Registered barangay *</label>
@@ -183,12 +203,7 @@
             <input id="new-email" type="email" name="email" value="{{ old('email') }}" autocomplete="email" required>
             @error('email')<div class="split-error">{{ $message }}</div>@enderror
         </div>
-        <div class="register-grid register-grid--two register-section--verification">
-            <div class="split-field">
-                <label for="psn">PhilSys Number (Optional)</label>
-                <input id="psn" name="psn" value="{{ old('psn') }}" inputmode="numeric" maxlength="14" placeholder="1234-5678-9012">
-                @error('psn')<div class="split-error">{{ $message }}</div>@enderror
-            </div>
+        <div class="register-section--verification">
             <div class="split-field">
                 <label for="residency-proof">Residency proof (ID / Brgy. Cert) *</label>
                 <input id="residency-proof" type="file" name="residency_proof" accept="image/jpeg,image/png" required>
@@ -235,6 +250,14 @@
             var tab = button.dataset.registerTab;
             document.querySelectorAll('[data-register-tab][role="tab"]').forEach(function (tabButton) {
                 tabButton.setAttribute('aria-selected', tabButton.dataset.registerTab === tab ? 'true' : 'false');
+            });
+            document.querySelectorAll('[data-legal-name]').forEach(function (input) {
+                input.addEventListener('input', function () {
+                    input.value = input.value.replace(/[^\p{L}\s'-]/gu, '');
+                });
+                input.addEventListener('blur', function () {
+                    input.value = input.value.trim().replace(/\s+/g, ' ');
+                });
             });
             document.querySelectorAll('.register-panel').forEach(function (panel) {
                 panel.hidden = panel.id !== (tab === 'activate' ? 'activate-panel' : 'new-panel');

@@ -20,9 +20,9 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Support\Carbon;
 use App\Support\PasswordPolicy;
-use App\Support\PsnFormatter;
 use App\Support\TemporaryPasswordGenerator;
 use App\Support\SimpleReportPdf;
+use App\Support\ExportSecurity;
 use App\Support\SimpleSpreadsheetXlsx;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -1052,11 +1052,6 @@ class MemberController extends Controller
     public function update(Request $request, User $member, EmailOtpService $otpService)
     {
         $request->merge(['email' => strtolower(trim((string) $request->input('email', '')))]);
-        if ($member->role === 'citizen') {
-            $rawPsn = (string) $request->input('psn', '');
-            $request->merge(['psn' => PsnFormatter::normalize($rawPsn) ?? $rawPsn]);
-        }
-
         $rules = [
             'name' => ['required','string','max:120'],
             'username' => ['required','string','alpha_dash','max:60','unique:users,username,'.$member->id],
@@ -1074,14 +1069,6 @@ class MemberController extends Controller
                 'string',
                 'max:60',
                 Rule::exists('barangays', 'name'),
-            ];
-        }
-        if ($member->role === 'citizen') {
-            $rules['psn'] = [
-                $member->psn ? 'required' : 'nullable',
-                'string',
-                'regex:/^\d{4}-\d{4}-\d{4}$/',
-                Rule::unique('users', 'psn')->ignore($member->id),
             ];
         }
         if ($member->isSbMember()) {
@@ -1120,7 +1107,6 @@ class MemberController extends Controller
             'mobile' => $data['mobile'] ?? null,
             'id_number' => $data['id_number'] ?? null,
             'birthdate' => $data['birthdate'] ?? null,
-            ...($member->role === 'citizen' ? ['psn' => $data['psn']] : []),
             'is_victoria_masterlist' => $member->role === 'citizen' && $member->is_victoria_masterlist
                 && ($data['role'] ?? $member->role) === 'citizen',
         ];
@@ -1373,6 +1359,7 @@ class MemberController extends Controller
     {
         $members = $this->filteredMembers($request)->get();
         AuditLogger::security('Accounts CSV exported', $members->count().' accounts');
+        ExportSecurity::audit('CSV', 'Accounts', $request->query(), $members->count(), json_encode($members->toArray(), JSON_UNESCAPED_SLASHES));
 
         return response()->streamDownload(function () use ($members) {
             $output = fopen('php://output', 'w');
@@ -1392,31 +1379,6 @@ class MemberController extends Controller
         }, 'accounts-'.now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
-    public function exportExcel(Request $request)
-    {
-        $members = $this->filteredMembers($request)->get();
-        AuditLogger::security('Accounts Excel exported', $members->count().' accounts');
-        $rows = $members->map(fn (User $member) => [
-            $member->name,
-            $member->username,
-            $member->email,
-            $member->roleLabel(),
-            $member->status,
-            $member->barangay?->name,
-        ])->all();
-
-        return response(SimpleSpreadsheetXlsx::render(
-            'Accounts',
-            ['Name', 'Username', 'Email', 'Role', 'Status', 'Barangay'],
-            $rows,
-        ), 200, [
-            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            'Content-Disposition' => 'attachment; filename="accounts-'.now()->format('Y-m-d').'.xlsx"',
-            'Cache-Control' => 'private, no-store',
-            'X-Content-Type-Options' => 'nosniff',
-        ]);
-    }
-
 
     private function filteredMembers(Request $request)
     {
@@ -1431,13 +1393,7 @@ class MemberController extends Controller
                 $where->where('name','like',$like)
                     ->orWhere('username','like',$like)
                     ->orWhere('email','like',$like)
-                    ->orWhere('id_number','like',$like)
-                    ->orWhere('psn','like',$like);
-
-                $psnDigits = PsnFormatter::digits($q);
-                if ($psnDigits !== '') {
-                    $where->orWhereRaw("REPLACE(psn, '-', '') LIKE ?", ['%'.$psnDigits.'%']);
-                }
+                    ->orWhere('id_number','like',$like);
             }))
             ->when($role && in_array($role,['citizen','staff','sb_member','admin'],true), fn ($query) => $query->where('role',$role))
             ->when($status && in_array($status,[User::STATUS_ACTIVE, User::STATUS_PENDING, User::STATUS_INACTIVE, User::STATUS_SUSPENDED],true), fn ($query) => $query->where('status',$status))

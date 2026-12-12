@@ -188,7 +188,6 @@
     <x-data-toolbar
       :count="number_format($recordCount).' records'"
       :csv-url="route('staff.reports.export', array_merge($exportParams, ['format' => 'csv']))"
-      :excel-url="route('staff.reports.export', array_merge($exportParams, ['format' => 'excel']))"
       :pdf-url="route('staff.reports.export', array_merge($exportParams, ['format' => 'pdf']))"
     />
   </header>

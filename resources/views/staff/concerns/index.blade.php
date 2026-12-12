@@ -31,7 +31,7 @@
     <x-data-toolbar
       :count="$concerns->total().' records'"
       :csv-url="route('staff.concerns.export-csv', request()->query())"
-      :excel-url="route('staff.concerns.export-excel', request()->query())"
+      :pdf-url="route('staff.concerns.export-pdf', request()->query())"
     />
   </div>
   <div class="assigned-concerns-table-container">

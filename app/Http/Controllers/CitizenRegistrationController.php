@@ -8,7 +8,6 @@ use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\EmailOtpService;
 use App\Support\PasswordPolicy;
-use App\Support\PsnFormatter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -34,33 +33,24 @@ class CitizenRegistrationController extends Controller
         $mode = $request->input('mode');
         $rules = [
             'mode' => ['required', Rule::in(['activate', 'new'])],
-            'first_name' => ['required', 'string', 'max:80'],
-            'middle_name' => ['nullable', 'string', 'max:80'],
-            'last_name' => ['required', 'string', 'max:80'],
+            'first_name' => ['required', 'string', 'max:80', 'regex:/^[\pL\s\'-]+$/u'],
+            'middle_name' => ['nullable', 'string', 'max:80', 'regex:/^[\pL\s\'-]+$/u'],
+            'last_name' => ['required', 'string', 'max:80', 'regex:/^[\pL\s\'-]+$/u'],
+            'suffix' => ['nullable', Rule::in(['', 'Jr.', 'Sr.', 'II', 'III', 'IV'])],
             'barangay_id' => ['required', 'integer', Rule::exists('barangays', 'id')->where('is_active', true)],
             'birthdate' => ['required', 'date_format:Y-m-d', 'before:today'],
             'email' => ['required', 'email', 'max:190'],
             'password' => ['required', 'confirmed', PasswordPolicy::rule()],
         ];
         if ($mode === 'new') {
-            $rules['psn'] = ['nullable', 'string', 'max:14'];
             $rules['residency_proof'] = ['required', 'file', 'mimes:jpg,jpeg,png', 'max:5120'];
         }
         $data = $request->validate($rules);
         $data['first_name'] = Str::squish($data['first_name']);
         $data['middle_name'] = filled($data['middle_name'] ?? null) ? Str::squish($data['middle_name']) : null;
         $data['last_name'] = Str::squish($data['last_name']);
+        $data['suffix'] = filled($data['suffix'] ?? null) ? $data['suffix'] : null;
         $data['email'] = mb_strtolower(trim($data['email']));
-        if ($mode === 'new' && filled($data['psn'] ?? null)) {
-            $data['psn'] = PsnFormatter::normalize($data['psn']);
-            if ($data['psn'] === null) {
-                throw ValidationException::withMessages([
-                    'psn' => 'PhilSys Number must contain exactly 12 digits.',
-                ]);
-            }
-        } else {
-            unset($data['psn']);
-        }
         $data['password_hash'] = Hash::make($data['password']);
         unset($data['password'], $data['password_confirmation']);
 
@@ -152,6 +142,7 @@ class CitizenRegistrationController extends Controller
                 $pending['first_name'],
                 $pending['middle_name'] ?? null,
                 $pending['last_name'],
+                $pending['suffix'] ?? null,
             ])));
             $username = $this->uniqueUsername($pending['email']);
             $user = User::create([
@@ -159,11 +150,11 @@ class CitizenRegistrationController extends Controller
                 'first_name' => $pending['first_name'],
                 'middle_name' => $pending['middle_name'] ?? null,
                 'last_name' => $pending['last_name'],
+                'suffix' => $pending['suffix'] ?? null,
                 'username' => $username,
                 'email' => $pending['email'],
                 'birthdate' => $pending['birthdate'],
                 'barangay_id' => $pending['barangay_id'],
-                'psn' => $pending['psn'] ?? null,
                 'password' => $pending['password_hash'],
                 'role' => 'citizen',
                 'is_victoria_masterlist' => $isMasterlist,
@@ -226,20 +217,41 @@ class CitizenRegistrationController extends Controller
 
     private function masterlistMatch(array $data, bool $claimed): ?BarangayMasterlist
     {
+        $normalizedFirstName = $this->normalizeNameForLookup($data['first_name']);
+        $normalizedMiddleName = $this->normalizeNameForLookup($data['middle_name'] ?? null);
+        $normalizedLastName = $this->normalizeNameForLookup($data['last_name']);
+        $normalizedSuffix = $this->normalizeSuffixForLookup($data['suffix'] ?? null);
+
         return BarangayMasterlist::query()
             ->where('is_claimed', $claimed)
             ->where('barangay_id', $data['barangay_id'])
             ->whereDate('birthdate', $data['birthdate'])
-            ->whereRaw('LOWER(TRIM(first_name)) = ?', [mb_strtolower($data['first_name'])])
-            ->whereRaw('LOWER(TRIM(last_name)) = ?', [mb_strtolower($data['last_name'])])
-            ->where(function ($query) use ($data) {
-                if (filled($data['middle_name'] ?? null)) {
-                    $query->whereRaw('LOWER(TRIM(middle_name)) = ?', [mb_strtolower($data['middle_name'])]);
-                } else {
-                    $query->whereNull('middle_name')->orWhereRaw("TRIM(COALESCE(middle_name, '')) = ''");
-                }
-            })
-            ->first();
+            ->get()
+            ->first(function (BarangayMasterlist $resident) use (
+                $normalizedFirstName,
+                $normalizedMiddleName,
+                $normalizedLastName,
+                $normalizedSuffix,
+            ) {
+                return $this->normalizeNameForLookup($resident->first_name) === $normalizedFirstName
+                    && $this->normalizeNameForLookup($resident->middle_name) === $normalizedMiddleName
+                    && $this->normalizeNameForLookup($resident->last_name) === $normalizedLastName
+                    && $this->normalizeSuffixForLookup($resident->suffix) === $normalizedSuffix;
+            });
+    }
+
+    private function normalizeNameForLookup(?string $value): string
+    {
+        $value = Str::ascii(Str::squish((string) $value));
+
+        return mb_strtolower($value, 'UTF-8');
+    }
+
+    private function normalizeSuffixForLookup(?string $value): string
+    {
+        $value = mb_strtolower(trim((string) $value), 'UTF-8');
+
+        return in_array($value, ['', 'none'], true) ? '' : $value;
     }
 
     private function storeResidencyProof(Request $request): ?string

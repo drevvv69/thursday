@@ -8,7 +8,7 @@ use App\Models\ConcernCategory;
 use App\Models\Ordinance;
 use App\Models\Violation;
 use App\Services\AuditLogger;
-use App\Support\SimpleSpreadsheetXlsx;
+use App\Support\ExportSecurity;
 use Dompdf\Dompdf;
 use Dompdf\Options;
 use Illuminate\Http\Request;
@@ -79,6 +79,12 @@ class ActionReportController extends Controller
                 ],
             ];
         }, $data['detailRows'] ?? $data['tableRows']);
+        $data['pdfIntegrityHash'] = ExportSecurity::integrityHash(json_encode([
+            $data['pdfHeaders'],
+            $data['pdfRows'],
+            $filters,
+            $data['generatedAt'],
+        ], JSON_UNESCAPED_SLASHES));
         $options = new Options();
         $options->setDefaultFont('DejaVu Sans');
         $options->setIsRemoteEnabled(false);
@@ -87,10 +93,13 @@ class ActionReportController extends Controller
         $dompdf->loadHtml(view('staff.action-reports-pdf', $data)->render(), 'UTF-8');
         $dompdf->setPaper('A4', 'landscape');
         $dompdf->render();
+        ExportSecurity::encryptPdf($dompdf);
+        $pdf = $dompdf->output();
+        ExportSecurity::audit('PDF', 'Barangay Concerns Report', $filters, $data['recordCount'], $pdf);
 
         AuditLogger::security('Action report PDF exported', $filters['tab'].' · '.$data['recordCount'].' rows');
 
-        return response($dompdf->output(), 200, [
+        return response($pdf, 200, [
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'attachment; filename="action-report-'.$filters['tab'].'-'.now()->format('Y-m-d').'.pdf"',
             'Cache-Control' => 'private, no-store',
@@ -102,7 +111,6 @@ class ActionReportController extends Controller
     {
         return match ($format) {
             'csv' => $this->exportCsv($request),
-            'excel' => $this->exportExcel($request),
             'pdf' => $this->exportPdf($request),
             default => abort(404),
         };
@@ -114,6 +122,7 @@ class ActionReportController extends Controller
         $filters = $this->validatedFilters($request, $years);
         $data = $this->viewData($filters, $years);
         AuditLogger::security('Action report CSV exported', $filters['tab'].' · '.$data['recordCount'].' rows');
+        ExportSecurity::audit('CSV', 'Action Reports', $filters, $data['recordCount'], json_encode($data['detailRows'] ?? $data['tableRows'], JSON_UNESCAPED_SLASHES));
 
         return response()->streamDownload(function () use ($data) {
             $output = fopen('php://output', 'wb');
@@ -137,31 +146,6 @@ class ActionReportController extends Controller
             fclose($output);
         }, 'action-report-'.$filters['tab'].'-'.now()->format('Y-m-d').'.csv', [
             'Content-Type' => 'text/csv; charset=UTF-8',
-            'Cache-Control' => 'private, no-store',
-            'X-Content-Type-Options' => 'nosniff',
-        ]);
-    }
-
-    public function exportExcel(Request $request)
-    {
-        $years = $this->availableYears();
-        $filters = $this->validatedFilters($request, $years);
-        $data = $this->viewData($filters, $years);
-        $columnCount = count($data['detailHeaders'] ?? $data['headers']);
-        $rows = [];
-        foreach ($data['detailRows'] ?? $data['tableRows'] as $row) {
-            $rows[] = array_pad($row['cells'], $columnCount, '');
-        }
-        $xlsx = SimpleSpreadsheetXlsx::render(
-            $data['reportTitle'],
-            $data['detailHeaders'] ?? $data['headers'],
-            $rows
-        );
-        AuditLogger::security('Action report Excel exported', $filters['tab'].' · '.$data['recordCount'].' records');
-
-        return response($xlsx, 200, [
-            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            'Content-Disposition' => 'attachment; filename="action-report-'.$filters['tab'].'-'.now()->format('Y-m-d').'.xlsx"',
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
         ]);

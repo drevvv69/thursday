@@ -16,13 +16,20 @@
     </header>
 
     <form class="notification-page-filters" method="GET" action="{{ route('notifications.index') }}">
-        <input class="notification-page-control" type="search" name="q" value="{{ $filters['q'] }}" placeholder="Search notifications" aria-label="Search notifications">
-        <select class="notification-page-control" name="status" aria-label="Filter notification status">
-            <option value="">All notifications</option>
-            <option value="unread" @selected($filters['status'] === 'unread')>Unread</option>
-            <option value="read" @selected($filters['status'] === 'read')>Read</option>
-        </select>
-        <button type="submit" class="notification-page-button notification-page-button-primary">Filter</button>
+        <label for="notification-search">Search
+            <input id="notification-search" class="notification-page-control" type="search" name="q" value="{{ $filters['q'] }}" placeholder="Search notifications">
+        </label>
+        <label for="notification-status">Status
+            <select id="notification-status" class="notification-page-control" name="status">
+                <option value="">All notifications</option>
+                <option value="unread" @selected($filters['status'] === 'unread')>Unread</option>
+                <option value="read" @selected($filters['status'] === 'read')>Read</option>
+            </select>
+        </label>
+        <div class="notification-page-filter-actions">
+            <button type="submit" class="notification-page-button notification-page-button-primary">Filter</button>
+            <a class="notification-page-button notification-page-button-secondary" href="{{ route('notifications.index') }}">Reset</a>
+        </div>
     </form>
 
     <div class="notification-page-list">

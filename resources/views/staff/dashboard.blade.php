@@ -14,8 +14,8 @@
 
 @section('content')
 {{-- Key indicators --}}
-<div class="stats dashboard-stats civic-kpi-grid civic-kpi-grid--five">
-  <a class="stat dashboard-stat civic-kpi civic-kpi-primary" href="{{ route('staff.concerns.index') }}" title="View all concerns">
+<div class="kpi-grid stats dashboard-stats civic-kpi-grid civic-kpi-grid--five">
+  <a class="kpi-card kpi-card--primary stat dashboard-stat civic-kpi civic-kpi-primary" href="{{ route('staff.concerns.index') }}" title="View all concerns">
     <div class="dashboard-stat-copy civic-kpi-copy">
       <span class="civic-kpi-label">Total concerns</span>
       <b class="civic-kpi-value">{{ number_format($total) }}</b>
@@ -23,28 +23,28 @@
     </div>
     <span class="civic-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 3h8l4 4v14H7z"/><path d="M15 3v5h5M4 7v14h3M10 12h6M10 16h6"/></svg></span>
   </a>
-  <a class="stat dashboard-stat civic-kpi civic-kpi-secondary" href="{{ route('staff.concerns.index',['status'=>'Reviewed']) }}" title="View reviewed concerns">
+  <a class="kpi-card stat dashboard-stat civic-kpi civic-kpi-secondary" href="{{ route('staff.concerns.index',['status'=>'Reviewed']) }}" title="View reviewed concerns">
     <div class="dashboard-stat-copy civic-kpi-copy">
       <span class="civic-kpi-label">Matched</span>
       <b class="civic-kpi-value">{{ number_format($matched) }}</b>
     </div>
     <span class="civic-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span>
   </a>
-  <a class="stat dashboard-stat civic-kpi civic-kpi-secondary" href="{{ route('staff.concerns.index',['status'=>'Needs review']) }}" title="View concerns needing review">
+  <a class="kpi-card stat dashboard-stat civic-kpi civic-kpi-secondary" href="{{ route('staff.concerns.index',['status'=>'Needs review']) }}" title="View concerns needing review">
     <div class="dashboard-stat-copy civic-kpi-copy">
       <span class="civic-kpi-label">Pending</span>
       <b class="civic-kpi-value">{{ number_format($pending) }}</b>
     </div>
     <span class="civic-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg></span>
   </a>
-  <a class="stat dashboard-stat civic-kpi civic-kpi-secondary" href="{{ route('staff.recurring') }}" title="View recurring issues">
+  <a class="kpi-card stat dashboard-stat civic-kpi civic-kpi-secondary" href="{{ route('staff.recurring') }}" title="View recurring issues">
     <div class="dashboard-stat-copy civic-kpi-copy">
       <span class="civic-kpi-label">Recurring issues</span>
       <b class="civic-kpi-value">{{ $recurring }}</b>
     </div>
     <span class="civic-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 17 9 12l4 3 7-8"/><path d="M15 7h5v5"/></svg></span>
   </a>
-  <a class="stat dashboard-stat civic-kpi civic-kpi-secondary" href="{{ route('staff.ordinances.index') }}" title="View flagged ordinances">
+  <a class="kpi-card stat dashboard-stat civic-kpi civic-kpi-secondary" href="{{ route('staff.ordinances.index') }}" title="View flagged ordinances">
     <div class="dashboard-stat-copy civic-kpi-copy">
       <span class="civic-kpi-label">Ordinances flagged</span>
       <b class="civic-kpi-value">{{ $flagged }}</b>
@@ -61,7 +61,7 @@
     </select></div>
   <div><label for="fc">Category</label>
     <select id="fc" name="category"><option value="">All categories</option>
-      @foreach(config('concerns.categories') as $k => $c)@if($c['selectable'] ?? true)<option value="{{ $k }}" @selected($category === $k)>{{ $c['label'] }}</option>@endif @endforeach
+      @foreach(config('concerns.categories') as $k => $c)@if(($c['selectable'] ?? true) || $k === 'other')<option value="{{ $k }}" @selected($category === $k)>{{ $c['label'] }}</option>@endif @endforeach
     </select></div>
   <div><label for="fd">Date range</label>
     <select id="fd" name="period">
@@ -71,7 +71,7 @@
       <option value="year" @selected($period==='year')>This year</option>
       <option value="all" @selected($period==='all')>All time</option>
     </select></div>
-  <div class="btns"><button class="btn primary" type="submit">Apply filters</button><a class="btn" href="{{ route('staff.dashboard') }}">Reset</a></div>
+  <div class="btns"><button class="btn primary" type="submit">Filter</button><a class="btn outline" href="{{ route('staff.dashboard') }}">Reset</a></div>
 </form>
 
 <div class="dashboard-visual-grid">
@@ -119,9 +119,28 @@
     <p class="muted small dashboard-chart-fallback" hidden>Chart could not load. Check your connection and retry.</p>
   </section>
 
+  <section class="dashboard-report-grid" aria-label="Confirmed concern reports">
+    <article class="card dashboard-report-chart-panel">
+      <h2>Confirmed reports per barangay</h2>
+      <p class="muted small">Top barangays for the selected date range. Barangay and category filters apply.</p>
+      <div class="dashboard-report-chart-box">
+        <canvas id="confirmedBarangayChart" aria-label="Horizontal bar chart of confirmed reports per barangay" role="img"></canvas>
+      </div>
+      <p class="muted small dashboard-chart-fallback" hidden>Chart could not load. Check your connection and retry.</p>
+    </article>
+    <article class="card dashboard-report-chart-panel">
+      <h2>Monthly confirmed reports</h2>
+      <p class="muted small">Confirmed reports by month in {{ $monthlyConfirmedChart['year'] }}. Barangay and category filters apply.</p>
+      <div class="dashboard-report-chart-box">
+        <canvas id="monthlyConfirmedChart" aria-label="Line chart of monthly confirmed reports" role="img"></canvas>
+      </div>
+      <p class="muted small dashboard-chart-fallback" hidden>Chart could not load. Check your connection and retry.</p>
+    </article>
+  </section>
+
   <section class="card dashboard-panel dashboard-panel-trend">
-    <h2>Concerns Over Time — 6-Month Stacked Trend</h2>
-    <p class="muted small">Monthly reports over the last six calendar months{{ $barangay ? ' in '.$barangay : '' }}. A concern with multiple categories is counted in each; barangay and category filters apply, but the date range does not.</p>
+    <h2>Concerns Over Time (6-Month Trend)</h2>
+    <p class="muted small">Monthly category breakdown across the last 6 months. Filtered by active barangay and category selections.</p>
     <div class="dashboard-chart-box">
       <canvas id="trendChart" aria-label="Six-month stacked bar chart of concerns by category" role="img"></canvas>
     </div>
@@ -157,9 +176,31 @@ const SERIES = @json($chart);
 const COVERAGE = @json($coverage);
 const TOP_BARANGAYS = @json($topBarangays);
 const TOP_CATEGORIES = @json($topCategories);
-const NAVY = "#0F294A";
-const NAVY_TONES = ["#0F294A", "#294360", "#435B73", "#5D7388", "#778B9D", "#91A2B0", "#AAB7C2"];
-const COVERAGE_COLORS = ["#10B981", "#F59E0B", "#EF4444"];
+const CONFIRMED_BY_BARANGAY = @json($confirmedBarangayChart);
+const MONTHLY_CONFIRMED = @json($monthlyConfirmedChart);
+const CIVIC_BLUE_PALETTE = {
+  deepNavy: '#16324F',
+  darkBlue: '#1E40AF',
+  royalBlue: '#2563EB',
+  mediumBlue: '#3B82F6',
+  skyBlue: '#60A5FA',
+  softBlue: '#93C5FD',
+  paleBlue: '#BFDBFE',
+  iceTint: '#DBEAFE',
+  areaWash: 'rgba(37, 99, 235, 0.14)',
+  gridLine: '#F1F5F9'
+};
+const CONCERN_CATEGORY_COLORS = {
+  fire: '#DC2626',
+  litter: '#D97706',
+  dumping: '#7C3AED',
+  collection: '#0D9488',
+  flood: '#2563EB',
+  health: '#059669',
+  road: '#475569',
+  other: '#94A3B8'
+};
+const COVERAGE_COLORS = [CIVIC_BLUE_PALETTE.deepNavy, CIVIC_BLUE_PALETTE.royalBlue, CIVIC_BLUE_PALETTE.softBlue];
 const el = id => document.getElementById(id);
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -173,6 +214,58 @@ document.addEventListener("DOMContentLoaded", () => {
 if (!window.Chart) {
   document.querySelectorAll(".dashboard-chart-fallback").forEach(fallback => { fallback.hidden = false; });
 } else {
+  new Chart(el("confirmedBarangayChart"), {
+    type: "bar",
+    data: {
+      labels: CONFIRMED_BY_BARANGAY.labels,
+      datasets: [{
+        label: "Confirmed reports",
+        data: CONFIRMED_BY_BARANGAY.values,
+        backgroundColor: CONFIRMED_BY_BARANGAY.values.map((_, index) => index === 0 ? CIVIC_BLUE_PALETTE.royalBlue : CIVIC_BLUE_PALETTE.deepNavy),
+        borderRadius: 4,
+        maxBarThickness: 30
+      }]
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        x: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: CIVIC_BLUE_PALETTE.gridLine } },
+        y: { grid: { display: false } }
+      },
+      plugins: { legend: { display: false } }
+    }
+  });
+
+  new Chart(el("monthlyConfirmedChart"), {
+    type: "line",
+    data: {
+      labels: MONTHLY_CONFIRMED.labels,
+      datasets: [{
+        label: "Confirmed reports",
+        data: MONTHLY_CONFIRMED.values,
+        borderColor: CIVIC_BLUE_PALETTE.deepNavy,
+        borderWidth: 2.5,
+        backgroundColor: CIVIC_BLUE_PALETTE.areaWash,
+        fill: true,
+        tension: .28,
+        pointRadius: 3,
+        pointBackgroundColor: '#FFFFFF',
+        pointBorderColor: CIVIC_BLUE_PALETTE.deepNavy
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: CIVIC_BLUE_PALETTE.gridLine } },
+        x: { grid: { display: false } }
+      },
+      plugins: { legend: { display: false } }
+    }
+  });
+
   new Chart(el("coverageChart"), {
     type: "doughnut",
     data: {
@@ -192,6 +285,45 @@ if (!window.Chart) {
     }
   });
 
+  const trendMonthlyTotals = LABELS.map((label, index) =>
+    SERIES.reduce((total, series) => total + Number(series.data[index] || 0), 0)
+  );
+  const trendMaxTotal = Math.max(0, ...trendMonthlyTotals);
+
+  const trendTotalLabelsPlugin = {
+    id: 'trendTotalLabels',
+    afterDatasetsDraw(chart) {
+      const { ctx } = chart;
+      const datasets = chart.data.datasets;
+      if (!datasets.length) return;
+
+      ctx.save();
+      ctx.font = '700 12px Inter, sans-serif';
+      ctx.fillStyle = '#334155';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+
+      datasets[0].data.forEach((value, index) => {
+        const total = trendMonthlyTotals[index];
+        if (total <= 0) return;
+
+        let topElement = null;
+        for (let datasetIndex = datasets.length - 1; datasetIndex >= 0; datasetIndex--) {
+          if (Number(datasets[datasetIndex].data[index] || 0) <= 0) continue;
+          const meta = chart.getDatasetMeta(datasetIndex);
+          if (!meta.hidden && meta.data[index]) {
+            topElement = meta.data[index];
+            break;
+          }
+        }
+        if (!topElement) return;
+
+        ctx.fillText(String(total), topElement.x, topElement.y - 7);
+      });
+      ctx.restore();
+    }
+  };
+
   new Chart(el("trendChart"), {
     type: "bar",
     data: {
@@ -199,20 +331,54 @@ if (!window.Chart) {
       datasets: SERIES.map((series, index) => ({
         label: series.label,
         data: series.data,
-        backgroundColor: NAVY_TONES[index % NAVY_TONES.length],
-        borderRadius: 3,
-        maxBarThickness: 32,
+        backgroundColor: CONCERN_CATEGORY_COLORS[series.key] || CONCERN_CATEGORY_COLORS.other,
+        borderColor: '#FFFFFF',
+        borderWidth: 1.5,
+        barThickness: 36,
+        maxBarThickness: 42,
         stack: "concerns"
       }))
     },
+    plugins: [trendTotalLabelsPlugin],
     options: {
       responsive: true,
       maintainAspectRatio: false,
       scales: {
         x: { stacked: true, grid: { display: false } },
-        y: { stacked: true, beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: "Concerns" } }
+        y: {
+          stacked: true,
+          beginAtZero: true,
+          suggestedMax: trendMaxTotal + 3,
+          ticks: { precision: 0 },
+          grid: { color: CIVIC_BLUE_PALETTE.gridLine },
+          title: { display: true, text: "Concerns" }
+        }
       },
-      plugins: { legend: { position: "bottom" } }
+      plugins: {
+        legend: {
+          position: "bottom",
+          align: "start",
+          usePointStyle: true,
+          pointStyle: "circle",
+          labels: {
+            padding: 16,
+            boxWidth: 10,
+            boxHeight: 10,
+            usePointStyle: true,
+            pointStyle: "circle"
+          }
+        },
+        tooltip: {
+          filter: item => Number(item.raw) > 0,
+          callbacks: {
+            footer: items => {
+              if (!items.length) return '';
+              const index = items[0].dataIndex;
+              return 'Monthly total: ' + trendMonthlyTotals[index];
+            }
+          }
+        }
+      }
     }
   });
 
@@ -227,8 +393,8 @@ if (!window.Chart) {
       datasets: [{
         label: "Concerns",
         data: topChartData.barangay.map(item => item.total),
-        backgroundColor: NAVY,
-        borderRadius: 3,
+        backgroundColor: topChartData.barangay.map((_, index) => index === 0 ? CIVIC_BLUE_PALETTE.royalBlue : CIVIC_BLUE_PALETTE.deepNavy),
+        borderRadius: 4,
         maxBarThickness: 32
       }]
     },
@@ -264,6 +430,9 @@ if (!window.Chart) {
       topChart.data.labels = topChartData[selected].map(item => item.label);
       topChart.data.datasets[0].data = topChartData[selected].map(item => item.total);
       topChart.data.datasets[0].label = selected === "barangay" ? "Concerns" : "Category reports";
+      topChart.data.datasets[0].backgroundColor = topChartData[selected].map((_, index) =>
+        index === 0 ? CIVIC_BLUE_PALETTE.royalBlue : CIVIC_BLUE_PALETTE.deepNavy
+      );
       topChart.options.scales.y.ticks.callback = function (value) {
         const label = this.getLabelForValue(value);
         return label.length > 24 ? label.slice(0, 21) + "…" : label;

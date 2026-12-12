@@ -21,24 +21,22 @@
             'message' => 'Your account is suspended and cannot submit concerns. Contact an Administrator for assistance.',
             'class' => 'submission-alert--blocked',
         ],
-        $submissionSuspendedUntil !== null => [
-            'title' => '7-Day Cooldown (Strike 2 of 3)',
-            'message' => 'You cannot submit concerns until '.$submissionSuspendedUntil->format('M j, Y').' at '.$submissionSuspendedUntil->format('g:i A').'. A 3rd strike will suspend your account.',
-            'class' => 'submission-alert--suspension',
-        ],
-        $pendingConcernActive => [
-            'title' => 'Concern awaiting review',
-            'message' => 'You can submit another concern after your current concern has been reviewed.',
-            'class' => 'submission-alert--suspension',
-        ],
         default => null,
     };
 @endphp
 <h1>Submit a concern</h1>
-<p class="lead">Report a local concern. Help the municipality connect community needs with the right ordinances. You can submit up to 3 concerns in any 24-hour period.</p>
+<p class="lead">Report a local concern. Help the municipality connect community needs with the right ordinances. Distinct, complete reports are welcome; duplicate reports are linked to an active ticket.</p>
+
+<ol class="concern-workflow-steps" aria-label="Concern reporting steps">
+  <li aria-current="step"><span>1</span> Details &amp; Photo</li>
+  <li><span>2</span> Review &amp; Confirm</li>
+  <li><span>3</span> Tracking Ticket</li>
+</ol>
 
 <div class="grid concern-layout">
-  <form class="card concern-form" id="form" method="POST" action="{{ route('concerns.preview') }}" enctype="multipart/form-data" novalidate>
+  <form class="card concern-form" id="form" method="POST" action="{{ route('concerns.preview') }}" enctype="multipart/form-data" novalidate
+        data-duplicate-check-url="{{ route('concerns.duplicate-check') }}"
+        data-has-existing-photo="{{ !empty($draft['photo_path']) ? 'true' : 'false' }}">
     @csrf
     <div class="card-head"><h2>Submit a concern</h2><span class="pill">Step 1 of 2</span></div>
     <p class="sub">Tell us what happened. You can review everything before submitting.</p>
@@ -51,13 +49,13 @@
           <p>{{ $submissionAlert['message'] }}</p>
         </div>
       </div>
-    @elseif($cooldownEndsAt)
-      <div class="callout amber" role="status"><b>Submission cooldown active.</b> You can submit again at {{ $cooldownEndsAt->format('h:i A') }}.</div>
-    @elseif($remainingToday === 0)
-      <div class="callout amber" role="status"><b>Daily limit reached.</b> You have {{ $remainingToday }} of 3 left today; try again after an earlier submission leaves the 24-hour window.</div>
     @else
-      <div class="notice" role="status">You have {{ $remainingToday }} of 3 left today. Describe your concern in at least 20 characters.</div>
+      <div class="notice" role="status">Describe what happened, where, and when. Write in the language you are comfortable with; English guidance can help ordinance matching.</div>
     @endif
+    @error('eligibility')<div class="error show" role="alert">{{ $message }}</div>@enderror
+    @error('account_status')<div class="error show" role="alert">{{ $message }}</div>@enderror
+    @error('duplicate')<div class="error show" role="alert">{{ $message }}</div>@enderror
+    <div id="duplicateAlerts" class="concern-duplicate-alerts" aria-live="polite"></div>
 
     <div class="concern-form-grid">
       <fieldset class="concern-form-fields" @disabled($submissionLocked)>
@@ -65,13 +63,13 @@
         <div class="concern-form-field">
           <label class="field" for="concernTitle">Concern title *</label>
           <input id="concernTitle" name="title" maxlength="120" value="{{ $v('title') }}" placeholder="E.g., Severe Street Flooding" required>
-          <div class="hint">Use a short title that summarizes the issue.</div>
+          <div class="hint">Use a short title that summarizes the issue. <span id="titleCount">{{ mb_strlen((string) $v('title')) }}</span>/120</div>
           @error('title')<div class="error show" role="alert">{{ $message }}</div>@enderror
         </div>
         <div class="concern-form-field concern-description-field">
           <label class="field" for="concern">Describe your concern *</label>
-          <textarea id="concern" name="concern" minlength="20" maxlength="2000" required class="{{ $errors->has('concern') ? 'invalid' : '' }}" placeholder="What happened, where, and when?">{{ $v('concern') }}</textarea>
-          <div class="hint">Reminder: Write in English only. Include what happened, where, and when (at least 20 characters).</div>
+          <textarea id="concern" name="concern" minlength="20" maxlength="2000" required class="{{ $errors->has('concern') ? 'invalid' : '' }}" placeholder="What happened? Where did it happen? When did you notice it?">{{ $v('concern') }}</textarea>
+          <div class="hint">English, Filipino, or Taglish are accepted. English may help ordinance matching. Include what happened, where, and when.</div>
           <div class="counter"><span id="count">0</span> / 2000</div>
           @error('concern')<div class="error show">{{ $message }}</div>@enderror
         </div>
@@ -94,7 +92,7 @@
           <label class="photo {{ $errors->has('photo') ? 'invalid' : '' }}" for="photo">
             <span class="photo-icon">▣</span>
             <span><b>Choose a photo</b><small id="photoText">{{ !empty($draft['photo_name']) ? $draft['photo_name'].' • Selected (choose another to replace it)' : 'JPG or PNG • Up to 5 MB • No photo selected' }}</small></span>
-            <input type="file" id="photo" name="photo" accept="image/jpeg,image/png">
+            <input type="file" id="photo" name="photo" accept="image/jpeg,image/png" @required(empty($draft['photo_path']))>
           </label>
           <div class="photo-preview" id="photoPreview" {{ empty($draft['photo_path']) ? 'hidden' : '' }}>
             <img id="photoImage" src="{{ !empty($draft['photo_path']) ? route('concerns.draft-photo') : '' }}" alt="Selected concern photo">
@@ -118,18 +116,18 @@
           @error('latitude')<div class="error show" role="alert">{{ $message }}</div>@enderror
           <div class="concern-form-field barangay-field">
             <label class="field" for="barangay">Select Barangay *</label>
-            <select id="barangay" name="barangay" class="{{ $errors->has('barangay') ? 'invalid' : '' }}" required>
+            <select id="barangay" name="incident_barangay_id" class="{{ $errors->has('incident_barangay_id') ? 'invalid' : '' }}" required>
               <option value="">Choose Barangay...</option>
               @foreach($barangays as $b)
-                <option value="{{ $b }}" @selected($v('barangay') === $b)>{{ $b }}</option>
+                <option value="{{ $b->id }}" data-name="{{ $b->name }}" @selected((string) $v('incident_barangay_id') === (string) $b->id)>{{ $b->name }}</option>
               @endforeach
             </select>
-            @error('barangay')<div class="error show">{{ $message }}</div>@enderror
+            @error('incident_barangay_id')<div class="error show">{{ $message }}</div>@enderror
           </div>
           <div class="concern-form-field location-field">
             <label class="field" for="location">Specific Landmark / Address Details</label>
             <input type="text" id="location" name="location" maxlength="150" value="{{ $v('location') }}" placeholder="E.g., Near public market, in front of high school">
-            <div class="hint">Pin the location, then add a nearby landmark if you know one. Do not enter a private home address.</div>
+            <div class="hint">A map pin is optional. Add a public landmark if useful; do not enter a private home address.</div>
             @error('location')<div class="error show">{{ $message }}</div>@enderror
           </div>
         </section>
@@ -140,18 +138,14 @@
         <div class="actions">
           @if($submissionLocked)
             <button type="submit" class="btn primary" disabled>
-              @if($submissionSuspendedUntil && ! $accountSuspended)
-                Submissions Locked Until {{ $submissionSuspendedUntil->format('M j, Y') }}
-              @elseif($permanentlyBlocked)
+              @if($permanentlyBlocked)
                 Submissions Permanently Locked
-              @elseif($pendingConcernActive)
-                Submission Locked (Pending Review)
               @else
                 Submissions Locked - Contact an Administrator
               @endif
             </button>
           @else
-            <button type="submit" class="btn primary" {{ $submissionsBlocked ? 'disabled' : '' }}>Review concern &rarr;</button>
+            <button id="submitConcernButton" type="submit" class="btn primary" {{ $submissionsBlocked ? 'disabled' : '' }}>Review concern &rarr;</button>
           @endif
           <button type="submit" class="btn" form="clear-form">Clear form</button>
         </div>
@@ -164,6 +158,7 @@
 
 @push('head')
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="{{ asset('css/concern-workflow.css') }}">
 @endpush
 
 @push('scripts')
@@ -171,13 +166,18 @@
 <script>
 const CATS = @json($cats);
 const $ = id => document.getElementById(id);
+const form = $("form");
 let selected = @json(array_values((array) old('categories', $draft['categories'] ?? [])))
   .filter(k => CATS[k] && CATS[k].selectable !== false);
 const manuallySelected = new Set(selected);
 const autoMatched = new Set();
 let dismissed = new Set();
+let duplicateTimer;
+let duplicateCheckSequence = 0;
+let exactDuplicateUrl = null;
 
 function detect(){
+  // Hick's Law: suggest a small set of relevant categories while keeping server language-agnostic.
   const text = ($("concernTitle").value + " " + $("concern").value).toLowerCase();
   const matched = new Set(Object.entries(CATS)
     .filter(([,c])=>c.selectable !== false && (c.kw || []).some(w=>text.includes(w)))
@@ -209,6 +209,7 @@ function render(){
       autoMatched.delete(k);
       dismissed.add(k);
       render();
+      scheduleDuplicateCheck();
     };
     s.appendChild(x); $("chips").appendChild(s);
 
@@ -224,6 +225,7 @@ function render(){
       dismissed.delete(k);
       closeMenu();
       render();
+      scheduleDuplicateCheck();
     };
     $("menu").appendChild(b);
   });
@@ -243,20 +245,34 @@ document.addEventListener("click", closeMenu);
 let detectTimer;
 function scheduleDetection(){
   clearTimeout(detectTimer);
-  detectTimer = setTimeout(()=>{ detect(); render(); }, 250);
+  detectTimer = setTimeout(()=>{ detect(); render(); scheduleDuplicateCheck(); }, 250);
 }
 $("concern").addEventListener("input", ()=>{
+  $("concern").setCustomValidity("");
   const length=$("concern").value.length;
   $("count").textContent = length;
   $("count").style.color = length >= 20 ? "#15803D" : "#B45309";
   if(length>=1800&&length<2000) window.UI?.announce("Concern text is at 90 percent of the character limit.");
   if(length>=2000) window.UI?.announce("Concern text has reached 2,000 characters.");
   scheduleDetection();
+  scheduleDuplicateCheck();
 });
-$("concernTitle").addEventListener("input", scheduleDetection);
+$("concernTitle").addEventListener("input", ()=>{
+  $("concernTitle").setCustomValidity("");
+  $("titleCount").textContent = $("concernTitle").value.length;
+  scheduleDetection();
+  scheduleDuplicateCheck();
+});
+$("barangay").addEventListener("change", ()=>{
+  $("barangay").setCustomValidity("");
+  scheduleDuplicateCheck();
+});
 $("photo").addEventListener("change", e=>{
+  e.target.setCustomValidity("");
   const f = e.target.files[0];
   if(f){
+    if(f.size > 5*1024*1024){ alert("Photo must be 5 MB or smaller."); e.target.value = ""; return; }
+    if(!["image/jpeg","image/png"].includes(f.type)){ alert("Please upload a JPG or PNG photo."); e.target.value = ""; return; }
     const scan=$("photoScan");
     scan.textContent="Scanning for viruses...";
     const reader=new FileReader();
@@ -276,8 +292,6 @@ $("photo").addEventListener("change", e=>{
 
   const preview = $("photoPreview");
   const image = $("photoImage");
-  if(f && f.size > 5*1024*1024){ alert("Photo must be 5 MB or smaller."); e.target.value = ""; return; }
-  if(f && !["image/jpeg","image/png"].includes(f.type)){ alert("Please upload a JPG or PNG photo."); e.target.value = ""; return; }
   $("photoText").textContent = f ? f.name + " • " + (f.size/1048576).toFixed(1) + " MB" : "JPG or PNG • Up to 5 MB • No photo selected";
   if(f){
     if(image.dataset.previewUrl) URL.revokeObjectURL(image.dataset.previewUrl);
@@ -287,9 +301,97 @@ $("photo").addEventListener("change", e=>{
     preview.hidden = false;
   }
 });
+
+function scheduleDuplicateCheck(){
+  clearTimeout(duplicateTimer);
+  const sequence = ++duplicateCheckSequence;
+  exactDuplicateUrl = null;
+  duplicateTimer = setTimeout(async ()=>{
+    const title = $("concernTitle").value.trim();
+    const concern = $("concern").value.trim();
+    const barangayId = $("barangay").value;
+    const alerts = $("duplicateAlerts");
+    alerts.replaceChildren();
+    if(!title || concern.length < 20 || !barangayId) return;
+
+    try {
+      const response = await fetch(form.dataset.duplicateCheckUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "X-CSRF-TOKEN": form.querySelector('input[name="_token"]').value
+        },
+        body: JSON.stringify({
+          title,
+          concern,
+          incident_barangay_id: barangayId,
+          categories: selected,
+          latitude: $("latitude").value || null,
+          longitude: $("longitude").value || null
+        })
+      });
+      if(sequence !== duplicateCheckSequence) return;
+      if(!response.ok) return;
+      const result = await response.json();
+      if(sequence !== duplicateCheckSequence) return;
+      if(result.exact_self_duplicate){
+        exactDuplicateUrl = result.exact_self_duplicate.url;
+        const message = document.createElement("p");
+        message.textContent = "You already submitted this exact concern. Track the existing ticket: ";
+        const link = document.createElement("a");
+        link.href = exactDuplicateUrl;
+        link.textContent = result.exact_self_duplicate.reference;
+        message.appendChild(link);
+        alerts.appendChild(message);
+      } else if(result.matches?.length){
+        const message = document.createElement("p");
+        message.textContent = "Similar active reports were found. You can review and link to an existing master ticket before sending.";
+        alerts.appendChild(message);
+        result.matches.forEach(match=>{
+          const item = document.createElement("div");
+          item.textContent = match.reference + " · " + match.title + " · " + match.barangay;
+          alerts.appendChild(item);
+        });
+      }
+    } catch (error) {
+      if(sequence !== duplicateCheckSequence) return;
+      const notice = document.createElement("p");
+      notice.textContent = "Live duplicate checking is unavailable. The server will still check for duplicates before submission.";
+      alerts.replaceChildren(notice);
+    }
+  }, 250);
+}
+
+form.addEventListener("submit", event=>{
+  // Postel's Law: enforce completeness and file rules here, never a particular written language.
+  const title = $("concernTitle");
+  const concern = $("concern");
+  const photo = $("photo");
+  const hasPhoto = form.dataset.hasExistingPhoto === "true" || photo.files.length > 0;
+  if(exactDuplicateUrl){
+    event.preventDefault();
+    $("duplicateAlerts").scrollIntoView({behavior:"smooth", block:"center"});
+    return;
+  }
+  if(!title.value.trim() || concern.value.trim().length < 20 || !$("barangay").value || !hasPhoto){
+    event.preventDefault();
+    if(!title.value.trim()) title.setCustomValidity("Enter a concern title.");
+    else title.setCustomValidity("");
+    if(concern.value.trim().length < 20) concern.setCustomValidity("Describe the concern in at least 20 characters.");
+    else concern.setCustomValidity("");
+    if(!$("barangay").value) $("barangay").setCustomValidity("Select the incident barangay.");
+    else $("barangay").setCustomValidity("");
+    if(!hasPhoto) photo.setCustomValidity("Attach a JPG or PNG photo up to 5 MB.");
+    else photo.setCustomValidity("");
+    form.reportValidity();
+  }
+});
+
 $("count").textContent = $("concern").value.length;
 $("count").style.color = $("concern").value.length >= 20 ? "#15803D" : "#B45309";
 render();
+scheduleDuplicateCheck();
 </script>
 
 @endpush

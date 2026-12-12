@@ -3,8 +3,7 @@
 
 @section('content')
 <a class="split-back-link" href="{{ route('home') }}">← Back to Public Portal</a>
-<h1 class="split-heading">Sign in</h1>
-<p class="split-lead">Enter your email address or Citizen ID and password.</p>
+<h1 class="split-heading">Sign In</h1>
 
 @if($showSubmitNotice)
     <div class="split-callout guest-submit-notice" role="status">
@@ -23,16 +22,16 @@
     @endif
 
     <div class="split-field">
-        <label for="identifier">Email address or Citizen ID *</label>
-        <input id="identifier" type="text" name="identifier" value="{{ old('identifier') }}" required autofocus autocomplete="username" placeholder="you@example.com or VIC-2026-000001">
+        <label for="identifier">Email address or Username *</label>
+        <input id="identifier" type="text" name="identifier" value="{{ old('identifier') }}" required autofocus autocomplete="username" placeholder="you@example.com or username">
         @error('identifier')<div class="split-error">{{ $message }}</div>@enderror
-        <a class="split-link citizen-id-recovery-link" href="{{ route('citizen-id.recovery.form') }}">
-            Don't know your Citizen ID? Email it to me
-        </a>
     </div>
 
     <div class="split-field">
-        <label for="password">Password</label>
+        <div class="split-meta-row">
+            <label for="password">Password</label>
+            <a class="split-link" href="{{ route('password.request') }}">Forgot password?</a>
+        </div>
         <div class="password-wrap">
             <input id="password" type="password" name="password" required autocomplete="current-password" placeholder="Enter your password">
             <button type="button" class="password-toggle" data-password-toggle="password">Show</button>
@@ -45,11 +44,13 @@
             <input type="checkbox" name="remember" value="1" @checked(old('remember'))>
             <span>Keep me signed in</span>
         </label>
-        <a class="split-link" href="{{ route('password.request') }}">Forgot password?</a>
     </div>
 
-    <button type="submit" class="split-btn split-btn-navy">Sign in</button>
+    <button type="submit" class="split-btn split-btn-navy">Sign In</button>
 </form>
+<p class="split-center-note">
+    <a class="split-link" href="{{ route('register') }}">New citizen? Activate or create an account</a>
+</p>
 
 @if(session('logged_out'))
 <script>

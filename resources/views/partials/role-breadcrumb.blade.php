@@ -1,6 +1,6 @@
 @php
     $breadcrumbHomeRoute = $user?->homeRoute() ?? 'home';
-    $breadcrumbPage = trim($__env->yieldContent('crumb'));
+    $breadcrumbPage = html_entity_decode(trim($__env->yieldContent('crumb')), ENT_QUOTES | ENT_HTML5, 'UTF-8');
     if ($breadcrumbPage === '') {
         $breadcrumbPage = trim($__env->yieldContent('heading'));
     }

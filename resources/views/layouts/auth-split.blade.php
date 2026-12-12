@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="{{ asset('css/auth-split.css') }}">
     <link rel="stylesheet" href="{{ asset('css/legal.css') }}">
     @stack('styles')
+    <link rel="stylesheet" href="{{ asset('css/ux-system.css') }}">
 </head>
 <body class="split-auth-body @yield('auth-body-class')">
 <div class="split-auth-shell">

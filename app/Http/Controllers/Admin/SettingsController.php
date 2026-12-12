@@ -37,7 +37,7 @@ class SettingsController extends Controller
         AppSetting::updateOrCreate(['key' => 'recurring_min_months'], ['value' => (string) $updatedMonths]);
         AppSetting::updateOrCreate(['key' => 'recurring_min_reports_per_month'], ['value' => (string) $updatedReports]);
 
-        AuditLogger::activity(
+        AuditLogger::security(
             'Updated recurring issue settings',
             "Distinct months: {$previousMonths} to {$updatedMonths}; reports per month: {$previousReports} to {$updatedReports}"
         );

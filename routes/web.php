@@ -7,16 +7,19 @@ use App\Http\Controllers\Admin\SystemHealthController;
 use App\Http\Controllers\Admin\EnvironmentController;
 use App\Http\Controllers\Admin\BarangayController;
 use App\Http\Controllers\Admin\CommitteeController;
+use App\Http\Controllers\Admin\ConcernTriageController;
 use App\Http\Controllers\Admin\PasswordController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\ViolationController;
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CitizenRegistrationController;
 use App\Http\Controllers\ConcernController;
 use App\Http\Controllers\GuestPortalController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Staff;
+use App\Http\Controllers\Staff\ActionReportController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -36,7 +39,12 @@ Route::view('/privacy-policy', 'legal.privacy')->name('privacy.show');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login')->name('login.attempt');
+    Route::post('/login', [AuthController::class, 'login'])->name('login.attempt');
+    Route::get('/register', [CitizenRegistrationController::class, 'show'])->name('register');
+    Route::post('/register', [CitizenRegistrationController::class, 'register'])->middleware('throttle:6,1')->name('register.submit');
+    Route::get('/register/verify-email', [CitizenRegistrationController::class, 'showVerification'])->name('register.verify.show');
+    Route::post('/register/verify-email', [CitizenRegistrationController::class, 'verify'])->middleware('throttle:6,1')->name('register.verify');
+    Route::post('/register/resend-code', [CitizenRegistrationController::class, 'resend'])->middleware('throttle:3,1')->name('register.resend');
     Route::get('/find-citizen-id', [AuthController::class, 'showCitizenIdRecovery'])->name('citizen-id.recovery.form');
     Route::post('/find-citizen-id', [AuthController::class, 'recoverCitizenId'])
         ->middleware('throttle:citizen-id-recovery')->name('citizen-id.recovery');
@@ -47,13 +55,16 @@ Route::middleware('guest')->group(function () {
         ->middleware('throttle:3,1')->name('activation.resend');
 
     // Password Recovery
-    Route::get('/password/reset', [PasswordResetController::class, 'requestForm'])->name('password.request');
-    Route::post('/password/reset', [PasswordResetController::class, 'sendCode'])->middleware('throttle:6,1')->name('password.email');
-    Route::get('/password/reset/verify', [PasswordResetController::class, 'verifyForm'])->name('password.verify');
-    Route::post('/password/reset/verify', [PasswordResetController::class, 'verifyCode'])->middleware('throttle:6,1')->name('password.verify.attempt');
-    Route::post('/password/reset/resend', [PasswordResetController::class, 'resendCode'])->middleware('throttle:3,1')->name('password.resend');
-    Route::get('/password/reset/new-password', [PasswordResetController::class, 'resetForm'])->name('password.reset');
-    Route::post('/password/reset/new-password', [PasswordResetController::class, 'update'])->middleware('throttle:6,1')->name('password.update');
+    Route::get('/forgot-password', [PasswordResetController::class, 'requestForm'])->name('password.request');
+    Route::post('/forgot-password', [PasswordResetController::class, 'sendCode'])->middleware('throttle:6,1')->name('password.email');
+    Route::get('/forgot-password/verify', [PasswordResetController::class, 'verifyForm'])->name('password.verify');
+    Route::post('/forgot-password/verify', [PasswordResetController::class, 'verifyCode'])->middleware('throttle:6,1')->name('password.verify.attempt');
+    Route::post('/forgot-password/resend', [PasswordResetController::class, 'resendCode'])->middleware('throttle:3,1')->name('password.resend');
+    Route::get('/forgot-password/new-password', [PasswordResetController::class, 'resetForm'])->name('password.reset');
+    Route::post('/forgot-password/new-password', [PasswordResetController::class, 'update'])->middleware('throttle:6,1')->name('password.update');
+    Route::redirect('/password/reset', '/forgot-password');
+    Route::redirect('/password/reset/verify', '/forgot-password/verify');
+    Route::redirect('/password/reset/new-password', '/forgot-password/new-password');
 });
 
 Route::post('/find-citizen-id/verify/{user}', [AuthController::class, 'verifyCitizenIdRecoveryEmail'])
@@ -65,9 +76,10 @@ Route::get('/find-citizen-id/verify/{user}', [AuthController::class, 'showCitize
 
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 
-Route::middleware(['auth', 'auth.session', 'active'])->group(function () {
-    Route::get('/account/set-password', [AuthController::class, 'showForcePasswordChange'])->name('password.force');
-    Route::post('/account/set-password', [AuthController::class, 'updateForcePasswordChange'])->name('password.force.update');
+Route::middleware(['auth', 'auth.session', 'active', 'session.timeout'])->group(function () {
+    Route::get('/change-password', [AuthController::class, 'showForcePasswordChange'])->name('password.force');
+    Route::post('/change-password', [AuthController::class, 'updateForcePasswordChange'])->name('password.force.update');
+    Route::redirect('/account/set-password', '/change-password');
     Route::get('/account/profile', [AccountController::class, 'profile'])->name('account.profile');
     Route::get('/account/settings', [AccountController::class, 'settings'])->name('account.settings');
     Route::put('/account/settings/profile', [AccountController::class, 'updateProfile'])->name('account.settings.profile');
@@ -79,7 +91,7 @@ Route::middleware(['auth', 'auth.session', 'active'])->group(function () {
     Route::delete('/account/settings/deactivate', [AccountController::class, 'deactivate'])->name('account.settings.deactivate');
 });
 
-Route::middleware(['auth', 'active'])->group(function () {
+Route::middleware(['auth', 'active', 'session.timeout'])->group(function () {
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
     Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
     Route::post('/notifications/{notification}/read', [NotificationController::class, 'markRead'])->name('notifications.read');
@@ -108,6 +120,7 @@ Route::middleware(['auth', 'auth.session', 'active', 'citizen'])->group(function
     })->name('citizen.suspended');
     Route::get('concerns/create', [ConcernController::class, 'create'])->name('concerns.create');
     Route::post('concerns/review', [ConcernController::class, 'preview'])->name('concerns.preview');
+    Route::post('concerns/duplicate-check', [ConcernController::class, 'duplicateCheck'])->name('concerns.duplicate-check');
     Route::get('concerns/review', [ConcernController::class, 'review'])->name('concerns.review');
     Route::get('concerns/draft/photo', [ConcernController::class, 'draftPhoto'])->name('concerns.draft-photo');
     Route::get('concerns/{concern}/photo', [ConcernController::class, 'photo'])->name('concerns.photo');
@@ -118,8 +131,10 @@ Route::middleware(['auth', 'auth.session', 'active', 'citizen'])->group(function
 });
 
 // SB member (staff) interface
-Route::prefix('staff')->name('staff.')->middleware(['auth', 'auth.session', 'active', 'sb'])->group(function () {
+Route::prefix('staff')->name('staff.')->middleware(['auth', 'auth.session', 'active', 'session.timeout', 'sb'])->group(function () {
     Route::get('/', [Staff\DashboardController::class, 'index'])->name('dashboard');
+    Route::get('concerns/export/csv', [Staff\ConcernController::class, 'exportCsv'])->name('concerns.export-csv');
+    Route::get('concerns/export/excel', [Staff\ConcernController::class, 'exportExcel'])->name('concerns.export-excel');
     Route::get('concerns', [Staff\ConcernController::class, 'index'])->name('concerns.index');
     Route::get('concerns/{concern}', [Staff\ConcernController::class, 'show'])->name('concerns.show');
     Route::get('concerns/{concern}/photo', [Staff\ConcernController::class, 'photo'])->name('concerns.photo');
@@ -136,28 +151,62 @@ Route::prefix('staff')->name('staff.')->middleware(['auth', 'auth.session', 'act
     Route::post('ordinances', [Staff\OrdinanceController::class, 'store'])->name('ordinances.store');
     Route::get('ordinances/{ordinance}', [Staff\OrdinanceController::class, 'show'])->name('ordinances.show');
     Route::put('ordinances/{ordinance}', [Staff\OrdinanceController::class, 'update'])->name('ordinances.update');
-    Route::get('reports', [Staff\ReportsController::class, 'index'])->name('reports');
+    Route::get('reports/export/pdf', [ActionReportController::class, 'exportPdf'])->name('reports.export-pdf');
+    Route::get('reports/export/csv', [ActionReportController::class, 'exportCsv'])->name('reports.export-csv');
+    Route::get('reports/export/excel', [ActionReportController::class, 'exportExcel'])->name('reports.export-excel');
+    Route::get('reports/export/{format}', [ActionReportController::class, 'export'])
+        ->whereIn('format', ['csv', 'excel', 'pdf'])->name('reports.export');
+    Route::get('reports', [ActionReportController::class, 'index'])->name('reports');
 });
+
+Route::get('/sb/reports', [ActionReportController::class, 'index'])
+    ->middleware(['auth', 'auth.session', 'active', 'session.timeout', 'sb'])
+    ->name('sb.reports');
 
 Route::get('staff/map-data', [Staff\DashboardController::class, 'mapData'])
     ->name('map.data')
-    ->middleware(['auth', 'auth.session', 'active', 'sb']);
+    ->middleware(['auth', 'auth.session', 'active', 'session.timeout', 'sb']);
 
 // Admin area
-Route::prefix('admin')->name('admin.')->middleware(['auth', 'auth.session', 'active', 'permission:admin'])->group(function () {
+Route::prefix('admin')->name('admin.')->middleware(['auth', 'auth.session', 'active', 'session.timeout', 'permission:admin'])->group(function () {
     Route::get('/', SystemHealthController::class)->name('dashboard');
     Route::get('overview', OverviewController::class)->name('overview');
     Route::get('password', [PasswordController::class, 'edit'])->name('password.edit');
     Route::put('password', [PasswordController::class, 'update'])->name('password.update');
     Route::get('audit', [AuditController::class, 'index'])->name('audit.index');
     Route::get('audit/export', [AuditController::class, 'export'])->name('audit.export');
+    Route::get('audit/export/csv', [AuditController::class, 'exportCsv'])->name('audit.export.csv');
+    Route::get('audit/export/excel', [AuditController::class, 'exportExcel'])->name('audit.export.excel');
+    Route::get('concerns', [ConcernTriageController::class, 'index'])->name('concerns.index');
+    Route::get('concerns/{concern}/photo', [ConcernTriageController::class, 'photo'])->name('concerns.photo');
+    Route::post('concerns/{concern}/endorse', [ConcernTriageController::class, 'endorse'])->name('concerns.endorse');
+    Route::post('concerns/{concern}/duplicate', [ConcernTriageController::class, 'markDuplicate'])->name('concerns.duplicate');
+    Route::post('concerns/{concern}/reject', [ConcernTriageController::class, 'reject'])->name('concerns.reject');
+    Route::post('concerns/{concern}/resolve', [ConcernTriageController::class, 'resolve'])->name('concerns.resolve');
+    Route::post('concerns/bulk/merge', [ConcernTriageController::class, 'bulkMerge'])->name('concerns.bulk-merge');
+    Route::post('concerns/bulk/reject', [ConcernTriageController::class, 'bulkReject'])->name('concerns.bulk-reject');
     Route::get('violations', [ViolationController::class, 'index'])->name('violations.index');
+    Route::get('violations/export/csv', [ViolationController::class, 'exportCsv'])->name('violations.export.csv');
+    Route::get('violations/export/excel', [ViolationController::class, 'exportExcel'])->name('violations.export.excel');
+    Route::get('violations/export/pdf', [ViolationController::class, 'exportPdf'])->name('violations.export.pdf');
     Route::post('violations', [ViolationController::class, 'store'])->name('violations.store');
     Route::put('violations/{violation}', [ViolationController::class, 'update'])->name('violations.update');
+    Route::get('barangays/export/csv', [BarangayController::class, 'exportCsv'])->name('barangays.export.csv');
+    Route::get('barangays/export/excel', [BarangayController::class, 'exportExcel'])->name('barangays.export.excel');
+    Route::get('barangays/export/pdf', [BarangayController::class, 'exportPdf'])->name('barangays.export.pdf');
     Route::get('accounts', [MemberController::class, 'index'])->name('members.index');
     Route::get('accounts/import-template', [MemberController::class, 'citizenCsvTemplate'])->name('members.import-template');
-    Route::post('accounts/import', [MemberController::class, 'importCitizens'])->name('members.import');
+    Route::get('accounts/resident-registry/template', [MemberController::class, 'residentRegistryTemplate'])->name('members.resident-registry.template');
+    Route::post('accounts/resident-registry/import', [MemberController::class, 'importResidentRegistry'])->name('members.resident-registry.import');
+    Route::get('accounts/{member}/residency-proof', [MemberController::class, 'residencyProof'])->name('members.residency-proof');
+    Route::get('accounts/credentials.xlsx', [MemberController::class, 'exportCredentialSlipsExcel'])->name('members.credentials.xlsx');
+    Route::get('accounts/credentials.pdf', [MemberController::class, 'exportCredentialSlipsPdf'])->name('members.credentials.pdf');
+    Route::get('accounts/export/csv', [MemberController::class, 'exportCsv'])->name('members.export.csv');
+    Route::get('accounts/export/excel', [MemberController::class, 'exportExcel'])->name('members.export.excel');
+    Route::get('accounts/export/pdf', [MemberController::class, 'exportPdf'])->name('members.export.pdf');
+    Route::post('accounts/import', [MemberController::class, 'importPersonnel'])->name('members.import');
     Route::post('accounts', [MemberController::class, 'store'])->name('members.store');
+    Route::post('accounts/{member}/reject-registration', [MemberController::class, 'rejectRegistration'])->name('members.reject-registration');
     Route::delete('accounts/{member}', [MemberController::class, 'destroy'])->name('members.destroy');
     Route::put('accounts/{member}', [MemberController::class, 'update'])->name('members.update');
     Route::post('committees', [CommitteeController::class, 'store'])->name('committees.store');

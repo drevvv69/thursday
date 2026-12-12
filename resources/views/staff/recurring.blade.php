@@ -39,7 +39,7 @@
     </select></div>
   <div><label for="fc">Category</label>
     <select id="fc" name="category"><option value="">All categories</option>
-      @foreach($cats as $k => $c)@if($c['selectable'] ?? true)<option value="{{ $k }}" @selected($category === $k)>{{ $c['label'] }}</option>@endif @endforeach
+      @foreach($cats as $k => $c)@if(($c['selectable'] ?? true) || $k === 'other')<option value="{{ $k }}" @selected($category === $k)>{{ $c['label'] }}</option>@endif @endforeach
     </select></div>
   <div><label for="fd">Date range</label>
     <select id="fd" name="months"><option value="6" @selected($months === 6)>Last 6 months</option><option value="3" @selected($months === 3)>Last 3 months</option></select></div>

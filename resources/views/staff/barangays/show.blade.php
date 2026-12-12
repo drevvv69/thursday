@@ -48,8 +48,8 @@
     <section class="card flush">
       <div style="padding:16px 18px 6px"><h2>Concerns linked to {{ $name }}</h2><p class="muted small">Newest first.</p></div>
       <div class="table-wrap"><table class="table concern-list-table">
-        <colgroup><col style="width:22%"><col style="width:53%"><col style="width:25%"></colgroup>
-        <thead><tr><th>REFERENCE &amp; DATE</th><th>CONCERN &amp; CATEGORY</th><th>LOCATION</th></tr></thead>
+        <colgroup><col style="width:20%"><col style="width:43%"><col style="width:22%"><col style="width:15%"></colgroup>
+        <thead><tr><th>REFERENCE &amp; DATE</th><th>CONCERN &amp; CATEGORY</th><th>LOCATION</th><th>FISCAL YEAR</th></tr></thead>
         <tbody>
         @forelse($overview as $c)
           @php($categoryLabels = collect($c->categoryKeys())->map(fn ($key) => $cats[$key]['label'] ?? ucfirst($key))->implode(' · '))
@@ -57,9 +57,10 @@
             <td><span class="concern-list-reference">{{ $c->reference }}</span><span class="concern-list-date">{{ $c->submitted_at->format('j M Y') }}</span></td>
             <td><span class="concern-list-description">{{ \Illuminate\Support\Str::limit($c->description, 180) }}</span><span class="concern-category-tag" title="{{ $categoryLabels }}">{{ $categoryLabels }}</span></td>
             <td><span class="concern-list-location">{{ $c->barangay }}</span><span class="concern-list-reporter">Reporter: {{ $c->registered_barangay ?: ($c->user?->barangay?->name ?: 'Not recorded') }}</span></td>
+            <td>{{ $c->matchedOrdinance?->enacted_on?->format('Y') ?? '—' }}</td>
           </tr>
         @empty
-          <tr><td colspan="3" class="empty">No concerns to show.</td></tr>
+          <tr><td colspan="4" class="empty">No concerns to show.</td></tr>
         @endforelse
         </tbody></table></div>
       @include('partials.pager', ['p' => $overview])
@@ -78,8 +79,8 @@
     </form>
     <section class="card flush">
       <div class="table-wrap"><table class="table concern-list-table">
-        <colgroup><col style="width:22%"><col style="width:53%"><col style="width:25%"></colgroup>
-        <thead><tr><th>REFERENCE &amp; DATE</th><th>CONCERN &amp; CATEGORY</th><th>LOCATION</th></tr></thead>
+        <colgroup><col style="width:20%"><col style="width:43%"><col style="width:22%"><col style="width:15%"></colgroup>
+        <thead><tr><th>REFERENCE &amp; DATE</th><th>CONCERN &amp; CATEGORY</th><th>LOCATION</th><th>FISCAL YEAR</th></tr></thead>
         <tbody>
         @forelse($concerns as $c)
           @php($categoryLabels = collect($c->categoryKeys())->map(fn ($key) => $cats[$key]['label'] ?? ucfirst($key))->implode(' · '))
@@ -87,9 +88,10 @@
             <td><span class="concern-list-reference">{{ $c->reference }}</span><span class="concern-list-date">{{ $c->submitted_at->format('j M Y') }}</span></td>
             <td><span class="concern-list-description">{{ \Illuminate\Support\Str::limit($c->description, 180) }}</span><span class="concern-category-tag" title="{{ $categoryLabels }}">{{ $categoryLabels }}</span></td>
             <td><span class="concern-list-location">{{ $c->barangay }}</span><span class="concern-list-reporter">Reporter: {{ $c->registered_barangay ?: ($c->user?->barangay?->name ?: 'Not recorded') }}</span></td>
+            <td>{{ $c->matchedOrdinance?->enacted_on?->format('Y') ?? '—' }}</td>
           </tr>
         @empty
-          <tr><td colspan="3" class="empty">No concerns to show.</td></tr>
+          <tr><td colspan="4" class="empty">No concerns to show.</td></tr>
         @endforelse
         </tbody></table></div>
       @include('partials.pager', ['p' => $concerns])
@@ -107,7 +109,7 @@
           @php $o = $ordinances[$id] ?? null; @endphp
           @if($o)
           <tr><td><b>{{ $o->title }}</b><div class="muted small">{{ $o->number }}</div></td>
-            <td><div class="chips"><span class="chip {{ $cats[$o->category]['cls'] ?? 'other' }}">{{ $cats[$o->category]['label'] ?? $o->category }}</span></div></td>
+            <td><div class="chips"><span class="chip {{ $cats[$o->category]['cls'] ?? 'other' }}">{{ $o->categoryDisplayName() }}</span></div></td>
             <td class="num">{{ $n }}</td><td><a href="{{ route('staff.ordinances.show', $o) }}">View</a></td></tr>
           @endif
         @empty

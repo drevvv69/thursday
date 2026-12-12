@@ -4,15 +4,11 @@
 @section('lead', 'Record and manage violation cases for municipal follow-up.')
 
 @section('heading-actions')
-  <button class="btn primary violation-create-button" type="button" data-open="createViolation">+ Record Violation</button>
+  <button class="btn primary violation-create-button" type="button" data-open="createViolation">+ Log Manual Violation</button>
 @endsection
 
 @push('head')
 <style>
-  .violation-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 20px}
-  .violation-toolbar h2{margin:0;font-size:17px}
-  .violation-count{white-space:nowrap}
-  .violation-archive-card{padding:0;overflow:hidden}
   .violation-table-wrap{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
   .role-main .violation-table{display:table;width:100%;max-width:none;table-layout:fixed;overflow:visible;white-space:normal}
   .role-main .violation-table th,.role-main .violation-table td{white-space:normal}
@@ -26,7 +22,7 @@
   .violation-table .col-barangay{width:13%}
   .violation-table .col-date{width:12%}
   .violation-table .col-status{width:9%}
-  .violation-table .col-action{width:9%}
+  .violation-table .col-actions{width:9%}
   .role-main .violation-table .violation-reference,
   .role-main .violation-table .violation-date,
   .role-main .violation-table .violation-status,
@@ -49,7 +45,6 @@
   .violation-errors{margin:0 0 14px;padding-left:20px;color:var(--red);font-size:12px}
   .role-main .violation-table{min-width:980px}
   @media(max-width:640px){
-    .violation-toolbar{align-items:flex-start;padding:16px;flex-direction:column}
     .violation-form{grid-template-columns:1fr}
     .violation-form .wide,.violation-form .actions{grid-column:auto}
     .violation-dialog{padding:16px}
@@ -58,6 +53,9 @@
 @endpush
 
 @section('content')
+@if($errors->any())
+  <div class="flash err" role="alert"><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
+@endif
 @php
     $userViolationLabels = [
         'duplicate' => 'Duplicate concern',
@@ -74,41 +72,65 @@
     ];
 @endphp
 
-<form class="card violation-filter-toolbar admin-filter-bar" method="GET" action="{{ route('admin.violations.index') }}">
-  <label class="admin-filter-field admin-filter-search" for="violation-search">Search
-    <input id="violation-search" type="search" name="q" value="{{ $filters['q'] }}" placeholder="Reference or description">
-  </label>
-  <label class="admin-filter-field" for="violation-barangay">Barangay
-    <select id="violation-barangay" name="barangay">
-      <option value="">All barangays</option>
-      @foreach($barangays as $barangay)<option value="{{ $barangay }}" @selected($filters['barangay'] === $barangay)>{{ $barangay }}</option>@endforeach
-    </select>
-  </label>
-  <label class="admin-filter-field" for="violation-status">Status
-    <select id="violation-status" name="status">
-      <option value="">All statuses</option>
-      @foreach($statuses as $status)<option value="{{ $status }}" @selected($filters['status'] === $status)>{{ ucfirst($status) }}</option>@endforeach
-    </select>
-  </label>
-  <div class="admin-filter-actions">
-    <button class="btn primary" type="submit">Filter</button>
-    <a class="btn" href="{{ route('admin.violations.index') }}">Reset</a>
-  </div>
-</form>
-
-<section class="card violation-archive-card" aria-labelledby="archived-records-title">
-  <div class="violation-toolbar">
-    <h2 id="archived-records-title">Archived records</h2>
-    <span class="muted small violation-count">{{ $violations->total() }} {{ \Illuminate\Support\Str::plural('record', $violations->total()) }}</span>
-  </div>
+<x-admin.table-card
+  class="violation-archive-card"
+  title="Archived records"
+  subtitle="Manual citations and violation records for municipal follow-up."
+>
+  <x-slot:actions>
+    <x-data-toolbar
+      :count="$violations->total().' records'"
+      :csv-url="route('admin.violations.export.csv', request()->query())"
+      :excel-url="route('admin.violations.export.excel', request()->query())"
+      :pdf-url="route('admin.violations.export.pdf', request()->query())"
+    />
+  </x-slot:actions>
+  <x-slot:filters>
+    <form class="admin-filter-bar violation-filter-toolbar" method="GET" action="{{ route('admin.violations.index') }}" data-date-range-filter>
+      <label class="admin-filter-field admin-filter-search" for="violation-search">Search
+        <input id="violation-search" type="search" name="q" value="{{ $filters['q'] }}" placeholder="Reference or description">
+      </label>
+      <label class="admin-filter-field" for="violation-barangay">Barangay
+        <select id="violation-barangay" name="barangay">
+          <option value="">All barangays</option>
+          @foreach($barangays as $barangay)<option value="{{ $barangay }}" @selected($filters['barangay'] === $barangay)>{{ $barangay }}</option>@endforeach
+        </select>
+      </label>
+      <label class="admin-filter-field" for="violation-status">Status
+        <select id="violation-status" name="status">
+          <option value="">All statuses</option>
+          @foreach($statuses as $status)<option value="{{ $status }}" @selected($filters['status'] === $status)>{{ ucfirst($status) }}</option>@endforeach
+        </select>
+      </label>
+      <label class="admin-filter-field" for="violation-range">Time range
+        <select id="violation-range" name="range">
+          <option value="all" @selected($filters['range'] === 'all')>All time</option>
+          <option value="today" @selected($filters['range'] === 'today')>Today</option>
+          <option value="7d" @selected($filters['range'] === '7d')>Last 7 days</option>
+          <option value="30d" @selected($filters['range'] === '30d')>Last 30 days</option>
+          <option value="custom" @selected($filters['range'] === 'custom')>Custom range</option>
+        </select>
+      </label>
+      <label class="admin-filter-field admin-date-field" for="violation-start">Start date
+        <input id="violation-start" type="date" name="start_date" value="{{ $filters['start_date'] }}">
+      </label>
+      <label class="admin-filter-field admin-date-field" for="violation-end">End date
+        <input id="violation-end" type="date" name="end_date" value="{{ $filters['end_date'] }}">
+      </label>
+      <div class="admin-filter-actions">
+        <button class="btn primary" type="submit">Filter</button>
+        <a class="btn admin-filter-reset" href="{{ route('admin.violations.index') }}">Reset</a>
+      </div>
+    </form>
+  </x-slot:filters>
   <div class="table-wrap violation-table-wrap">
     <table class="table violation-table">
       <caption>Violation archive</caption>
       <colgroup>
-        <col class="col-reference"><col class="col-violation"><col class="col-user"><col class="col-barangay"><col class="col-date"><col class="col-status"><col class="col-action">
+        <col class="col-reference"><col class="col-violation"><col class="col-user"><col class="col-barangay"><col class="col-date"><col class="col-status"><col class="col-actions">
       </colgroup>
       <thead>
-        <tr><th>REFERENCE</th><th>VIOLATION &amp; ACTIONS</th><th>USER</th><th>BARANGAY</th><th>DATE</th><th>STATUS</th><th>ACTION</th></tr>
+        <tr><th>REFERENCE</th><th>VIOLATION &amp; ACTIONS</th><th>USER</th><th>BARANGAY</th><th>DATE</th><th>STATUS</th><th>ACTIONS</th></tr>
       </thead>
       <tbody>
       @forelse($violations as $violation)
@@ -135,10 +157,13 @@
             </span>
           </td>
           <td data-label="USER">
-            @if($violation->user)
-              <strong class="violation-title">{{ $violation->user->name }}</strong>
-              <span class="violation-meta">{{ $violation->user->username }}</span>
-              @if($violation->user->id_number)<span class="violation-meta">Citizen ID: {{ $violation->user->id_number }}</span>@endif
+            @if($violation->citedUser || $violation->user)
+              @php
+                $displayedUser = $violation->citedUser ?: $violation->user;
+              @endphp
+              <strong class="violation-title">{{ $displayedUser->name }}</strong>
+              <span class="violation-meta">{{ $displayedUser->username }}</span>
+              @if($displayedUser->id_number)<span class="violation-meta">Citizen ID: {{ $displayedUser->id_number }}</span>@endif
             @else
               —
             @endif
@@ -146,7 +171,7 @@
           <td data-label="BARANGAY">{{ $violation->barangay }}</td>
           <td class="violation-date" data-label="DATE">{{ $violation->occurred_at->format('M j, Y') }}</td>
           <td class="violation-status" data-label="STATUS"><span class="pill {{ $violation->status === 'resolved' ? 'green' : ($violation->status === 'dismissed' ? 'grey' : 'warning') }}">{{ ucfirst($violation->status) }}</span></td>
-          <td class="violation-action" data-label="ACTION"><button class="btn small-btn" type="button" data-open="editViolation{{ $violation->id }}">Edit</button></td>
+          <td class="violation-action" data-label="ACTIONS"><button class="btn small-btn" type="button" data-open="editViolation{{ $violation->id }}">Edit</button></td>
         </tr>
       @empty
         <tr><td colspan="7" class="muted empty">No violation records match these filters.</td></tr>
@@ -154,14 +179,29 @@
       </tbody>
     </table>
   </div>
-  <div class="violation-pagination">{{ $violations->links() }}</div>
-</section>
+  <x-slot:footer>
+    <span>
+      @if($violations->hasPages())
+        Showing {{ $violations->firstItem() }}–{{ $violations->lastItem() }} of {{ $violations->total() }} records
+      @else
+        Showing all {{ $violations->total() }} {{ \Illuminate\Support\Str::plural('record', $violations->total()) }}
+      @endif
+    </span>
+    @if($violations->hasPages())
+      <span class="pager">
+        @if($violations->onFirstPage())<span>Previous</span>@else<a href="{{ $violations->previousPageUrl() }}">Previous</a>@endif
+        @if($violations->hasMorePages())<a href="{{ $violations->nextPageUrl() }}">Next</a>@else<span>Next</span>@endif
+      </span>
+    @endif
+  </x-slot:footer>
+</x-admin.table-card>
 
 <dialog id="createViolation" class="dialog violation-dialog" aria-labelledby="create-violation-title">
   <div class="violation-dialog-head">
-    <h2 id="create-violation-title">Record a violation</h2>
+    <h2 id="create-violation-title">Log a manual violation</h2>
     <button class="dialog-close" type="button" aria-label="Close dialog" onclick="this.closest('dialog').close()">×</button>
   </div>
+  <p class="muted small">Use this form for a walk-in report or an LGU-initiated citation. Link an ordinance and cited citizen when known; account-conduct strikes are reported separately.</p>
   @if(old('violation_form') === 'create' && $errors->any())
     <ul class="violation-errors" role="alert">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
   @endif
@@ -178,7 +218,23 @@
       <select id="new-violation-category" name="category" required>
         <option value="">Select type</option>
         @foreach($categories as $key => $category)
-          @if($category['selectable'] ?? true)<option value="{{ $key }}" @selected(old('category') === $key)>{{ $category['label'] }}</option>@endif
+          @if(($category['selectable'] ?? true) || $key === 'other')<option value="{{ $key }}" @selected(old('category') === $key)>{{ $category['label'] }}</option>@endif
+        @endforeach
+      </select>
+    </div>
+    <div><label for="new-violation-ordinance">Ordinance (optional)</label>
+      <select id="new-violation-ordinance" name="ordinance_id">
+        <option value="">Not linked to an ordinance</option>
+        @foreach($ordinances as $ordinance)
+          <option value="{{ $ordinance->id }}" @selected((string) old('ordinance_id') === (string) $ordinance->id)>{{ $ordinance->number }} · {{ \Illuminate\Support\Str::limit($ordinance->title, 75) }}</option>
+        @endforeach
+      </select>
+    </div>
+    <div><label for="new-violation-cited-user">Cited citizen (optional)</label>
+      <select id="new-violation-cited-user" name="cited_user_id">
+        <option value="">No citizen linked</option>
+        @foreach($citedUsers as $citedUser)
+          <option value="{{ $citedUser->id }}" @selected((string) old('cited_user_id') === (string) $citedUser->id)>{{ $citedUser->name }} · {{ $citedUser->username }}</option>
         @endforeach
       </select>
     </div>
@@ -235,7 +291,23 @@
         <select id="category-{{ $violation->id }}" name="category" required>
           @if($violation->category === 'user_violation')<option value="user_violation" @selected(old('category', $violation->category) === 'user_violation')>User violation</option>@endif
           @foreach($categories as $key => $category)
-            @if($category['selectable'] ?? true)<option value="{{ $key }}" @selected(old('category', $violation->category) === $key)>{{ $category['label'] }}</option>@endif
+            @if(($category['selectable'] ?? true) || $key === 'other')<option value="{{ $key }}" @selected(old('category', $violation->category) === $key)>{{ $category['label'] }}</option>@endif
+          @endforeach
+        </select>
+      </div>
+      <div><label for="ordinance-{{ $violation->id }}">Ordinance (optional)</label>
+        <select id="ordinance-{{ $violation->id }}" name="ordinance_id">
+          <option value="">Not linked to an ordinance</option>
+          @foreach($ordinances as $ordinance)
+            <option value="{{ $ordinance->id }}" @selected((string) old('ordinance_id', $violation->ordinance_id) === (string) $ordinance->id)>{{ $ordinance->number }} · {{ \Illuminate\Support\Str::limit($ordinance->title, 75) }}</option>
+          @endforeach
+        </select>
+      </div>
+      <div><label for="cited-user-{{ $violation->id }}">Cited citizen (optional)</label>
+        <select id="cited-user-{{ $violation->id }}" name="cited_user_id">
+          <option value="">No citizen linked</option>
+          @foreach($citedUsers as $citedUser)
+            <option value="{{ $citedUser->id }}" @selected((string) old('cited_user_id', $violation->cited_user_id) === (string) $citedUser->id)>{{ $citedUser->name }} · {{ $citedUser->username }}</option>
           @endforeach
         </select>
       </div>
@@ -274,7 +346,7 @@
         if (!status || status.value === status.dataset.originalStatus) return;
 
         const message = status.value === 'dismissed'
-          ? 'Dismiss this violation? This removes one active strike and immediately recalculates the citizen’s account state. Their account may be restored or downgraded from suspension to a cooldown.'
+          ? 'Dismiss this violation? This removes one active strike and immediately recalculates the citizen’s account state. Their account may return to active status when fewer than three active strikes remain.'
           : (status.value === 'resolved'
             ? 'Resolve this case? The confirmed violation remains an active strike.'
             : 'Reopen this violation? It will count as an active strike again and the citizen’s account tier will be recalculated.');

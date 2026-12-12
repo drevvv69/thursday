@@ -15,6 +15,7 @@
     <link rel="stylesheet" href="{{ asset('css/legal.css') }}">
     <link rel="stylesheet" href="{{ asset('css/role-sidebar.css') }}">
     @stack('head')
+    <link rel="stylesheet" href="{{ asset('css/ux-system.css') }}">
     @include('partials.role-sidebar-state')
     <script src="{{ asset('js/ui.js') }}" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous" defer></script>
@@ -42,15 +43,12 @@
                 <x-back-link :href="trim($__env->yieldContent('back-url'))" :label="trim($__env->yieldContent('back-label')) ?: 'Back'" class="role-page-back" />
             @endif
             @unless(request()->routeIs('account.settings'))
-                <div class="page-heading-row">
-                    <div class="page-heading-copy">
-                        <h1>@yield('heading')</h1>
-                        @if(trim($__env->yieldContent('lead')) !== '')
-                            <p class="lead">@yield('lead')</p>
-                        @endif
-                    </div>
+                <x-admin.page-header
+                    :title="trim($__env->yieldContent('heading'))"
+                    :subtitle="trim($__env->yieldContent('lead'))"
+                >
                     @yield('heading-actions')
-                </div>
+                </x-admin.page-header>
             @endunless
 
             @if(session('status'))

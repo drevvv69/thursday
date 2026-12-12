@@ -1,55 +1,132 @@
 @extends('layouts.admin')
 @section('title','Accounts')
 @section('heading','Accounts')
-@section('lead','Create and manage citizen and Sangguniang Bayan accounts.')
+@section('lead','Create and manage Citizen, Staff, SB Member, and Administrator accounts.')
 
 @section('heading-actions')
   <button type="button" class="btn primary" data-open="addAccount">+ Add Account</button>
 @endsection
 
+@push('head')
+<style>
+  .import-mode-switch{display:flex;gap:8px;flex-wrap:wrap;padding:4px 0}
+  .import-mode-button{border:1px solid #cbd5e1;background:#fff;color:#334155}
+  .import-mode-button.is-active{border-color:#112e5b;background:#112e5b;color:#fff}
+  .import-format-table{width:100%;margin:4px 0 8px;border-collapse:collapse;font-size:12px}
+  .import-format-table th,.import-format-table td{padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:top}
+  .import-format-table th{background:#f8fafc;color:#475569}
+  .import-format-table code{white-space:nowrap}
+  [data-import-panel]{min-width:0}
+</style>
+@endpush
+
 @section('content')
 @if($errors->has('account_import'))
 <div class="flash err" role="alert">{{ $errors->first('account_import') }}</div>
 @endif
-<form class="card account-filters admin-filter-bar" method="GET">
-  <label class="admin-filter-field admin-filter-search" for="account-search">Search accounts
-    <input id="account-search" type="search" name="q" value="{{ $filters['q'] }}" placeholder="Name, username, email or ID number">
-  </label>
-  <label class="admin-filter-field" for="account-role">Role
-    <select id="account-role" name="role"><option value="">All roles</option><option value="citizen" @selected($filters['role']==='citizen')>Citizen</option><option value="sb_member" @selected($filters['role']==='sb_member')>SB Member</option><option value="admin" @selected($filters['role']==='admin')>Administrator</option></select>
-  </label>
-  <label class="admin-filter-field" for="account-status">Status
-    <select id="account-status" name="status"><option value="">All statuses</option><option value="active" @selected($filters['status']==='active')>Active</option><option value="pending" @selected($filters['status']==='pending')>Pending Activation</option><option value="inactive" @selected($filters['status']==='inactive')>Inactive</option><option value="suspended" @selected($filters['status']==='suspended')>Suspended</option></select>
-  </label>
-  <div class="admin-filter-actions">
-    <button type="submit" class="btn primary">Filter</button>
-    <a class="btn" href="{{ route('admin.members.index') }}">Reset</a>
+@if($errors->has('members'))
+<div class="flash err" role="alert">{{ $errors->first('members') }}</div>
+@endif
+@if($errors->has('personnel_import_file'))
+<div class="flash err" role="alert">{{ $errors->first('personnel_import_file') }}</div>
+@endif
+@if($errors->has('resident_registry_file'))
+<div class="flash err" role="alert">{{ $errors->first('resident_registry_file') }}</div>
+@endif
+@if(session('status'))
+<div class="flash" role="status">{{ session('status') }}</div>
+@endif
+@if(session('import_summary'))
+  @php
+    $importSummary = session('import_summary');
+  @endphp
+  <div class="flash" role="status">
+    <b>{{ $importSummary['type'] }} import summary</b>
+    <div>Inserted: {{ $importSummary['inserted'] }} | Skipped Duplicates: {{ $importSummary['skipped'] }} | Failed Rows: {{ count($importSummary['failed']) }}</div>
+    @if(count($importSummary['failed']) > 0)
+      <ul>
+        @foreach($importSummary['failed'] as $failure)<li>{{ $failure }}</li>@endforeach
+      </ul>
+    @endif
   </div>
-</form>
-<section class="card">
-    <div class="card-head">
-      <h2>All accounts</h2>
-      <div class="members-actions">
-        <a class="btn" href="{{ route('admin.members.import-template') }}">CSV template</a>
-        <button type="button" class="btn" data-open="importCitizens">Import master list CSV</button>
-    </div>
-    </div>
+@endif
+@php
+  $credentialSlipData = session('account_import_credentials');
+@endphp
+@if(is_array($credentialSlipData) && ($credentialSlipData['expires_at'] ?? 0) >= now()->timestamp)
+<div class="flash" role="status">
+  Credential slips are available for {{ count($credentialSlipData['accounts'] ?? []) }} imported accounts until {{ \Illuminate\Support\Carbon::createFromTimestamp($credentialSlipData['expires_at'])->format('h:i A') }}.
+  <a href="{{ route('admin.members.credentials.xlsx') }}">Download credential slips (.xlsx)</a>
+  <a href="{{ route('admin.members.credentials.pdf') }}">Download credential slips (.pdf)</a>
+</div>
+@endif
+<x-admin.table-card
+  title="All accounts"
+  subtitle="Manage Citizen, Staff, SB Member, and Administrator accounts."
+>
+  <x-slot:actions>
+    <x-data-toolbar
+      :count="$members->total().' accounts'"
+      import-dialog="importAccounts"
+      :import-options="[
+        ['label' => 'Import Resident RBI (Masterlist)', 'dialog' => 'importAccounts', 'mode' => 'rbi'],
+        ['label' => 'Import Staff / SB Accounts', 'dialog' => 'importAccounts', 'mode' => 'personnel'],
+      ]"
+      :csv-url="route('admin.members.export.csv', request()->query())"
+      :excel-url="route('admin.members.export.excel', request()->query())"
+      :pdf-url="route('admin.members.export.pdf', request()->query())"
+    />
+  </x-slot:actions>
+  <x-slot:filters>
+    <form class="admin-filter-bar account-filters" method="GET" action="{{ route('admin.members.index') }}">
+      <label class="admin-filter-field admin-filter-search" for="account-search">Search accounts
+        <input id="account-search" type="search" name="q" value="{{ $filters['q'] }}" placeholder="Name, username, email or ID number">
+      </label>
+      <label class="admin-filter-field" for="account-role">Role
+        <select id="account-role" name="role">
+          <option value="">All roles</option>
+          <option value="citizen" @selected($filters['role']==='citizen')>Citizen</option>
+          <option value="staff" @selected($filters['role']==='staff')>Staff</option>
+          <option value="sb_member" @selected($filters['role']==='sb_member')>SB Member</option>
+          <option value="admin" @selected($filters['role']==='admin')>Administrator</option>
+        </select>
+      </label>
+      <label class="admin-filter-field" for="account-status">Status
+        <select id="account-status" name="status">
+          <option value="">All statuses</option>
+          <option value="active" @selected($filters['status']==='active')>Active</option>
+          <option value="pending" @selected($filters['status']==='pending')>Pending Activation</option>
+          <option value="inactive" @selected($filters['status']==='inactive')>Inactive</option>
+          <option value="suspended" @selected($filters['status']==='suspended')>Suspended</option>
+        </select>
+      </label>
+      <div class="admin-filter-actions">
+        <button type="submit" class="btn primary">Filter</button>
+        <a class="btn admin-filter-reset" href="{{ route('admin.members.index') }}">Reset</a>
+      </div>
+    </form>
+  </x-slot:filters>
   <div class="table-wrap">
   <table class="table responsive-table" data-sortable>
     <caption>All system accounts</caption>
-    <thead><tr><th scope="col" data-sort-type="text">Account</th><th scope="col" data-sort-type="text">Username</th><th scope="col" data-sort-type="text">Role</th><th scope="col" data-sort-type="text">Status</th><th scope="col">Actions</th></tr></thead>
+    <thead><tr><th scope="col" data-sort-type="text">Account</th><th scope="col" data-sort-type="text">Username</th><th scope="col" data-sort-type="text">Role</th><th scope="col" data-sort-type="text">Status</th><th scope="col">ACTIONS</th></tr></thead>
     <tbody>
     @forelse($members as $member)
       <tr>
         @php
           $accountStatus = match ($member->status) {
             'active' => ['Active', 'green'],
-            'pending' => ['Pending Activation', 'warning'],
+            'pending' => [$member->must_change_password || $member->is_victoria_masterlist ? 'Pending Email Activation' : 'Pending Residency Review', 'warning'],
             'suspended' => ['Suspended', 'red'],
             default => ['Inactive', 'grey'],
           };
         @endphp
-        <td data-label="Account"><div class="value-sm">{{ $member->name }}</div><div class="muted small">{{ $member->email ?: $member->mobile }}</div></td>
+        <td data-label="Account">
+          <div class="value-sm">{{ $member->name }}</div><div class="muted small">{{ $member->email ?: $member->mobile }}</div>
+          @if($member->status === 'pending' && $member->residency_proof_path)
+            <a class="muted small" href="{{ route('admin.members.residency-proof', $member) }}" target="_blank" rel="noopener">View residency proof</a>
+          @endif
+        </td>
         <td data-label="Username">
           <div>{{ $member->username }}</div>
           @if($member->role === 'citizen' && $member->id_number)<div class="muted small whitespace-nowrap">Citizen ID: {{ $member->id_number }}</div>@endif
@@ -81,7 +158,22 @@
     </tbody>
   </table>
   </div>
-</section>
+  <x-slot:footer>
+    <span>
+      @if($members->hasPages())
+        Showing {{ $members->firstItem() }}–{{ $members->lastItem() }} of {{ $members->total() }} accounts
+      @else
+        Showing all {{ $members->total() }} {{ \Illuminate\Support\Str::plural('account', $members->total()) }}
+      @endif
+    </span>
+    @if($members->hasPages())
+      <span class="pager">
+        @if($members->onFirstPage())<span>Previous</span>@else<a href="{{ $members->previousPageUrl() }}">Previous</a>@endif
+        @if($members->hasMorePages())<a href="{{ $members->nextPageUrl() }}">Next</a>@else<span>Next</span>@endif
+      </span>
+    @endif
+  </x-slot:footer>
+</x-admin.table-card>
 <section class="card"><h2>Activity summary</h2><p class="muted small">Latest 10 account actions.</p>
 @forelse($activity as $log)<div class="top-rule act"><b>{{ $log->event }}</b><div class="muted small">{{ $log->actor_name }} · {{ $log->detail }}</div><div class="muted small">{{ $log->created_at->format('j M Y, h:i A') }}</div></div>@empty<p class="muted">No activity recorded yet.</p>@endforelse
 </section>
@@ -110,6 +202,18 @@
       </div>
       <div class="field"><label for="id-number-{{ $member->id }}">ID number</label><input id="id-number-{{ $member->id }}" name="id_number" value="{{ $isEditingMember ? old('id_number', $member->id_number) : $member->id_number }}" maxlength="60">@if($isEditingMember)@error('id_number', 'editMember')<div class="error" role="alert">{{ $message }}</div>@enderror @endif</div>
       <div class="field"><label for="birthdate-{{ $member->id }}">Birthdate</label><input id="birthdate-{{ $member->id }}" type="date" name="birthdate" value="{{ $isEditingMember ? old('birthdate', $member->birthdate?->format('Y-m-d')) : $member->birthdate?->format('Y-m-d') }}" max="{{ now()->subDay()->format('Y-m-d') }}">@if($isEditingMember)@error('birthdate', 'editMember')<div class="error" role="alert">{{ $message }}</div>@enderror @endif</div>
+      @if(! $member->isAdmin() || $member->id !== auth()->id())
+      <div class="field">
+        <label for="role-{{ $member->id }}">System Role *</label>
+        <select id="role-{{ $member->id }}" name="role" required data-original-value="{{ $member->role }}" data-confirm-role-change="Changing this system role changes account permissions. Continue?">
+          <option value="citizen" @selected(($isEditingMember ? old('role', $member->role) : $member->role) === 'citizen')>Citizen</option>
+          <option value="staff" @selected(($isEditingMember ? old('role', $member->role) : $member->role) === 'staff')>Staff</option>
+          <option value="sb_member" @selected(($isEditingMember ? old('role', $member->role) : $member->role) === 'sb_member')>SB Member</option>
+          <option value="admin" @selected(($isEditingMember ? old('role', $member->role) : $member->role) === 'admin')>Administrator</option>
+        </select>
+        @if($isEditingMember)@error('role', 'editMember')<div class="error" role="alert">{{ $message }}</div>@enderror @endif
+      </div>
+      @endif
       @unless($member->isAdmin())
         <div class="field">
           <label for="barangay-{{ $member->id }}">Registered Barangay @if($member->role === 'citizen')*@else(optional)@endif</label>
@@ -144,7 +248,9 @@
           @endphp
           <div class="committee-assignment-list account-edit-committee-list">
             @foreach($committees as $committee)
-              @php($assignedToOther = $committee->assigned_user_id && (int) $committee->assigned_user_id !== (int) $member->id)
+              @php
+                $assignedToOther = $committee->assigned_user_id && (int) $committee->assigned_user_id !== (int) $member->id;
+              @endphp
               <label class="committee-assignment-option{{ $assignedToOther ? ' is-assigned' : '' }}">
                 <input type="checkbox" name="committees[]" value="{{ $committee->key }}" @checked(in_array($committee->key, $selectedCommitteeKeys, true)) @disabled($assignedToOther)>
                 <span>
@@ -188,8 +294,13 @@
   <div class="account-edit-footer">
     @if($member->status === 'suspended')
       <span class="muted small">Suspension is lifted by dismissing a violation.</span>
+    @elseif($member->status === 'pending' && $member->must_change_password)
+      <span class="muted small">Awaiting email activation code verification.</span>
+    @elseif($member->status === 'pending' && $member->role === 'citizen' && ! $member->is_victoria_masterlist)
+      <form method="POST" action="{{ route('admin.members.reject-registration', $member) }}" data-confirm="Reject this registration and permanently delete the uploaded residency proof?">@csrf<button type="submit" class="btn small-btn danger">Reject registration</button></form>
+      <form method="POST" action="{{ route('admin.members.toggle',$member) }}" class="edit-toggle-form" data-confirm="Approve this registration and allow the citizen to sign in?">@csrf<button type="submit" class="btn small-btn primary">Approve registration</button></form>
     @elseif(!($member->isAdmin() && $member->id===auth()->id()))
-      <form method="POST" action="{{ route('admin.members.toggle',$member) }}" class="edit-toggle-form">@csrf<button type="submit" class="btn small-btn danger">{{ $member->status === 'inactive'?'Reactivate':'Deactivate' }}</button></form>
+      <form method="POST" action="{{ route('admin.members.toggle',$member) }}" class="edit-toggle-form" data-confirm="{{ $member->status === 'pending' ? 'Approve this registration and allow the citizen to sign in?' : ($member->status === 'inactive' ? 'Reactivate this account?' : 'Deactivate this account? The user will lose access until reactivated.') }}">@csrf<button type="submit" class="btn small-btn danger">{{ $member->status === 'pending' ? 'Approve registration' : ($member->status === 'inactive' ? 'Reactivate' : 'Deactivate') }}</button></form>
     @endif
     <div class="account-edit-footer-actions">
       <button type="submit" form="edit-form-{{ $member->id }}" class="btn primary">Save changes</button>
@@ -229,15 +340,7 @@
 <dialog id="addAccount" class="dialog account-editor-dialog">
   <form method="POST" action="{{ route('admin.members.store') }}" class="stack account-editor-form">@csrf
     <h2>+ Add Account</h2>
-    <p class="muted small">Create a Citizen or SB Member account from the master list. The initial password is the ID number followed by the birthdate in YYMMDD format; the user must activate their email and choose a new password.</p>
-    <div class="field">
-      <label for="new-account-role">Role *</label>
-      <select id="new-account-role" name="role" data-account-role required>
-        <option value="citizen" @selected(old('role', 'citizen') === 'citizen')>Citizen</option>
-        <option value="sb" @selected(old('role') === 'sb')>SB Member</option>
-      </select>
-      @error('role')<div class="error">{{ $message }}</div>@enderror
-    </div>
+    <p class="muted small">Provision a citizen account. A random temporary password and 6-digit email activation code are sent to the registered address; the person must verify the code and change the password.</p>
     <div class="field">
       <label for="new-account-id">ID number *</label>
       <input id="new-account-id" name="id_number" value="{{ old('id_number') }}" maxlength="60" required>
@@ -275,47 +378,109 @@
   </form>
 </dialog>
 
-<dialog id="importCitizens" class="dialog dialog-wide">
-  <form method="POST" action="{{ route('admin.members.import') }}" enctype="multipart/form-data" class="stack">@csrf
-    <h2>Import master list accounts</h2>
-    <p class="muted small">Upload a CSV with <b>id_number</b>, <b>full_name</b>, <b>email</b>, <b>birthdate</b>, <b>role</b>, and <b>barangay</b> columns. Role must be <b>citizen</b> or <b>sb</b>; barangay is required for citizens and optional for SB/staff. New accounts receive an ID number and YYMMDD birthdate temporary password and must activate by email. Activated matching accounts keep their password and activation status. Limit: 20 accounts per import.</p>
-    <div class="field">
-      <label for="accounts-csv">CSV file *</label>
-      <div class="csv-file-row">
-        <div class="csv-file-picker">
-          <input id="accounts-csv" class="csv-file-input" type="file" name="accounts_csv" accept=".csv,text/csv" required>
-          <label for="accounts-csv" class="btn csv-file-button">Choose CSV file</label>
+<dialog id="importAccounts" class="dialog dialog-wide">
+  <div class="stack">
+    <h2>Bulk account and resident import</h2>
+    <div class="import-mode-switch" role="tablist" aria-label="Import mode">
+      <button type="button" class="btn import-mode-button is-active" role="tab" aria-selected="true" data-import-mode="rbi">Barangay Resident Masterlist (RBI)</button>
+      <button type="button" class="btn import-mode-button" role="tab" aria-selected="false" data-import-mode="personnel">Staff / SB Member Accounts</button>
+    </div>
+
+    <section data-import-panel="rbi" class="stack">
+      <form method="POST" action="{{ route('admin.members.resident-registry.import') }}" enctype="multipart/form-data" class="stack">@csrf
+        <p class="muted small">Imports unclaimed RBI reference records only. It does not create accounts or passwords.</p>
+        <p><a class="btn outline" href="{{ route('admin.members.resident-registry.template') }}">Download RBI CSV Template</a></p>
+        <div class="field">
+          <label for="resident-registry-file">CSV or Excel file *</label>
+          <input id="resident-registry-file" type="file" name="resident_registry_file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
+          @error('resident_registry_file')<div class="error">{{ $message }}</div>@enderror
         </div>
-        <span id="accounts-csv-name" class="muted small" aria-live="polite">No file chosen</span>
-      </div>
-      @error('accounts_csv')<div class="error">{{ $message }}</div>@enderror
-    </div>
-    <div class="actions">
-      <button type="button" class="btn" onclick="this.closest('dialog').close()">Cancel</button>
-      <button type="submit" class="btn primary">Import accounts</button>
-    </div>
-  </form>
+        <table class="table import-format-table">
+          <thead><tr><th>Column</th><th>Requirement</th><th>Format / Example</th></tr></thead>
+          <tbody>
+            <tr><td><code>first_name</code></td><td>Required</td><td>2–60 letters/spaces/hyphens; Title Case; <code>Juan</code></td></tr>
+            <tr><td><code>middle_name</code></td><td>Optional</td><td>Full middle name or blank; <code>Santos</code></td></tr>
+            <tr><td><code>last_name</code></td><td>Required</td><td>2–60 letters/spaces/hyphens/suffixes; <code>Dela Cruz</code></td></tr>
+            <tr><td><code>birthdate</code></td><td>Required</td><td><code>YYYY-MM-DD</code>; at least 15 years old; <code>1998-04-12</code></td></tr>
+            <tr><td><code>barangay</code></td><td>Required</td><td>Official Victoria, Oriental Mindoro barangay; <code>Poblacion I</code></td></tr>
+          </tbody>
+        </table>
+        <div class="actions">
+          <button type="button" class="btn" onclick="this.closest('dialog').close()">Cancel</button>
+          <button type="submit" class="btn primary">Import resident masterlist</button>
+        </div>
+      </form>
+    </section>
+
+    <section data-import-panel="personnel" class="stack" hidden>
+      <form method="POST" action="{{ route('admin.members.import') }}" enctype="multipart/form-data" class="stack">@csrf
+        <p class="muted small">Creates Staff or SB Member accounts only. Temporary passwords are random and credentials are emailed securely.</p>
+        <p><a class="btn outline" href="{{ route('admin.members.import-template') }}">Download Staff/SB CSV Template</a></p>
+        <div class="field">
+          <label for="personnel-import-file">CSV or Excel file *</label>
+          <input id="personnel-import-file" type="file" name="personnel_import_file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
+          @error('personnel_import_file')<div class="error">{{ $message }}</div>@enderror
+        </div>
+        <table class="table import-format-table">
+          <thead><tr><th>Column</th><th>Requirement</th><th>Format / Example</th></tr></thead>
+          <tbody>
+            <tr><td><code>employee_id</code></td><td>Required / Unique</td><td><code>VIC-2026-0014</code> or an alphanumeric LGU ID</td></tr>
+            <tr><td><code>first_name</code></td><td>Required</td><td>2–60 letters/spaces/hyphens; <code>Juan</code></td></tr>
+            <tr><td><code>middle_name</code></td><td>Optional</td><td>Full middle name or blank; <code>Santos</code></td></tr>
+            <tr><td><code>last_name</code></td><td>Required</td><td>2–60 letters/spaces/hyphens/suffixes; <code>Dela Cruz Jr.</code></td></tr>
+            <tr><td><code>email</code></td><td>Required / Unique</td><td>Lowercase official email; <code>j.delacruz@victoria-ormindoro.gov.ph</code></td></tr>
+            <tr><td><code>office_or_committee</code></td><td>Required</td><td>MENRO, Committee on Environmental Protection, Municipal Engineering, or Sanitation Inspectorate</td></tr>
+          </tbody>
+        </table>
+        <div class="actions">
+          <button type="button" class="btn" onclick="this.closest('dialog').close()">Cancel</button>
+          <button type="submit" class="btn primary">Provision staff / SB accounts</button>
+        </div>
+      </form>
+    </section>
+  </div>
 </dialog>
 @push('scripts')
 <script>
-const accountsCsvInput=document.getElementById('accounts-csv');
-const accountsCsvName=document.getElementById('accounts-csv-name');
-accountsCsvInput?.addEventListener('change',()=>{
-  accountsCsvName.textContent=accountsCsvInput.files?.[0]?.name||'No file chosen';
+const activateImportMode=(mode)=>{
+  document.querySelectorAll('[data-import-mode]').forEach(item=>{
+    const active=item.dataset.importMode===mode;
+    item.classList.toggle('is-active',active);
+    item.setAttribute('aria-selected',active?'true':'false');
+  });
+  document.querySelectorAll('[data-import-panel]').forEach(panel=>{
+    panel.hidden=panel.dataset.importPanel!==mode;
+  });
+};
+document.querySelectorAll('[data-import-mode]').forEach(button=>{
+  button.addEventListener('click',()=>{
+    activateImportMode(button.dataset.importMode);
+  });
 });
-const accountRoleSelect=document.querySelector('[data-account-role]');
+document.querySelectorAll('[data-import-mode-option]').forEach(button=>{
+  button.addEventListener('click',()=>{
+    activateImportMode(button.dataset.importModeOption);
+  });
+});
 const accountBarangaySelect=document.querySelector('[data-account-barangay]');
 const accountBarangayLabel=document.querySelector('[data-account-barangay-label]');
 const syncAccountBarangayRequirement=()=>{
-  if(!accountRoleSelect||!accountBarangaySelect||!accountBarangayLabel)return;
-  const required=accountRoleSelect.value==='citizen';
-  accountBarangaySelect.required=required;
-  accountBarangayLabel.textContent=required?'*':'(optional)';
+  if(!accountBarangaySelect||!accountBarangayLabel)return;
+  accountBarangaySelect.required=true;
+  accountBarangayLabel.textContent='*';
 };
-accountRoleSelect?.addEventListener('change',syncAccountBarangayRequirement);
 syncAccountBarangayRequirement();
-@if($errors->has('accounts_csv') || $errors->has('account_import'))
-document.addEventListener('DOMContentLoaded',()=>document.getElementById('importCitizens')?.showModal());
+@if($errors->has('personnel_import_file') || $errors->has('account_import'))
+document.addEventListener('DOMContentLoaded',()=>{
+  document.getElementById('importAccounts')?.showModal();
+  document.querySelector('[data-import-mode="personnel"]')?.click();
+});
+@endif
+@if($errors->has('resident_registry_file'))
+document.addEventListener('DOMContentLoaded',()=>{
+  document.getElementById('importAccounts')?.showModal();
+  document.querySelector('[data-import-mode="rbi"]')?.click();
+});
 @endif
 @if($errors->hasAny(['role','id_number','full_name','email','birthdate','barangay']))
 document.addEventListener('DOMContentLoaded',()=>document.getElementById('addAccount')?.showModal());

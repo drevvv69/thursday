@@ -61,7 +61,7 @@
               <div class="row-actions-menu">
                 <button type="button" class="btn small-btn" data-open="editEnvironmentCategory{{ $category->id }}">Edit</button>
                 @if($category->key !== 'other')
-                  <form method="POST" action="{{ route('admin.environment.categories.toggle', $category) }}">
+                  <form method="POST" action="{{ route('admin.environment.categories.toggle', $category) }}" data-confirm="{{ $category->is_active ? 'Deactivate this category? It will no longer be available for new concerns.' : 'Reactivate this category?' }}">
                     @csrf
                     <button type="submit" class="btn small-btn">{{ $category->is_active ? 'Deactivate' : 'Reactivate' }}</button>
                   </form>

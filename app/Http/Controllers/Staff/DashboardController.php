@@ -25,7 +25,15 @@ class DashboardController extends Controller
             ->whereNotNull('latitude')
             ->whereNotNull('longitude')
             ->when($barangay !== '', fn ($query) => $query->where('barangay', $barangay))
-            ->when($category !== '', fn ($query) => $query->whereJsonContains('categories', $category))
+            ->when($category !== '', function ($query) use ($category) {
+                if ($category === 'other') {
+                    $query->where(fn ($where) => $where
+                        ->whereJsonContains('categories', 'other')
+                        ->orWhereJsonLength('categories', 0));
+                } else {
+                    $query->whereJsonContains('categories', $category);
+                }
+            })
             ->latest('submitted_at')
             ->get(['id', 'reference', 'barangay', 'description', 'categories', 'latitude', 'longitude', 'reports_count', 'submitted_at'])
             ->map(function ($concern) use ($recurringByKey) {
@@ -101,6 +109,26 @@ class DashboardController extends Controller
             ->where('submitted_at', '<=', now())
             ->get(['barangay', 'categories', 'submitted_at', 'analyzed_at', 'matched_at', 'reviewed_at', 'decision']);
         $todayCount = $concerns->filter(fn (Concern $concern) => $concern->submitted_at->isToday())->count();
+        $confirmedConcerns = $concerns->filter(fn (Concern $concern) => $concern->decision === 'confirmed'
+            || ($concern->reviewed_at !== null && $concern->decision === null));
+        $confirmedByBarangay = $confirmedConcerns->groupBy('barangay')->map->count()->sortDesc()->take(10);
+
+        $monthlyConfirmedConcerns = Concern::filter(['barangay' => $barangay, 'category' => $category])
+            ->whereNull('canonical_concern_id')
+            ->where(function ($query) {
+                $query->where('decision', 'confirmed')
+                    ->orWhere(fn ($legacy) => $legacy->whereNotNull('reviewed_at')->whereNull('decision'));
+            })
+            ->whereBetween('submitted_at', [now()->startOfYear(), now()])
+            ->get(['submitted_at']);
+        $monthlyConfirmedCounts = array_fill(1, 12, 0);
+        foreach ($monthlyConfirmedConcerns as $concern) {
+            $monthlyConfirmedCounts[(int) $concern->submitted_at->format('n')]++;
+        }
+        $monthlyConfirmedLabels = array_map(
+            fn (int $month) => \Illuminate\Support\Carbon::create(now()->year, $month, 1)->format('M'),
+            range(1, 12)
+        );
 
         // One row per barangay: total, matched, unmatched
         $rows = collect(config('concerns.barangays'))
@@ -212,6 +240,15 @@ class DashboardController extends Controller
             'matchRate' => $matchRate,
             'topBarangays' => $topBarangays,
             'topCategories' => $topCategories,
+            'confirmedBarangayChart' => [
+                'labels' => $confirmedByBarangay->keys()->values(),
+                'values' => $confirmedByBarangay->values(),
+            ],
+            'monthlyConfirmedChart' => [
+                'labels' => $monthlyConfirmedLabels,
+                'values' => array_values($monthlyConfirmedCounts),
+                'year' => now()->year,
+            ],
             'chart'     => $trendChart,
             'labels'    => array_values($trendMonths),
             'pins'      => $pins,

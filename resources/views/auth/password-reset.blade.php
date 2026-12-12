@@ -67,7 +67,11 @@
                 <input id="password" type="password" name="password" minlength="8" required autofocus placeholder="{{ \App\Support\PasswordPolicy::PLACEHOLDER }}" pattern="{{ \App\Support\PasswordPolicy::PATTERN }}" title="{{ \App\Support\PasswordPolicy::TITLE }}">
                 <button type="button" class="password-toggle" data-password-toggle="password">Show</button>
             </div>
-            <div class="split-hint">Use at least 8 characters. A unique passphrase works best.</div>
+            <ul class="password-checklist" data-password-checklist="password">
+                <li data-rule="length">At least 8 characters</li><li data-rule="upper">One uppercase letter</li>
+                <li data-rule="lower">One lowercase letter</li><li data-rule="number">One number</li>
+                <li data-rule="symbol">One symbol</li>
+            </ul>
             @error('password')<div class="split-error">{{ $message }}</div>@enderror
         </div>
 
@@ -93,6 +97,25 @@
 <script>
 document.getElementById('otp')?.addEventListener('input', function () {
     this.value = this.value.replace(/\D+/g, '').slice(0, 6);
+});
+document.querySelectorAll('[data-password-checklist]').forEach(function (list) {
+    var input = document.getElementById(list.dataset.passwordChecklist);
+    if (!input) return;
+    var update = function () {
+        var value = input.value;
+        var checks = {
+            length: value.length >= 8,
+            upper: /[A-Z]/.test(value),
+            lower: /[a-z]/.test(value),
+            number: /[0-9]/.test(value),
+            symbol: /[^A-Za-z0-9]/.test(value)
+        };
+        Object.keys(checks).forEach(function (rule) {
+            list.querySelector('[data-rule="' + rule + '"]').dataset.valid = String(checks[rule]);
+        });
+    };
+    input.addEventListener('input', update);
+    update();
 });
 </script>
 @endpush

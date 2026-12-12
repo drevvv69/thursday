@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Staff;
 
 use App\Http\Controllers\Controller;
 use App\Models\Concern;
+use App\Models\ConcernMatch;
 use App\Models\Ordinance;
 use App\Models\Violation;
 use App\Models\UserViolation;
@@ -17,6 +18,7 @@ use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use App\Support\SimpleSpreadsheetXlsx;
 
 /** SB members reviewing concerns: list, detail with candidate ordinances, and their decisions. */
 class ConcernController extends Controller
@@ -27,7 +29,7 @@ class ConcernController extends Controller
         $filters = $request->only(['q', 'category', 'barangay']);
         $status  = $request->query('status');
 
-        $query = Concern::with(['user.barangay'])->filter($filters)->staffStatus($status);
+        $query = Concern::with(['user.barangay', 'matchedOrdinance'])->filter($filters)->staffStatus($status);
         $concerns = $query
             ->latest('submitted_at')->paginate(15)->withQueryString();
 
@@ -36,6 +38,87 @@ class ConcernController extends Controller
             'filters'  => $request->only(['q', 'category', 'barangay', 'status']),
             'total'    => Concern::count(),
         ]);
+    }
+
+    public function exportCsv(Request $request)
+    {
+        $concerns = $this->exportConcernQuery($request)->get();
+        $headers = $this->standardConcernHeaders();
+
+        return response()->streamDownload(function () use ($concerns, $headers) {
+            $output = fopen('php://output', 'w');
+            if ($output === false) {
+                throw new \RuntimeException('Unable to open the CSV output stream.');
+            }
+            fputcsv($output, $headers, ',', '"', '');
+            foreach ($concerns as $concern) {
+                fputcsv($output, $this->standardConcernRow($concern), ',', '"', '');
+            }
+            fclose($output);
+        }, 'citizen-concerns-'.now()->format('Y-m-d').'.csv', [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    public function exportExcel(Request $request)
+    {
+        $concerns = $this->exportConcernQuery($request)->get();
+        $rows = $concerns->map(fn (Concern $concern) => $this->standardConcernRow($concern))->all();
+        $xlsx = SimpleSpreadsheetXlsx::render('Citizen Concerns', $this->standardConcernHeaders(), $rows);
+
+        return response($xlsx, 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="citizen-concerns-'.now()->format('Y-m-d').'.xlsx"',
+        ]);
+    }
+
+    private function exportConcernQuery(Request $request)
+    {
+        $filters = $request->only(['q', 'category', 'barangay']);
+        $status = $request->query('status');
+
+        return Concern::with(['user:id,name,violation_count', 'matchedOrdinance'])
+            ->filter($filters)
+            ->staffStatus($status)
+            ->latest('submitted_at');
+    }
+
+    private function standardConcernHeaders(): array
+    {
+        return [
+            'Reference ID', 'Date Submitted', 'Complainant Name', 'Barangay',
+            'Specific Location', 'Category', 'Subcategory / Issue', 'Description',
+            'Matched Ordinance', 'Status', 'Strike Count', 'Assigned Office', 'Date Resolved',
+        ];
+    }
+
+    private function standardConcernRow(Concern $concern): array
+    {
+        $categories = collect($concern->categoryKeys())
+            ->map(fn (string $key) => config('concerns.categories.'.$key.'.label', ucfirst($key)))
+            ->implode(' · ');
+        $issue = trim((string) $concern->title);
+        if ($issue === '' && in_array('flood', $concern->categoryKeys(), true) && preg_match('/drainage|waterway/i', (string) $concern->description)) {
+            $issue = 'Drainage of Waterways';
+        }
+        $ordinance = $concern->matchedOrdinance;
+        $strikeCount = (int) ($concern->user?->violation_count ?? 0);
+
+        return [
+            $concern->reference,
+            $concern->submitted_at?->format('Y-m-d') ?? '—',
+            $concern->user?->name ?: '—',
+            $concern->barangay ?: '—',
+            $concern->location ?: '—',
+            $categories ?: 'Others',
+            $issue !== '' ? $issue : '—',
+            $concern->description ?: '—',
+            $ordinance ? trim(($ordinance->number ? $ordinance->number.' · ' : '').$ordinance->title) : '—',
+            $concern->staffStatus()[0],
+            (string) $strikeCount,
+            $concern->assigned_to ?: '—',
+            $concern->resolved_at?->format('Y-m-d') ?? '—',
+        ];
     }
 
     /**
@@ -58,6 +141,20 @@ class ConcernController extends Controller
             ->filter(fn ($match) => $match->ordinance?->status === 'Active')
             ->sortByDesc('score')
             ->values();
+        if ($candidates->contains(fn ($match) => ! is_array($match->reasons[0] ?? null))) {
+            $candidates = $matcher->match($concern)->map(function ($result) use ($concern) {
+                $match = new ConcernMatch([
+                    'concern_id' => $concern->id,
+                    'ordinance_id' => $result['ordinance']->id,
+                    'score' => $result['score'],
+                    'confidence' => $result['confidence'],
+                    'reasons' => $result['reasons'],
+                ]);
+                $match->setRelation('ordinance', $result['ordinance']);
+
+                return $match;
+            });
+        }
         $photoAvailable = $concern->photo_path && Storage::disk('local')->exists($concern->photo_path);
 
         // No suggestions: show the page for manual linking
@@ -69,12 +166,16 @@ class ConcernController extends Controller
             ]);
         }
 
-        // For each suggestion, which keywords were found (used for highlighting and the explanation)
-        $text  = trim(($concern->title ?? '').' '.$concern->description.' '.$concern->location);
-        $rules = config('matching');
         $cands = $candidates->map(fn ($m) => [
             'match' => $m,
-            'hits'  => OrdinanceMatcher::score($concern->categories ?: [], $text, $m->ordinance->category, $m->ordinance->keywords ?? [], $rules)['keywords'],
+            'breakdown' => collect($m->reasons)
+                ->filter(fn ($criterion) => is_array($criterion))
+                ->values(),
+            'hits' => collect($m->reasons)
+                ->filter(fn ($criterion) => is_array($criterion))
+                ->flatMap(fn ($criterion) => $criterion['keywords'] ?? [])
+                ->values()
+                ->all(),
         ]);
 
         // Selected candidate: ?o=ID, else the one staff chose, else the best one
@@ -213,7 +314,6 @@ class ConcernController extends Controller
             $lockedConcern->log('Concern disapproved. Categories: '.$reasonLabel.'. Remarks: '.$remarks, $actor);
 
             if ($recordViolation && ! Violation::where('concern_id', $lockedConcern->id)->exists()) {
-                $previousActiveCount = $strikeManager->activeCount($user);
                 $violationLabels = array_map(fn ($category) => $labels[$category], $selectedViolationCategories);
                 $violationDescription = implode(', ', $violationLabels);
                 $violation = UserViolation::create([
@@ -231,12 +331,8 @@ class ConcernController extends Controller
                     'occurred_at' => now()->toDateString(),
                     'status' => 'open',
                 ]);
-                $strike = $strikeManager->reconcile($user, $previousActiveCount);
-                $action = match ($strike) {
-                    1 => 'warning',
-                    2 => '7_day_cooldown',
-                    default => 'account_suspended',
-                };
+                $strike = $strikeManager->reconcile($user);
+                $action = $strike >= 3 ? 'account_suspended' : 'warning';
                 $violation->forceFill([
                     'reference' => 'VIC-VIO-'.now()->format('Y').'-'.str_pad((string) $violation->id, 6, '0', STR_PAD_LEFT),
                     'action_taken' => $action,
@@ -244,16 +340,16 @@ class ConcernController extends Controller
                 $lockedConcern->log('User violation strike '.$strike.' recorded for '.$violationDescription.'. Action: '.$action.'.', $actor);
                 AuditLogger::activity('User violation recorded', $violation->reference.' · strike '.$strike.' · '.$action, $actor);
 
-                [$strikeTitle, $strikeMessage, $notificationType] = match ($action) {
-                    'warning' => [
+                [$strikeTitle, $strikeMessage, $notificationType] = match ($strike) {
+                    1 => [
                         'Account Warning (Strike 1 of 3)',
-                        'Violations recorded for '.$violationDescription.' on concern '.$lockedConcern->reference.'. A 2nd strike triggers a 7-day submission cooldown.',
+                        'Violations recorded for '.$violationDescription.' on concern '.$lockedConcern->reference.'. Two active strikes do not limit distinct reports; an account is suspended at three active strikes.',
                         'strike_warning',
                     ],
-                    '7_day_cooldown' => [
-                        '7-Day Submission Cooldown (Strike 2 of 3)',
-                        'Violations recorded for '.$violationDescription.' on concern '.$lockedConcern->reference.'. Submissions resume on '.$user->submission_suspended_until->format('M j, Y').' at '.$user->submission_suspended_until->format('g:i A').'. A 3rd strike suspends the account.',
-                        'strike_suspension',
+                    2 => [
+                        'Account Warning (Strike 2 of 3)',
+                        'Violations recorded for '.$violationDescription.' on concern '.$lockedConcern->reference.'. One more active strike will suspend the account.',
+                        'strike_warning',
                     ],
                     default => [
                         'Account Suspended (Strike 3 of 3)',

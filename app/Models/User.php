@@ -20,9 +20,9 @@ class User extends Authenticatable
     public const STATUS_SUSPENDED = 'suspended';
 
     protected $fillable = [
-        'name', 'first_name', 'last_name', 'username', 'employee_id', 'id_number', 'birthdate', 'barangay_id', 'psn',
+        'name', 'first_name', 'middle_name', 'last_name', 'username', 'employee_id', 'office_or_committee', 'id_number', 'birthdate', 'barangay_id', 'psn',
         'email', 'mobile', 'password', 'must_change_password', 'is_victoria_masterlist', 'is_active', 'is_activated', 'status',
-        'password_changed_at', 'verified_at', 'terms_accepted_at', 'last_login_at', 'committees',
+        'password_changed_at', 'verified_at', 'terms_accepted_at', 'last_login_at', 'committees', 'residency_proof_path',
         'role',
     ];
 
@@ -74,6 +74,15 @@ class User extends Authenticatable
         return $this->role === 'admin';
     }
 
+    public function isVerifiedCitizen(): bool
+    {
+        return $this->role === 'citizen'
+            && ($this->is_victoria_masterlist || $this->verified_at !== null)
+            && $this->status === self::STATUS_ACTIVE
+            && $this->is_active
+            && ! $this->must_change_password;
+    }
+
     public function isSbMember(): bool
     {
         return $this->role === 'sb_member';
@@ -104,8 +113,9 @@ class User extends Authenticatable
     public function homeRoute(): string
     {
         return match ($this->role) {
-            'admin' => 'admin.dashboard',
-            'sb_member' => 'staff.dashboard',
+            'admin' => 'admin.members.index',
+            'staff' => 'staff.concerns.index',
+            'sb_member' => 'staff.concerns.index',
             'citizen' => 'citizen.dashboard',
             default => abort(403, 'This account has an invalid role.'),
         };

@@ -43,16 +43,29 @@
             2 => ['Awaiting municipal staff review', 'A potential match was found and is waiting for staff review.'],
             3 => ['Review complete', 'Municipal staff have reviewed your concern.'],
         ][$last];
-        if ($concern->decision === 'rejected') {
+        if ($concern->triage_status === 'duplicate') {
+            $masterReference = $concern->masterTicket?->reference ?: 'the existing master ticket';
+            $summary = ['Linked to an existing report', 'Your report was identified as a duplicate and linked to '.$masterReference.'. No strike was recorded.'];
+        } elseif ($concern->triage_status === 'rejected' || $concern->decision === 'rejected') {
             $summary = ['Concern disapproved', $concern->rejection_reason ?: 'A reason was not provided.'];
         } elseif ($concern->decision === 'unmatched') {
             $summary = ['Unmatched', 'No ordinance match was found for this concern.'];
+        } elseif ($concern->triage_status === 'resolved' || $concern->resolved_at) {
+            $summary = ['Resolved', 'Municipal staff marked this concern as resolved.'];
+        } elseif ($concern->triage_status === 'in_progress') {
+            $summary = ['Validated / In Progress', 'Your concern was validated and referred to '.($concern->assigned_to ?: 'the responsible office').'.'];
+        } elseif ($concern->triage_status === 'pending_review') {
+            $summary = ['Pending admin review', 'Your ticket is recorded in the municipal triage queue. No further action is needed from you.'];
         }
-        $badge = $concern->decision === 'rejected'
-            ? ['Disapproved', 'rejected']
-            : ($concern->decision === 'unmatched'
-                ? ['Unmatched', 'gray']
-                : ($last === 0 ? ['Received', 'received'] : ($last === 3 ? ['Reviewed', 'reviewed'] : ['Needs review', 'review'])));
+        $badge = match (true) {
+            $concern->triage_status === 'duplicate' => ['Duplicate', 'gray'],
+            $concern->triage_status === 'rejected' || $concern->decision === 'rejected' => ['Disapproved', 'rejected'],
+            $concern->decision === 'unmatched' => ['Unmatched', 'gray'],
+            $concern->triage_status === 'resolved' => ['Resolved', 'resolved'],
+            $concern->triage_status === 'in_progress' => ['In Progress', 'reviewed'],
+            $concern->triage_status === 'pending_review' => ['Pending Review', 'review'],
+            default => ($last === 0 ? ['Received', 'received'] : ($last === 3 ? ['Reviewed', 'reviewed'] : ['Needs review', 'review'])),
+        };
         $violationActions = $concern->decision === 'rejected'
             ? $concern->userViolations()->pluck('action_taken')->filter()->unique()->values()->all()
             : [];
@@ -60,7 +73,7 @@
         if (in_array('account_suspended', $violationActions, true)) {
             $violationWarning = 'Your account is suspended after this violation.';
         } elseif (in_array('7_day_cooldown', $violationActions, true)) {
-            $violationWarning = 'A 7-day submission cooldown is active after this violation.';
+            $violationWarning = 'A 7-day submission cooldown was recorded for this historical violation. Current submission eligibility is based on active strikes and account status.';
         } elseif (in_array('warning', $violationActions, true)) {
             $violationWarning = 'A violation warning has been recorded for this submission.';
         }
@@ -104,7 +117,7 @@
           @endforeach
         </div>
 
-        <div class="status-banner {{ $concern->decision === 'rejected' ? 'rejected' : '' }}" role="{{ $concern->decision === 'rejected' ? 'alert' : 'status' }}">
+        <div class="status-banner {{ in_array($concern->triage_status, ['rejected', 'duplicate'], true) ? 'rejected' : '' }}" role="{{ $concern->triage_status === 'rejected' ? 'alert' : 'status' }}">
           <b>{{ $summary[0] }}</b>
           <p>{{ $summary[1] }}</p>
           @if($violationWarning)
@@ -119,6 +132,12 @@
           @if($concern->reports_count > 1)
             <small>{{ $concern->reports_count }} residents also reported this concern.</small>
           @endif
+          @if($concern->eo6_deadline_at && $concern->triage_status === 'pending_review')
+            <small><strong>Initial triage target:</strong> {{ $concern->eo6_deadline_at->timezone('Asia/Manila')->format('j M Y, h:i A') }} PHT</small>
+          @endif
+          @if($concern->ra11032_deadline_at)
+            <small><strong>Resolution target:</strong> {{ $concern->ra11032_deadline_at->timezone('Asia/Manila')->format('j M Y') }} PHT ({{ $concern->sla_tier_days }} working days)</small>
+          @endif
         </div>
         <p class="status-footnote">Note: Ordinance matches are automated suggestions pending staff review.</p>
       </section>
@@ -131,7 +150,7 @@
         <h3 class="status-summary-title">{{ $concern->title ?: 'Concern report' }}</h3>
         <p class="status-summary-description">{{ $concern->description }}</p>
         <div class="status-summary-field">
-          <span>Barangay</span>
+          <span>Incident barangay</span>
           <strong>{{ $concern->barangay }}</strong>
         </div>
         @if($concern->categoryKeys())
@@ -175,15 +194,7 @@
     <section class="card mine">
       <h2>Your recent concerns</h2>
       @foreach($mine as $recentConcern)
-        @php
-            $recentStatus = $recentConcern->decision === 'rejected'
-                ? ['Disapproved', 'rejected']
-                : ($recentConcern->decision === 'unmatched'
-                    ? ['Unmatched', 'gray']
-                    : ($recentConcern->lastStage() === 0
-                        ? ['Received', 'received']
-                        : ($recentConcern->lastStage() === 3 ? ['Reviewed', 'reviewed'] : ['Needs review', 'review'])));
-        @endphp
+        @php($recentStatus = [$recentConcern->statusLabel(), $recentConcern->statusClass()])
         <a class="row recent-concern-row" href="{{ route('concerns.status', ['ref' => $recentConcern->reference]) }}">
           <span class="recent-concern-main"><b>{{ $recentConcern->reference }}</b><span class="muted">{{ $recentConcern->barangay }}</span></span>
           <span class="badge {{ $recentStatus[1] }}">{{ $recentStatus[0] }}</span>

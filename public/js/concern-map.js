@@ -56,8 +56,12 @@
       isInsideVictoria(latitude, longitude) ? [latitude, longitude] : null;
   }
 
+  function selectedBarangayName() {
+    return barangaySelect.selectedOptions[0]?.dataset.name || barangaySelect.value;
+  }
+
   function moveToSelectedBarangay() {
-    const name = barangaySelect.value;
+    const name = selectedBarangayName();
     if (!name) return;
 
     const point = getBarangayPoint(name);
@@ -67,7 +71,7 @@
     }
 
     initializeMap().then(function (initialized) {
-      if (!initialized || barangaySelect.value !== name) return;
+      if (!initialized || selectedBarangayName() !== name) return;
 
       map.setView(point, 16);
       if (updatePin(point[0], point[1])) {
@@ -175,9 +179,11 @@
     const nearest = closestBarangay(lat, lng);
     if (!barangayChangedByUser && nearest &&
         Array.from(barangaySelect.options).some(function (option) {
-          return option.value === nearest.name;
+          return (option.dataset.name || option.value) === nearest.name;
         })) {
-      barangaySelect.value = nearest.name;
+      const option = Array.from(barangaySelect.options)
+        .find(function (item) { return (item.dataset.name || item.value) === nearest.name; });
+      barangaySelect.value = option.value;
     }
 
     const autoLocation = (nearest ? "Near " + nearest.name + " " : "") +

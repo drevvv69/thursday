@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\ConcernCategory;
+use App\Services\AuditLogger;
 use Illuminate\Http\Request;
 
 class EnvironmentController extends Controller
@@ -31,13 +32,14 @@ class EnvironmentController extends Controller
             'keywords_en' => ['nullable', 'string', 'max:500'],
         ]);
 
-        ConcernCategory::create([
+        $category = ConcernCategory::create([
             'key' => strtolower($data['key']),
             'name' => $data['name'],
             'color' => ($data['color'] ?? null) ?: '#64748b',
             'keywords_en' => $this->keywords($data['keywords_en'] ?? ''),
             'is_active' => true,
         ]);
+        AuditLogger::security('Concern category added', $category->key.' · '.$category->name);
 
         return back()->with('status', 'Environment category added.');
     }
@@ -48,6 +50,7 @@ class EnvironmentController extends Controller
             'name' => ['required', 'string', 'max:120'],
         ]);
         $category->update(['name' => $data['name']]);
+        AuditLogger::security('Concern category updated', $category->key.' · '.$category->name);
 
         return back()->with('status', 'Environment category name updated.');
     }
@@ -59,6 +62,10 @@ class EnvironmentController extends Controller
         }
 
         $category->update(['is_active' => ! $category->is_active]);
+        AuditLogger::security(
+            $category->is_active ? 'Concern category activated' : 'Concern category deactivated',
+            $category->key.' · '.$category->name
+        );
 
         return back()->with('status', 'Environment category status updated.');
     }

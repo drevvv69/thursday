@@ -6,10 +6,19 @@
 @section('back-url', route('concerns.create'))
 @section('back-label', 'Back to edit')
 
+@push('head')
+<link rel="stylesheet" href="{{ asset('css/concern-workflow.css') }}">
+@endpush
+
 @section('content')
 @php $cats = config('concerns.categories'); $keys = $draft['categories'] ?: ['other']; @endphp
 <h1>Review your concern</h1>
-<p class="lead">Please check the details below. You can still make changes before sending your report.</p>
+<p class="lead">Check this read-only summary. You may go back to edit before confirming; after submission, the ticket is locked from citizen edits.</p>
+<ol class="concern-workflow-steps" aria-label="Concern reporting steps">
+  <li><span>1</span> Details &amp; Photo</li>
+  <li aria-current="step"><span>2</span> Review &amp; Confirm</li>
+  <li><span>3</span> Tracking Ticket</li>
+</ol>
 
 <div class="grid review-layout">
   <section class="card review-report">
@@ -25,8 +34,10 @@
         <div class="quote">{{ $draft['concern'] }}</div>
 
         <div class="review-report-meta">
-          <div class="kv"><div class="k">Barangay</div><div class="v">{{ $draft['barangay'] }}</div></div>
-          <div class="kv"><div class="k">Location</div><div class="v">{{ $draft['location'] ?: 'Not provided' }}</div></div>
+          <div class="kv"><div class="k">Incident barangay</div><div class="v">{{ $draft['barangay'] }}</div></div>
+          <div class="kv"><div class="k">Registered barangay</div><div class="v">{{ $draft['registered_barangay'] ?? 'Not recorded' }}</div></div>
+          <div class="kv"><div class="k">Public landmark</div><div class="v">{{ $draft['location'] ?: 'Not provided' }}</div></div>
+          <div class="kv"><div class="k">Map pin</div><div class="v">{{ isset($draft['latitude'], $draft['longitude']) ? number_format((float) $draft['latitude'], 5).', '.number_format((float) $draft['longitude'], 5) : 'Not provided' }}</div></div>
         </div>
         <div class="kv">
           <div class="k">Categories • One concern, multiple categories</div>
@@ -55,8 +66,9 @@
       <h2>Before you send</h2>
       <p class="sub review-before-copy">This report will be recorded for municipal analysis and ordinance matching. Authorized staff will review the match before taking any next step.</p>
       <div class="notice review-reference-notice">Keep your reference number after submission. Your report is not yet submitted.</div>
-      @error('submission_limit')<div class="error show" role="alert">{{ $message }}</div>@enderror
-      <label class="check"><input type="checkbox" id="agree" name="agree" value="1"> <span>I have checked these details and understand they will be shared with authorized municipal staff.</span></label>
+      @error('eligibility')<div class="error show" role="alert">{{ $message }}</div>@enderror
+      @error('duplicate')<div class="error show" role="alert">{{ $message }}</div>@enderror
+      <label class="check"><input type="checkbox" id="agree" name="agree" value="1" required> <span>I have checked these details and understand they will be shared with authorized municipal staff.</span></label>
       @error('agree')<div class="error show">{{ $message }}</div>@enderror
       <button class="btn primary block" id="submit" type="submit" disabled>Submit concern</button>
     </form>

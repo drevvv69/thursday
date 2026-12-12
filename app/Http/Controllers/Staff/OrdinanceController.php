@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Staff;
 
 use App\Http\Controllers\Controller;
 use App\Models\Ordinance;
+use App\Models\ConcernCategory;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Services\OrdinanceMatcher;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\DB;
@@ -33,6 +35,7 @@ class OrdinanceController extends Controller
             ->filter()->unique()->sort()->values();
 
         $ordinances = Ordinance::query()
+            ->with('categoryRecord')
             ->when($q !== '', function ($w) use ($q) {
                 $like = '%'.addcslashes($q, '%_\\').'%';
                 $w->where(fn ($x) => $x->where('number', 'like', $like)->orWhere('title', 'like', $like));
@@ -55,7 +58,7 @@ class OrdinanceController extends Controller
         ]);
     }
 
-    /** Save a new ordinance as Active. Keywords are cleaned (letters, numbers, spaces and hyphens only). */
+    /** Save a new ordinance as Active with classified keywords. */
     public function store(Request $request)
     {
         $data = $request->validate([
@@ -66,7 +69,10 @@ class OrdinanceController extends Controller
             'published_by.*' => ['required', 'integer', 'distinct', Rule::exists('users', 'id')->where(fn ($query) => $query
                 ->where('role', 'sb_member')->whereNull('deleted_at'))],
             'category'     => ['required', Rule::in($this->selectableCategoryKeys())],
-            'keywords'     => ['required', 'string', 'max:500'],
+            'keywords'     => ['required', 'array', 'min:1', 'max:100'],
+            'keywords.*'   => ['required', 'array'],
+            'keywords.*.keyword' => $this->keywordValueRules(),
+            'keywords.*.word_type' => ['required', Rule::in(array_keys(config('ordinance_matching.word_type_weights')))],
             'file'         => ['required', 'file', 'mimes:pdf', 'max:20480'],
         ], [
             'number.required'       => 'Please fill in the ordinance number.',
@@ -76,6 +82,9 @@ class OrdinanceController extends Controller
             'published_by.min'      => 'Please select at least one SB member.',
             'published_by.*.exists' => 'Select only SB member accounts.',
             'keywords.required'     => 'Please add at least one keyword.',
+            'keywords.*.keyword.required' => 'Enter a keyword or phrase.',
+            'keywords.*.word_type.required' => 'Choose a word type for each keyword.',
+            'keywords.*.word_type.in' => 'Choose a supported word type.',
             'file.required'         => 'Please upload the ordinance PDF.',
         ]);
 
@@ -88,27 +97,26 @@ class OrdinanceController extends Controller
         $authors = User::whereIn('id', $authorIds)
             ->where('role', 'sb_member')->orderBy('name')->get(['id', 'name']);
 
-        $keywords = $this->cleanKeywords($data['keywords']);
-        if (! $keywords) {
-            return back()->withInput()->withErrors(['keywords' => 'Please add at least one keyword (letters and numbers only).']);
-        }
+        $keywordEntries = $this->cleanKeywordEntries($data['keywords']);
 
         [$filePath, $fileName] = $this->storePdfFile($request);
 
-        $ordinance = DB::transaction(function () use ($data, $authors, $authorIds, $keywords, $filePath, $fileName) {
+        $ordinance = DB::transaction(function () use ($data, $authors, $authorIds, $keywordEntries, $filePath, $fileName, $title) {
             $ordinance = Ordinance::create([
                 'number'       => $data['number'],
                 'title'        => $title,
                 'enacted_on'   => $data['enacted_on'] ?? null,
                 'published_by' => $authors->pluck('name')->implode(', '),
                 'category'     => $data['category'],
+                'category_id'  => ConcernCategory::query()->where('key', $data['category'])->value('id'),
                 'status'       => 'Active',
-                'keywords'     => $keywords,
+                'keywords'     => array_column($keywordEntries, 'keyword'),
                 'sections'     => [['n' => 1, 'title' => 'Main provisions', 'text' => 'No text added yet.']],
                 'file_path'    => $filePath,
                 'file_name'    => $fileName,
             ]);
             $ordinance->authors()->sync($authorIds);
+            $ordinance->keywordEntries()->createMany($keywordEntries);
 
             return $ordinance;
         });
@@ -122,6 +130,7 @@ class OrdinanceController extends Controller
     /** One ordinance: its PDF and record details. */
     public function show(Ordinance $ordinance)
     {
+        $ordinance->load('keywordEntries');
         $authors = $ordinance->authors()->withTrashed()->orderBy('name')->get(['users.id', 'users.name', 'users.is_active', 'users.deleted_at']);
         $sbMembers = $this->sbMembers()->merge($authors)->unique('id')->sortBy('name')->values();
 
@@ -154,13 +163,19 @@ class OrdinanceController extends Controller
             'published_by.*' => ['required', 'integer', 'distinct', $authorExists],
             'category'     => ['required', Rule::in($this->editableCategoryKeys($ordinance))],
             'status'       => ['required', Rule::in(Ordinance::STATUSES)],
-            'keywords'     => ['nullable', 'string', 'max:500'],
+            'keywords'     => ['nullable', 'array', 'max:100'],
+            'keywords.*'   => ['required', 'array'],
+            'keywords.*.keyword' => $this->keywordValueRules(),
+            'keywords.*.word_type' => ['required', Rule::in(array_keys(config('ordinance_matching.word_type_weights')))],
             'file'         => ['nullable', 'file', 'mimes:pdf', 'max:20480'],
         ], [
             'number.required' => 'Please fill in the ordinance number.',
             'number.unique'   => 'An ordinance with this number already exists.',
             'title.required'  => 'Please fill in the title.',
             'published_by.*.exists' => 'Select only SB member accounts.',
+            'keywords.*.keyword.required' => 'Enter a keyword or phrase.',
+            'keywords.*.word_type.required' => 'Choose a word type for each keyword.',
+            'keywords.*.word_type.in' => 'Choose a supported word type.',
         ]);
 
         $title = $this->normalizeTitle($data['title']);
@@ -175,11 +190,7 @@ class OrdinanceController extends Controller
         if (! $authorIds && ! $existingAuthorIds) {
             $publishedBy = $ordinance->published_by;
         }
-        $rawKeywords = trim((string) ($data['keywords'] ?? ''));
-        $keywords = $this->cleanKeywords($rawKeywords);
-        if ($rawKeywords !== '' && ! $keywords) {
-            return back()->withInput()->withErrors(['keywords' => 'Please add valid keywords (letters and numbers only).']);
-        }
+        $keywordEntries = $this->cleanKeywordEntries($data['keywords'] ?? []);
 
         $filePath = $ordinance->file_path;
         $fileName = $ordinance->file_name;
@@ -191,19 +202,22 @@ class OrdinanceController extends Controller
             }
         }
 
-        DB::transaction(function () use ($ordinance, $data, $title, $publishedBy, $keywords, $filePath, $fileName, $authorIds) {
+        DB::transaction(function () use ($ordinance, $data, $title, $publishedBy, $keywordEntries, $filePath, $fileName, $authorIds) {
             $ordinance->update([
                 'number'       => $data['number'],
                 'title'        => $title,
                 'enacted_on'   => $data['enacted_on'] ?? null,
                 'published_by' => $publishedBy,
                 'category'     => $data['category'],
+                'category_id'  => ConcernCategory::query()->where('key', $data['category'])->value('id'),
                 'status'       => $data['status'],
-                'keywords'     => $keywords,
+                'keywords'     => array_column($keywordEntries, 'keyword'),
                 'file_path'    => $filePath,
                 'file_name'    => $fileName,
             ]);
             $ordinance->authors()->sync($authorIds);
+            $ordinance->keywordEntries()->delete();
+            $ordinance->keywordEntries()->createMany($keywordEntries);
         });
 
         AuditLogger::activity('Ordinance updated', $ordinance->number.' · '.$ordinance->title);
@@ -235,22 +249,51 @@ class OrdinanceController extends Controller
             ->all();
     }
 
-    private function cleanKeywords(string $raw): array
+    private function cleanKeywordEntries(array $entries): array
     {
-        return collect(explode(',', $raw))
-            ->map(fn ($k) => trim(preg_replace('/[^a-z0-9 -]/', '', mb_strtolower($k))))
-            ->filter()
-            ->unique()
-            ->values()
-            ->all();
+        $cleaned = [];
+        $seen = [];
+
+        foreach ($entries as $entry) {
+            $keyword = trim(preg_replace('/\s+/u', ' ', (string) ($entry['keyword'] ?? '')) ?? '');
+            $wordType = (string) ($entry['word_type'] ?? '');
+            $normalized = OrdinanceMatcher::normalizeText($keyword);
+            $key = $wordType.'|'.$normalized;
+
+            if ($normalized === '' || isset($seen[$key])) {
+                continue;
+            }
+
+            $seen[$key] = true;
+            $cleaned[] = ['keyword' => $keyword, 'word_type' => $wordType];
+        }
+
+        return $cleaned;
+    }
+
+    private function keywordValueRules(): array
+    {
+        return [
+            'required',
+            'string',
+            'max:255',
+            function ($attribute, $value, $fail): void {
+                if (OrdinanceMatcher::normalizeText((string) $value) === '') {
+                    $fail('A keyword must contain at least one letter or number.');
+                }
+            },
+        ];
     }
 
     private function normalizeTitle(string $title): string
     {
         $title = trim($title);
+        $title = preg_replace('/[\r\n]+/u', ' ', $title) ?? $title;
+        $title = preg_replace('/rn(?=\p{Lu}{2,})/u', ' ', $title) ?? $title;
+        $title = preg_replace('/\s+/u', ' ', $title) ?? $title;
 
-        if (preg_match('/^AN ORDINANCE\b/i', $title)) {
-            return preg_replace('/^AN ORDINANCE\b/i', 'AN ORDINANCE', $title, 1) ?? $title;
+        if (preg_match('/^(?:AN\s+)?ORDINANCE\b/i', $title)) {
+            return preg_replace('/^(?:AN\s+)?ORDINANCE\b/i', 'AN ORDINANCE', $title, 1) ?? $title;
         }
 
         return 'AN ORDINANCE '.$title;

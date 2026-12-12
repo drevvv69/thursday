@@ -28,6 +28,7 @@ class AuditLogger
         return AuditLog::create([
             'actor_id'   => $actor?->id,
             'actor_name' => $actor?->name ?? 'System',
+            'actor_role' => $actor?->role,
             'type'       => $type,
             'event'      => $event,
             'detail'     => $detail,

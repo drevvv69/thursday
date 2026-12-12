@@ -4,6 +4,7 @@
     "description": "Victoria backend: admin area",
     "require": {
         "php": "^8.3",
+        "dompdf/dompdf": "~3.1.0",
         "laravel/framework": "^13.0"
     },
     "autoload": {

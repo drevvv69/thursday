@@ -38,6 +38,7 @@
             case 'admin':
                 $menuItems = [
                     ['label' => 'Dashboard', 'route' => 'admin.dashboard', 'pattern' => 'admin.dashboard', 'icon' => 'dashboard', 'section' => 'Overview'],
+                    ['label' => 'Concern triage', 'route' => 'admin.concerns.index', 'pattern' => 'admin.concerns.*', 'icon' => 'concerns', 'section' => 'Management'],
                     ['label' => 'Audit trail & history', 'route' => 'admin.audit.index', 'pattern' => 'admin.audit.*', 'icon' => 'audit', 'section' => 'Management'],
                     ['label' => 'Accounts', 'route' => 'admin.members.index', 'pattern' => 'admin.members.*', 'icon' => 'users', 'section' => 'Management'],
                     ['label' => 'Barangay', 'route' => 'admin.barangays.index', 'pattern' => 'admin.barangays.*', 'icon' => 'barangay', 'section' => 'Management'],

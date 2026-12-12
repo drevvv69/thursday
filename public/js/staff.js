@@ -70,6 +70,36 @@
       input.focus();
     });
   });
+  $$("[data-keyword-manager]").forEach(function (manager) {
+    var rows = $("[data-keyword-rows]", manager);
+    var template = $("[data-keyword-template]", manager);
+    var addButton = $("[data-add-keyword]", manager);
+    var emptyState = $("[data-empty-keywords]", manager);
+    if (!rows || !template || !addButton) return;
+
+    var nextIndex = 0;
+    rows.querySelectorAll("[name^='keywords[']").forEach(function (input) {
+      var match = input.name.match(/^keywords\[(\d+)\]/);
+      if (match) nextIndex = Math.max(nextIndex, Number(match[1]) + 1);
+    });
+
+    addButton.addEventListener("click", function () {
+      var html = template.innerHTML.replace(/__INDEX__/g, String(nextIndex++));
+      rows.insertAdjacentHTML("beforeend", html);
+      if (emptyState) emptyState.hidden = true;
+      var addedRow = rows.lastElementChild;
+      var firstInput = addedRow && $("input", addedRow);
+      if (firstInput) firstInput.focus();
+    });
+
+    manager.addEventListener("click", function (event) {
+      var removeButton = event.target.closest("[data-remove-keyword]");
+      if (!removeButton) return;
+      var row = removeButton.closest("[data-keyword-row]");
+      if (row) row.remove();
+      if (emptyState) emptyState.hidden = rows.querySelector("[data-keyword-row]") !== null;
+    });
+  });
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape") $$(".modal-back.open").forEach(function (m) { m.classList.remove("open"); });
   });
@@ -131,6 +161,21 @@
     var heatAvailable = false;
     var heatToggle = document.getElementById("toggleHeatmap");
     var recurringToggle = document.getElementById("toggleRecurring");
+    var syncLayerToggles = function () {
+      if (heatLayer && heatToggle) {
+        if (heatToggle.checked && !map.hasLayer(heatLayer)) map.addLayer(heatLayer);
+        if (!heatToggle.checked && map.hasLayer(heatLayer)) map.removeLayer(heatLayer);
+      }
+      recurringMarkers.forEach(function (marker) {
+        if (recurringToggle && recurringToggle.checked && !map.hasLayer(marker)) map.addLayer(marker);
+        if (recurringToggle && !recurringToggle.checked && map.hasLayer(marker)) map.removeLayer(marker);
+      });
+    };
+    document.querySelectorAll(".map-toggles input[type='checkbox']").forEach(function (toggle) {
+      toggle.addEventListener("change", function () {
+        syncLayerToggles();
+      });
+    });
     var escapeHtml = function (value) {
       return String(value == null ? "" : value).replace(/[&<>"']/g, function (char) {
         return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[char];
@@ -228,21 +273,7 @@
         pin(cleanup, "#1f7a3d", cleanup.title || "Cleanup", cleanup.detail || "", cleanup.url || null);
       });
 
-      if (heatToggle) {
-        heatToggle.addEventListener("change", function () {
-          if (!heatLayer) return;
-          if (heatToggle.checked) map.addLayer(heatLayer);
-          else map.removeLayer(heatLayer);
-        });
-      }
-      if (recurringToggle) {
-        recurringToggle.addEventListener("change", function () {
-          recurringMarkers.forEach(function (marker) {
-            if (recurringToggle.checked) map.addLayer(marker);
-            else map.removeLayer(marker);
-          });
-        });
-      }
+      syncLayerToggles();
 
       if (bounds.length) {
         map.fitBounds(bounds, { padding: [25, 25], maxZoom: 15 });

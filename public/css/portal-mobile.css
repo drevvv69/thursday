@@ -22,7 +22,7 @@ body.sb-member-portal .portal-mobile-brand {
     gap: 12px;
     padding: 10px 16px;
     border-bottom: 1px solid rgba(226,232,240,.8);
-    background: #EEF2F6;
+    background: var(--bg);
     color: #334155;
   }
 
@@ -145,8 +145,9 @@ body.sb-member-portal .portal-mobile-brand {
     flex-direction: column;
     padding: 18px 12px 14px;
     overflow: visible;
-    background: #EEF2F6;
-    box-shadow: 8px 0 28px rgba(0,0,0,.22);
+    border-right: 1px solid #e2e8f0;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(15,41,74,.04);
     color: #0f294a;
     transform: translateX(-105%);
     transition: transform .25s ease;
@@ -190,17 +191,17 @@ body.sb-member-portal .portal-mobile-brand {
 
   body.citizen-portal .role-sidebar-link:hover,
   body.sb-member-portal .role-sidebar-link:hover {
-    background: rgba(226, 232, 240, .5);
-    color: #0f172a;
+    background: #f8fafc;
+    color: #0f294a;
   }
 
   body.citizen-portal .role-sidebar-link.active,
   body.sb-member-portal .role-sidebar-link.active {
-    border-color: #cbd5e1;
-    background: #e2e8f0;
+    border-color: #dbe5f0;
+    background: #eef3f9;
     color: #0f294a;
-    font-weight: 600;
-    box-shadow: 0 1px 2px rgba(15,23,42,.05);
+    font-weight: 700;
+    box-shadow: 0 1px 2px rgba(15,41,74,.05);
   }
 
   body.citizen-portal .role-sidebar-icon,

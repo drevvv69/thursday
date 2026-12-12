@@ -28,55 +28,88 @@
     <p class="kpi-label">Inactive barangays</p>
   </article>
 </section>
-<form class="card barangay-filters admin-filter-bar" method="GET">
-  <label class="admin-filter-field admin-filter-search" for="barangay-search">Search barangays
-    <input id="barangay-search" type="search" name="q" value="{{ $q }}" placeholder="Search barangay name">
-  </label>
-  <label class="admin-filter-field" for="barangay-status">Status
-    <select id="barangay-status" name="status"><option value="">All statuses</option><option value="active" @selected($status==='active')>Active</option><option value="inactive" @selected($status==='inactive')>Inactive</option></select>
-  </label>
-  <div class="admin-filter-actions">
-    <button type="submit" class="btn primary">Filter</button>
-    <a class="btn" href="{{ route('admin.barangays.index') }}">Reset</a>
+<x-admin.table-card
+  title="Barangay register"
+  subtitle="Search and manage municipal barangay records."
+>
+  <x-slot:actions>
+    <x-data-toolbar
+      :count="$barangays->total().' barangays'"
+      :csv-url="route('admin.barangays.export.csv', request()->query())"
+      :excel-url="route('admin.barangays.export.excel', request()->query())"
+      :pdf-url="route('admin.barangays.export.pdf', request()->query())"
+    />
+  </x-slot:actions>
+  <x-slot:filters>
+    <form class="admin-filter-bar barangay-filters" method="GET" action="{{ route('admin.barangays.index') }}">
+      <label class="admin-filter-field admin-filter-search" for="barangay-search">Search barangays
+        <input id="barangay-search" type="search" name="q" value="{{ $q }}" placeholder="Search barangay name">
+      </label>
+      <label class="admin-filter-field" for="barangay-status">Status
+        <select id="barangay-status" name="status">
+          <option value="">All statuses</option>
+          <option value="active" @selected($status==='active')>Active</option>
+          <option value="inactive" @selected($status==='inactive')>Inactive</option>
+        </select>
+      </label>
+      <div class="admin-filter-actions">
+        <button type="submit" class="btn primary">Filter</button>
+        <a class="btn admin-filter-reset" href="{{ route('admin.barangays.index') }}">Reset</a>
+      </div>
+    </form>
+  </x-slot:filters>
+  <div class="table-wrap">
+    <table class="table responsive-table" data-sortable>
+      <caption>Municipal barangays</caption>
+      <thead>
+        <tr>
+          <th scope="col" data-sort-type="text">Name</th>
+          <th scope="col" data-sort-type="number">Latitude</th>
+          <th scope="col" data-sort-type="number">Longitude</th>
+          <th scope="col" data-sort-type="text">Status</th>
+          <th scope="col">ACTIONS</th>
+        </tr>
+      </thead>
+      <tbody>
+      @forelse($barangays as $barangay)
+        <tr>
+          <td data-label="Name"><b>{{ $barangay->name }}</b></td>
+          <td data-label="Latitude">{{ number_format($barangay->latitude,7) }}</td>
+          <td data-label="Longitude">{{ number_format($barangay->longitude,7) }}</td>
+          <td data-label="Status"><span class="pill {{ $barangay->is_active?'green':'grey' }}">{{ $barangay->is_active?'Active':'Inactive' }}</span></td>
+          <td data-label="Actions">
+            <details class="row-actions">
+              <summary class="btn small-btn" aria-label="Manage barangay {{ $barangay->name }}">Manage</summary>
+              <div class="row-actions-menu">
+                <button type="button" class="btn small-btn" data-open="edit-b-{{ $barangay->id }}">Edit</button>
+                <form method="POST" action="{{ route('admin.barangays.toggle',$barangay) }}">@csrf<button type="submit" class="btn small-btn">{{ $barangay->is_active?'Deactivate':'Reactivate' }}</button></form>
+                @if(! $barangay->is_active)<form method="POST" action="{{ route('admin.barangays.destroy',$barangay) }}">@csrf @method('DELETE')<button type="submit" class="btn small-btn danger">Delete</button></form>@endif
+              </div>
+            </details>
+          </td>
+        </tr>
+      @empty
+        <tr><td colspan="5" class="empty">No barangays match the filters.</td></tr>
+      @endforelse
+      </tbody>
+    </table>
   </div>
-</form>
-<section class="card">
-<div class="table-wrap">
-<table class="table responsive-table" data-sortable>
-<caption>Municipal barangays</caption>
-<thead><tr><th scope="col" data-sort-type="text">Name</th><th scope="col" data-sort-type="number">Latitude</th><th scope="col" data-sort-type="number">Longitude</th><th scope="col" data-sort-type="text">Status</th><th scope="col">Actions</th></tr></thead>
-<tbody>
-@forelse($barangays as $barangay)
-<tr><td data-label="Name"><b>{{ $barangay->name }}</b></td><td data-label="Latitude">{{ number_format($barangay->latitude,7) }}</td><td data-label="Longitude">{{ number_format($barangay->longitude,7) }}</td><td data-label="Status"><span class="pill {{ $barangay->is_active?'green':'grey' }}">{{ $barangay->is_active?'Active':'Inactive' }}</span></td>
-<td data-label="Actions">
-  <details class="row-actions">
-    <summary class="btn small-btn" aria-label="Manage barangay {{ $barangay->name }}">Manage</summary>
-    <div class="row-actions-menu">
-      <button type="button" class="btn small-btn" data-open="edit-b-{{ $barangay->id }}">Edit</button>
-      <form method="POST" action="{{ route('admin.barangays.toggle',$barangay) }}">@csrf<button type="submit" class="btn small-btn">{{ $barangay->is_active?'Deactivate':'Reactivate' }}</button></form>
-      @if(! $barangay->is_active)<form method="POST" action="{{ route('admin.barangays.destroy',$barangay) }}">@csrf @method('DELETE')<button type="submit" class="btn small-btn danger">Delete</button></form>@endif
-    </div>
-  </details>
-</td></tr>
-@empty<tr><td colspan="5" class="empty">No barangays match the filters.</td></tr>@endforelse
-</tbody></table>
-</div>
-<div class="row-split small muted">
-  <span>
-    @if($barangays->hasPages())
-      Showing {{ $barangays->firstItem() }}–{{ $barangays->lastItem() }} of {{ $barangays->total() }} barangays
-    @else
-      Showing all {{ $barangays->total() }} {{ \Illuminate\Support\Str::plural('barangay', $barangays->total()) }}
-    @endif
-  </span>
-  @if($barangays->hasPages())
-    <span class="pager">
-      @if($barangays->onFirstPage())<span>Previous</span>@else<a href="{{ $barangays->previousPageUrl() }}">Previous</a>@endif
-      @if($barangays->hasMorePages())<a href="{{ $barangays->nextPageUrl() }}">Next</a>@else<span>Next</span>@endif
+  <x-slot:footer>
+    <span>
+      @if($barangays->hasPages())
+        Showing {{ $barangays->firstItem() }}–{{ $barangays->lastItem() }} of {{ $barangays->total() }} barangays
+      @else
+        Showing all {{ $barangays->total() }} {{ \Illuminate\Support\Str::plural('barangay', $barangays->total()) }}
+      @endif
     </span>
-  @endif
-</div>
-</section>
+    @if($barangays->hasPages())
+      <span class="pager">
+        @if($barangays->onFirstPage())<span>Previous</span>@else<a href="{{ $barangays->previousPageUrl() }}">Previous</a>@endif
+        @if($barangays->hasMorePages())<a href="{{ $barangays->nextPageUrl() }}">Next</a>@else<span>Next</span>@endif
+      </span>
+    @endif
+  </x-slot:footer>
+</x-admin.table-card>
 @foreach($barangays as $barangay)
 <dialog id="edit-b-{{ $barangay->id }}" class="dialog"><form method="POST" action="{{ route('admin.barangays.update',$barangay) }}" class="stack">@csrf @method('PUT')<input type="hidden" name="barangay_id" value="{{ $barangay->id }}"><x-back-link close-dialog label="Back to barangays" class="dialog-back-link" /><h2>Edit barangay</h2>
 <label for="bn-{{ $barangay->id }}">Name *</label><input id="bn-{{ $barangay->id }}" name="name" value="{{ old('barangay_id') == $barangay->id ? old('name', $barangay->name) : $barangay->name }}" required @if(old('barangay_id') == $barangay->id && $errors->has('name')) aria-invalid="true" aria-describedby="bn-error-{{ $barangay->id }}" @endif>

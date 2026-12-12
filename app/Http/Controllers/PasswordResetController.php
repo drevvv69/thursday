@@ -163,16 +163,12 @@ class PasswordResetController extends Controller
             'password' => Hash::make($data['password']),
             'must_change_password' => false,
             'password_changed_at' => now(),
-            'verified_at' => $user->verified_at ?: now(),
             'email_verified_at' => $user->email_verified_at ?: now(),
         ])->save();
 
         $request->session()->forget('password_reset');
         AuditLogger::security('Password changed', 'OTP password reset flow', $user);
 
-        return view('auth.password-reset', [
-            'step' => 'changed',
-            'email' => $user->email,
-        ]);
+        return redirect()->route('login')->with('status', 'Your password has been updated. Sign in with your new password.');
     }
 }

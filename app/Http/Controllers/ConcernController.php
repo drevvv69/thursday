@@ -13,13 +13,13 @@ use App\Support\VictoriaBoundary;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
 /** Everything a citizen does with concerns: dashboard, submit (2 steps), confirmation, and status tracking. */
 class ConcernController extends Controller
 {
     private const DRAFT = 'concern_draft';
-    private const DAILY_SUBMISSION_LIMIT = 3;
 
     /** "My Dashboard": counts and the latest submissions for the signed-in citizen. */
     public function dashboard(Request $request)
@@ -46,34 +46,18 @@ class ConcernController extends Controller
     public function create(Request $request)
     {
         $user = $request->user();
-        $latestConcern = Concern::where('user_id', $user->id)->latest('created_at')->first();
-        $cooldownEndsAt = $latestConcern?->created_at?->copy()->addMinutes(5);
-        $cooldownActive = $cooldownEndsAt?->isFuture() ?? false;
-        $remainingToday = max(0, self::DAILY_SUBMISSION_LIMIT - Concern::where('user_id', $user->id)
-            ->where('created_at', '>=', now()->subDay())
-            ->count());
-        $submissionSuspendedUntil = $user->submission_suspended_until;
         $violationCount = app(ViolationStrikeManager::class)->activeCount($user);
         $accountSuspended = $user->status === User::STATUS_SUSPENDED || $violationCount >= 3;
-        $suspensionActive = $submissionSuspendedUntil?->isFuture() ?? false;
-        $pendingConcernActive = $violationCount < 2 && Concern::where('user_id', $user->id)
-            ->whereNull('reviewed_at')
-            ->exists();
-
-        $barangays = Barangay::where('is_active',true)->orderBy('name')->pluck('name');
+        $barangays = Barangay::where('is_active', true)->orderBy('name')->get(['id', 'name']);
         return view('concerns.create', [
             'draft' => session(self::DRAFT, []),
             'barangays' => $barangays,
             'registeredBarangay' => $user->barangay?->name,
-            'cooldownEndsAt' => $cooldownActive ? $cooldownEndsAt : null,
-            'remainingToday' => $remainingToday,
             'accountSuspended' => $accountSuspended,
-            'submissionSuspendedUntil' => $suspensionActive ? $submissionSuspendedUntil : null,
             'violationCount' => $violationCount,
             'permanentlyBlocked' => $accountSuspended && $violationCount >= 3,
-            'pendingConcernActive' => $pendingConcernActive,
-            'submissionLocked' => $accountSuspended || $suspensionActive || $pendingConcernActive,
-            'submissionsBlocked' => $accountSuspended || $suspensionActive || $cooldownActive || $remainingToday === 0 || $pendingConcernActive,
+            'submissionLocked' => $accountSuspended,
+            'submissionsBlocked' => $accountSuspended,
         ]);
     }
 
@@ -85,7 +69,7 @@ class ConcernController extends Controller
         }
 
         $request->merge(['title' => trim((string) $request->input('title', ''))]);
-        $registeredBarangay = $request->user()->barangay?->name;
+        $registeredBarangay = $request->user()->barangay;
         if (! $registeredBarangay) {
             return redirect()->route('concerns.create')->withErrors([
                 'registered_barangay' => 'Your account has no registered barangay. Please contact the Municipal Hall before submitting a concern.',
@@ -134,23 +118,24 @@ class ConcernController extends Controller
             session([self::DRAFT => $draft]);
         }
 
+        // RA 11032/QC iReport-inspired intake: validate all required evidence before starting the service clock.
         $data = $request->validate([
             'title'        => ['required', 'string', 'max:120'],
-            'barangay'     => ['required', Rule::in(Barangay::where('is_active',true)->pluck('name')->all())],
+            'incident_barangay_id' => ['required', 'integer', Rule::exists('barangays', 'id')->where('is_active', true)],
             'concern'      => ['required', 'string', 'min:20', 'max:2000'],
             'location'     => ['nullable', 'string', 'max:150'],
             'latitude'     => ['nullable', 'numeric', 'between:-90,90', 'required_with:longitude'],
             'longitude'    => ['nullable', 'numeric', 'between:-180,180', 'required_with:latitude'],
-            'categories'   => ['nullable', 'array'],
-            'categories.*' => [Rule::in(collect(config('concerns.categories'))
+            'categories'   => ['nullable', 'array', 'max:6'],
+            'categories.*' => ['distinct', Rule::in(collect(config('concerns.categories'))
                 ->filter(fn ($category) => $category['selectable'] ?? true)
                 ->keys()->all())],
             'photo'        => [empty($draft['photo_path']) ? 'required' : 'nullable', 'file', 'mimes:jpg,jpeg,png', 'max:5120'],
         ], [
             'title.required' => 'Please enter a short title for your concern.',
             'title.max'      => 'The concern title cannot be longer than 120 characters.',
-            'barangay.required' => 'Please select a barangay.',
-            'barangay.in'       => 'Please select a barangay from the list.',
+            'incident_barangay_id.required' => 'Please select the barangay where the incident happened.',
+            'incident_barangay_id.exists' => 'Select an active barangay in Victoria.',
             'latitude.required_with' => 'Please provide both coordinates for the map pin.',
             'longitude.required_with' => 'Please provide both coordinates for the map pin.',
             'concern.required'  => 'Please describe your concern (at least 20 characters).',
@@ -161,7 +146,7 @@ class ConcernController extends Controller
             'photo.uploaded'    => 'The photo could not be uploaded. It must be 5 MB or smaller.',
         ]);
 
-        if ($block = $this->submissionBlock($request->user(), $data['concern'])) {
+        if ($block = $this->submissionBlock($request->user())) {
             return back()->withInput()->withErrors([$block['key'] => $block['message']]);
         }
 
@@ -169,10 +154,14 @@ class ConcernController extends Controller
             isset($data['latitude'], $data['longitude'])
             && ! VictoriaBoundary::contains((float) $data['latitude'], (float) $data['longitude'])
         ) {
+            // RA 7160: geofence optional coordinates to Victoria while allowing reports without GPS.
             return back()->withInput()->withErrors([
                 'latitude' => 'The map pin must be inside Victoria. Please choose a location within the municipality boundary.',
             ]);
         }
+        $incidentBarangay = Barangay::whereKey($data['incident_barangay_id'])
+            ->where('is_active', true)
+            ->firstOrFail();
 
         $photoPath = $draft['photo_path'] ?? null;
         $photoName = $draft['photo_name'] ?? null;
@@ -180,8 +169,10 @@ class ConcernController extends Controller
 
         session([self::DRAFT => [
             'title'      => $data['title'],
-            'barangay'   => $data['barangay'],
-            'registered_barangay' => $registeredBarangay,
+            'incident_barangay_id' => $incidentBarangay->id,
+            'barangay'   => $incidentBarangay->name,
+            'registered_barangay_id' => $registeredBarangay->id,
+            'registered_barangay' => $registeredBarangay->name,
             'concern'    => $data['concern'],
             'location'   => $data['location'] ?? '',
             'latitude'   => isset($data['latitude']) ? round((float) $data['latitude'], 4) : null,
@@ -250,7 +241,7 @@ class ConcernController extends Controller
         $request->validate(['agree' => ['accepted']], ['agree.accepted' => 'Please confirm the details before submitting.']);
 
         $draft = session(self::DRAFT);
-        $registeredBarangay = $request->user()->barangay?->name;
+        $registeredBarangay = $request->user()->barangay;
         if (! $registeredBarangay) {
             return redirect()->route('concerns.create')->withErrors([
                 'registered_barangay' => 'Your account has no registered barangay. Please contact the Municipal Hall before submitting a concern.',
@@ -262,40 +253,74 @@ class ConcernController extends Controller
 
             return redirect()->route('concerns.create')->withErrors(['photo' => 'Please upload your photo again.']);
         }
-        if (empty($draft['title'])) {
-            return redirect()->route('concerns.create')->withErrors(['title' => 'Please enter a title for your concern before submitting.']);
-        }
-
-        if (mb_strlen(trim((string) ($draft['concern'] ?? ''))) < 20) {
+        // RA 11032 Sec. 9: accept the processing ticket only after the complete intake is rechecked.
+        $validatedDraft = Validator::make($draft, [
+            'title' => ['required', 'string', 'max:120'],
+            'incident_barangay_id' => ['required', 'integer', Rule::exists('barangays', 'id')->where('is_active', true)],
+            'concern' => ['required', 'string', 'min:20', 'max:2000'],
+            'location' => ['nullable', 'string', 'max:150'],
+            'latitude' => ['nullable', 'numeric', 'between:-90,90', 'required_with:longitude'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180', 'required_with:latitude'],
+            'categories' => ['nullable', 'array', 'max:6'],
+            'categories.*' => ['distinct', Rule::in(collect(config('concerns.categories'))
+                ->filter(fn ($category) => $category['selectable'] ?? true)
+                ->keys()->all())],
+        ])->validate();
+        $draft = array_merge($draft, $validatedDraft);
+        $incidentBarangay = Barangay::whereKey($draft['incident_barangay_id'])
+            ->where('is_active', true)
+            ->first();
+        if (! $incidentBarangay) {
             return redirect()->route('concerns.create')->withErrors([
-                'concern' => 'Please describe your concern (at least 20 characters).',
+                'incident_barangay_id' => 'This incident barangay is no longer active. Please select an active barangay.',
             ]);
         }
-        if ($block = $this->submissionBlock($request->user(), $draft['concern'])) {
+        if (
+            isset($draft['latitude'], $draft['longitude'])
+            && ! VictoriaBoundary::contains((float) $draft['latitude'], (float) $draft['longitude'])
+        ) {
+            return redirect()->route('concerns.create')->withErrors([
+                'latitude' => 'The map pin must be inside Victoria. Please choose a location within the municipality boundary.',
+            ]);
+        }
+        $draft['barangay'] = $incidentBarangay->name;
+        if ($block = $this->submissionBlock($request->user())) {
             return redirect()->route('concerns.create')->withErrors([$block['key'] => $block['message']]);
         }
 
-        $duplicate = $this->findLikelyDuplicate($draft);
+        $duplicates = $this->findLikelyDuplicates($draft, $request->user());
+        $selfDuplicate = $duplicates->first(fn (Concern $candidate) => $this->isExactSelfDuplicate($candidate, $draft, $request->user()));
+        if ($selfDuplicate) {
+            return redirect()->route('concerns.create')->withErrors([
+                'duplicate' => 'You already submitted this concern as '.$selfDuplicate->reference.'. Track that ticket instead of submitting it again.',
+            ]);
+        }
+        $duplicate = $duplicates->first();
         if ($duplicate && ! $request->boolean('duplicate_confirmed') && ! $request->boolean('duplicate_different')) {
             session(['duplicate_concern_id' => $duplicate->id]);
             return view('concerns.duplicate', ['concern' => $duplicate, 'draft' => $draft]);
         }
         if ($request->boolean('duplicate_confirmed') && $request->filled('duplicate_concern_id')) {
-            $canonical = Concern::find($request->input('duplicate_concern_id'));
-            if ($canonical) {
-                $canonical->increment('reports_count');
-                DB::table('concern_reports')->insertOrIgnore([
-                    'user_id' => $request->user()->id,
-                    'concern_id' => $canonical->id,
-                    'created_at' => now(),
-                    'updated_at' => now(),
+            $canonical = $duplicates->firstWhere('id', (int) $request->input('duplicate_concern_id'));
+            if (! $canonical) {
+                return redirect()->route('concerns.create')->withErrors([
+                    'duplicate' => 'That report is no longer an active matching ticket. Review your details and submit only if this is a different concern.',
                 ]);
-                session()->forget(self::DRAFT);
-                if (! empty($draft['photo_path'])) Storage::disk('local')->delete($draft['photo_path']);
-                AuditLogger::activity('Duplicate concern linked', $canonical->reference);
-                return redirect()->route('concerns.status', ['ref' => $canonical->reference])
-                    ->with('status', 'Your report was linked to the existing concern.');
             }
+            $linked = DB::table('concern_reports')->insertOrIgnore([
+                'user_id' => $request->user()->id,
+                'concern_id' => $canonical->id,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            if ($linked) {
+                $canonical->increment('reports_count');
+            }
+            session()->forget(self::DRAFT);
+            if (! empty($draft['photo_path'])) Storage::disk('local')->delete($draft['photo_path']);
+            AuditLogger::activity('Duplicate concern linked', $canonical->reference);
+            return redirect()->route('concerns.status', ['ref' => $canonical->reference])
+                ->with('status', 'Your report was linked to the existing concern.');
         }
 
         $reviewers = Concern::primaryReviewersFor($draft['categories'] ?? []);
@@ -303,8 +328,12 @@ class ConcernController extends Controller
 
         $concern = DB::transaction(function () use ($draft, $request, $assignedTo, $registeredBarangay) {
             $user = User::whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
-            if ($block = $this->submissionBlock($user, $draft['concern'])) {
+            if ($block = $this->submissionBlock($user)) {
                 return $block;
+            }
+            if ($this->findLikelyDuplicates($draft, $user)
+                ->contains(fn (Concern $candidate) => $this->isExactSelfDuplicate($candidate, $draft, $user))) {
+                return ['key' => 'duplicate', 'message' => 'You already submitted this concern. Track the existing ticket instead.'];
             }
 
             $year = now()->year;
@@ -336,7 +365,10 @@ class ConcernController extends Controller
                 'title'        => $draft['title'],
                 'user_id'      => $request->user()->id,
                 'barangay'     => $draft['barangay'],
-                'registered_barangay' => $registeredBarangay,
+                'registered_barangay_id' => $registeredBarangay->id,
+                'incident_barangay_id' => $draft['incident_barangay_id'],
+                'registered_barangay' => $registeredBarangay->name,
+                'strikes_count' => app(ViolationStrikeManager::class)->activeCount($user),
                 'description'  => $draft['concern'],
                 'location'     => $draft['location'] ?: null,
                 'latitude'     => $draft['latitude'] ?? null,
@@ -347,6 +379,8 @@ class ConcernController extends Controller
                 'photo_size'   => $draft['photo_size'] ?? 0,
                 'submitted_at' => now(),
                 'assigned_to'  => $assignedTo,
+                'triage_status' => 'pending_review',
+                'eo6_deadline_at' => now()->addHours(72),
             ]);
         });
 
@@ -381,6 +415,48 @@ class ConcernController extends Controller
         return redirect()->route('concerns.create');
     }
 
+    public function duplicateCheck(Request $request)
+    {
+        $data = $request->validate([
+            'title' => ['nullable', 'string', 'max:120'],
+            'concern' => ['nullable', 'string', 'max:2000'],
+            'incident_barangay_id' => ['required', 'integer', Rule::exists('barangays', 'id')->where('is_active', true)],
+            'categories' => ['nullable', 'array', 'max:6'],
+            'categories.*' => ['distinct', Rule::in(collect(config('concerns.categories'))
+                ->filter(fn ($category) => $category['selectable'] ?? true)
+                ->keys()->all())],
+            'latitude' => ['nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180'],
+        ]);
+        $draft = [
+            'title' => trim((string) ($data['title'] ?? '')),
+            'concern' => trim((string) ($data['concern'] ?? '')),
+            'incident_barangay_id' => (int) $data['incident_barangay_id'],
+            'categories' => $data['categories'] ?? [],
+            'latitude' => $data['latitude'] ?? null,
+            'longitude' => $data['longitude'] ?? null,
+        ];
+        $matches = $this->findLikelyDuplicates($draft, $request->user());
+        $selfDuplicate = $matches->first(fn (Concern $candidate) => $this->isExactSelfDuplicate($candidate, $draft, $request->user()));
+
+        return response()->json([
+            'exact_self_duplicate' => $selfDuplicate ? [
+                'reference' => $selfDuplicate->reference,
+                'url' => route('concerns.status', ['ref' => $selfDuplicate->reference]),
+            ] : null,
+            'matches' => $matches
+                ->reject(fn (Concern $candidate) => $selfDuplicate?->is($candidate))
+                ->take(3)
+                ->map(fn (Concern $candidate) => [
+                    'reference' => $candidate->reference,
+                    'title' => $candidate->title ?: 'Community concern',
+                    'barangay' => $candidate->barangay,
+                    'submitted_at' => $candidate->submitted_at?->diffForHumans(),
+                ])
+                ->values(),
+        ]);
+    }
+
     /** Show the "concern received" page with the reference number. Only the owner can open it. */
     public function confirmation(Request $request, Concern $concern)
     {
@@ -402,12 +478,18 @@ class ConcernController extends Controller
         $fiscalYear = is_scalar($fiscalYear) ? (string) $fiscalYear : '';
         $memberId = $request->query('member_id');
         $memberId = is_scalar($memberId) ? (string) $memberId : '';
+        $yearExpression = match (DB::connection()->getDriverName()) {
+            'sqlite' => "CAST(strftime('%Y', enacted_on) AS INTEGER)",
+            'pgsql' => 'EXTRACT(YEAR FROM enacted_on)',
+            default => 'YEAR(enacted_on)',
+        };
         $fiscalYears = (clone $query)->whereNotNull('enacted_on')
-            ->selectRaw('YEAR(enacted_on) as year')
+            ->selectRaw($yearExpression.' as year')
             ->distinct()
             ->orderByDesc('year')
             ->pluck('year')
-            ->map(fn ($year) => (int) $year);
+            ->map(fn ($year) => (int) $year)
+            ->values();
         $members = User::withTrashed()
             ->where('role', 'sb_member')
             ->orderBy('name')
@@ -435,7 +517,7 @@ class ConcernController extends Controller
         if ($status !== '') {
             $query->where('status', $status);
         }
-        $ordinances = $query->orderBy('number')->paginate(10)->withQueryString();
+        $ordinances = $query->with('categoryRecord')->orderBy('number')->paginate(10)->withQueryString();
 
         return view('concerns.ordinances', [
             'ordinances' => $ordinances,
@@ -602,7 +684,7 @@ class ConcernController extends Controller
                                 ->where('concern_reports.user_id', $user->id);
                         });
                 })
-                ->with(['reviewedBy.committeeAssignments'])
+                ->with(['reviewedBy.committeeAssignments', 'masterTicket'])
                 ->first();
 
         $mine = Concern::where('user_id', $user->id)
@@ -646,62 +728,108 @@ class ConcernController extends Controller
         return null;
     }
 
-    /** Return a user-facing block when their account or recent submissions prevent another report. */
-    private function submissionBlock(User $user, ?string $description = null): ?array
+    /** Return a user-facing block when eligibility rules prevent this report. */
+    private function submissionBlock(User $user): ?array
     {
         $activeStrikeCount = app(ViolationStrikeManager::class)->activeCount($user);
 
-        if ($user->status === User::STATUS_SUSPENDED) {
-            return ['key' => 'rate_limit', 'message' => 'Your account is suspended and cannot submit concerns.'];
-        }
-        if ($activeStrikeCount >= 3) {
-            return ['key' => 'rate_limit', 'message' => 'Your account is suspended and cannot submit concerns.'];
-        }
-
-        if ($user->submission_suspended_until?->isFuture()) {
-            return [
-                'key' => 'rate_limit',
-                'message' => 'Concern submissions are suspended until '.$user->submission_suspended_until->format('M j, Y h:i A').'.',
-            ];
+        // RA 7160 jurisdictional access and the portal's verification policy require an active,
+        // verified citizen account whose first-login password setup is complete.
+        if ($user->status === User::STATUS_SUSPENDED || $activeStrikeCount >= 3) {
+            return ['key' => 'account_status', 'message' => 'Your account is suspended and cannot submit concerns.'];
         }
 
-        if ($activeStrikeCount < 2 && Concern::where('user_id', $user->id)->whereNull('reviewed_at')->exists()) {
-            return [
-                'key' => 'rate_limit',
-                'message' => 'You can submit another concern after your current concern has been reviewed.',
-            ];
-        }
-
-        $latestConcern = Concern::where('user_id', $user->id)->latest('created_at')->first();
-        $cooldownEndsAt = $latestConcern?->created_at?->copy()->addMinutes(5);
-        if ($cooldownEndsAt?->isFuture()) {
-            return [
-                'key' => 'rate_limit',
-                'message' => 'Please wait until '.$cooldownEndsAt->format('h:i A').' before submitting another concern.',
-            ];
-        }
-
-        $recent = Concern::where('user_id', $user->id)
-            ->where('created_at', '>=', now()->subDay());
-        if ($recent->count() >= self::DAILY_SUBMISSION_LIMIT) {
-            return [
-                'key' => 'rate_limit',
-                'message' => 'You have reached the maximum of 3 concern submissions within the last 24 hours.',
-            ];
-        }
-
-        $description = trim((string) $description);
-        if ($description !== '' && Concern::where('user_id', $user->id)
-            ->where('created_at', '>=', now()->subDay())
-            ->whereRaw('LOWER(TRIM(description)) = ?', [mb_strtolower($description)])
-            ->exists()) {
-            return [
-                'key' => 'concern',
-                'message' => 'You have already submitted this exact concern within the last 24 hours.',
-            ];
+        if (! $user->isVerifiedCitizen()) {
+            return ['key' => 'eligibility', 'message' => 'Only verified, active citizen accounts with a completed password setup can submit concerns.'];
         }
 
         return null;
+    }
+
+    /**
+     * Similar active tickets are suggested only within the incident barangay and 24-hour window.
+     * RA 11032/QC iReport-inspired duplicate triage avoids throttling legitimate, distinct reports.
+     */
+    private function findLikelyDuplicates(array $draft, User $user): \Illuminate\Support\Collection
+    {
+        $incidentBarangayId = (int) ($draft['incident_barangay_id'] ?? 0);
+        $barangayName = $incidentBarangayId
+            ? Barangay::whereKey($incidentBarangayId)->value('name')
+            : (string) ($draft['barangay'] ?? '');
+        if (! $incidentBarangayId && $barangayName === '') {
+            return collect();
+        }
+
+        $query = Concern::query()
+            ->whereIn('triage_status', ['pending_review', 'in_progress'])
+            ->whereNull('master_ticket_id')
+            ->where('submitted_at', '>=', now()->subHours(24))
+            ->where(function ($query) use ($incidentBarangayId, $barangayName) {
+                if ($incidentBarangayId) {
+                    $query->where('incident_barangay_id', $incidentBarangayId);
+                }
+                if ($barangayName !== '') {
+                    $query->orWhere(function ($legacy) use ($barangayName) {
+                        $legacy->whereNull('incident_barangay_id')->where('barangay', $barangayName);
+                    });
+                }
+            });
+
+        $candidates = $query->with('matchedOrdinance')->latest('submitted_at')->limit(100)->get();
+        $categories = collect($draft['categories'] ?? []);
+        $draftText = mb_strtolower(trim(($draft['title'] ?? '').' '.($draft['concern'] ?? '')));
+
+        return $candidates->filter(function (Concern $candidate) use ($categories, $draftText, $draft, $user) {
+            if ($this->isExactSelfDuplicate($candidate, $draft, $user)) {
+                return true;
+            }
+
+            $categoryMatch = $categories->intersect($candidate->categories ?: [])->isNotEmpty();
+            if (! $categoryMatch) {
+                return false;
+            }
+
+            $candidateText = mb_strtolower(trim(($candidate->title ?? '').' '.$candidate->description));
+            similar_text($draftText, $candidateText, $similarity);
+            if ($similarity >= 55) {
+                return true;
+            }
+
+            if (
+                isset($draft['latitude'], $draft['longitude'])
+                && $candidate->latitude !== null
+                && $candidate->longitude !== null
+            ) {
+                return $this->distanceMeters(
+                    (float) $draft['latitude'],
+                    (float) $draft['longitude'],
+                    (float) $candidate->latitude,
+                    (float) $candidate->longitude
+                ) <= 150;
+            }
+
+            return false;
+        })->values();
+    }
+
+    private function isExactSelfDuplicate(Concern $candidate, array $draft, User $user): bool
+    {
+        if ((int) $candidate->user_id !== (int) $user->id) {
+            return false;
+        }
+
+        $sameBarangay = isset($draft['incident_barangay_id'])
+            ? (int) $candidate->incident_barangay_id === (int) $draft['incident_barangay_id']
+            : $candidate->barangay === ($draft['barangay'] ?? null);
+
+        return $sameBarangay
+            && $this->normalizeDuplicateText((string) $candidate->title) === $this->normalizeDuplicateText((string) ($draft['title'] ?? ''))
+            && $this->normalizeDuplicateText((string) $candidate->description) === $this->normalizeDuplicateText((string) ($draft['concern'] ?? ''));
+    }
+
+    private function normalizeDuplicateText(string $text): string
+    {
+        return mb_strtolower(preg_replace('/\s+/u', ' ', trim($text)) ?: '');
     }
 
     protected function distanceMeters(float $lat1, float $lon1, float $lat2, float $lon2): float

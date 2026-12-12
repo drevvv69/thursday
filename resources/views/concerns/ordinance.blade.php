@@ -36,7 +36,7 @@
       <div class="ordinance-detail-label">Ordinance title</div>
       <h2>{{ $ordinance->title }}</h2>
       <dl class="ordinance-meta-list">
-        <div><dt>Category</dt><dd><span class="chip {{ $cats[$ordinance->category]['cls'] ?? 'other' }}">{{ $cats[$ordinance->category]['label'] ?? $ordinance->category }}</span></dd></div>
+        <div><dt>Category</dt><dd><span class="chip {{ $cats[$ordinance->category]['cls'] ?? 'other' }}">{{ $ordinance->categoryDisplayName() }}</span></dd></div>
         <div><dt>Status</dt><dd><span class="badge {{ $ordinance->statusClass() }}">{{ $ordinance->status }}</span></dd></div>
         <div><dt>Fiscal year</dt><dd>{{ $ordinance->enacted_on?->format('Y') ?? 'Not recorded' }}</dd></div>
         <div><dt>Published by</dt><dd>{{ $ordinance->published_by ?: 'Not recorded' }}</dd></div>

@@ -34,12 +34,23 @@
         <p class="muted small">Select an ordinance to compare its relevant section with this concern.</p>
         <div class="staff-detail-candidates">
           @foreach($cands as $c)
-            @php $m = $c['match']; @endphp
+            @php
+              $m = $c['match'];
+              $confidenceClass = match ($m->confidence) {
+                  'high' => 'green',
+                  'medium' => 'amber',
+                  default => 'gray',
+              };
+            @endphp
             <a class="cand {{ $m->ordinance_id === $sel->ordinance_id ? 'selected' : '' }}" href="{{ route('staff.concerns.show', [$concern, 'o' => $m->ordinance_id]) }}">
               <h3>{{ $m->ordinance->title }}</h3>
               <div class="muted small">{{ $m->ordinance->number }}</div>
-              <div class="pct"><div class="bar"><i style="width:{{ $m->percent }}%"></i></div>{{ $m->percent }}% • {{ ucfirst($m->confidence) }}</div>
-              <div class="chips">@foreach($c['hits'] as $h)<span class="chip">{{ $h }}</span>@endforeach</div>
+              <div class="pct" aria-label="{{ $m->percent }}% match, {{ ucfirst($m->confidence) }} confidence">
+                <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $m->percent }}"><i style="width:{{ $m->percent }}%"></i></div>
+                <strong>{{ $m->percent }}% Match</strong>
+                <span class="badge {{ $confidenceClass }}">{{ ucfirst($m->confidence) }}</span>
+              </div>
+              @include('staff.concerns.partials.match-breakdown', ['breakdown' => $c['breakdown']])
             </a>
           @endforeach
         </div>
@@ -51,9 +62,11 @@
           @else
             <p class="muted mt">No specific section was identified for this ordinance.</p>
           @endif
-          <div class="callout"><b>Why this match was suggested</b>
-            @foreach($sel->reasons as $r){{ $r }}. @endforeach
-            This is a rule-based match (category + keywords, score {{ $sel->score }}), so staff should read the section and decide whether it really fits.</div>
+          <div class="callout">
+            <b>Why this match was suggested ({{ $sel->percent }}%)</b>
+            @include('staff.concerns.partials.match-breakdown', ['breakdown' => $selected['breakdown']])
+            This weighted rule-based suggestion is for review; staff should read the section and decide whether it fits.
+          </div>
         </section>
       </section>
       <div data-panel="decision" id="concern-decision" role="tabpanel" hidden>

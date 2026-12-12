@@ -1,4 +1,4 @@
-{{-- Audit trail / History page: a list of recent events with two tabs and a PDF report. --}}
+{{-- Audit trail and history: permanently retained events with filtered CSV and PDF exports. --}}
 @extends('layouts.admin')
 @section('title', 'Audit trail & history')
 @section('heading', 'Audit trail & history')
@@ -7,39 +7,58 @@
 
 @section('content')
 @php($auditRoleLabels = collect(config('admin.roles'))->map(fn ($role) => $role['label'])->all())
-{{-- Tabs: Audit trail (security changes) and History (general activity) --}}
+@if($errors->any())
+    <div class="flash err" role="alert"><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
+@endif
 <div class="tabs page-tabs">
-    <a href="{{ route('admin.audit.index', ['tab' => 'audit']) }}" class="{{ $tab === 'audit' ? 'active' : '' }}">Audit trail</a>
-    <a href="{{ route('admin.audit.index', ['tab' => 'history']) }}" class="{{ $tab === 'history' ? 'active' : '' }}">History</a>
+    <a href="{{ route('admin.audit.index', request()->except('tab', 'page') + ['tab' => 'audit']) }}" class="{{ $tab === 'audit' ? 'active' : '' }}">Audit trail</a>
+    <a href="{{ route('admin.audit.index', request()->except('tab', 'page') + ['tab' => 'history']) }}" class="{{ $tab === 'history' ? 'active' : '' }}">History</a>
 </div>
 
-<section class="card">
-    <div class="card-head">
-        <div>
-            <h2>{{ $tab === 'audit' ? 'Recent activity' : 'Workspace history' }}</h2>
-            <p class="muted small">{{ $tab === 'audit' ? 'Account security and permission changes.' : 'Sign-ins, exports and other general activity.' }}</p>
-        </div>
-        <a class="btn" href="{{ route('admin.audit.export', ['tab' => $tab, 'q' => $filters['q'], 'user' => $filters['user']]) }}" target="_blank" rel="noopener">View PDF</a>
-    </div>
-
-    <div class="row-split small audit-meta">
-        <span>Last {{ $days }} days</span>
-        <span class="muted">{{ $logs->total() }} {{ \Illuminate\Support\Str::plural('event', $logs->total()) }}</span>
-    </div>
-    <form class="audit-filters admin-filter-bar" method="GET">
-        <input type="hidden" name="tab" value="{{ $tab }}">
-        <label class="admin-filter-field" for="audit-search">Search events or details
-            <input id="audit-search" type="search" name="q" value="{{ $filters['q'] }}" placeholder="Search event or detail">
-        </label>
-        <label class="admin-filter-field" for="audit-user">User
-            <input id="audit-user" type="search" name="user" value="{{ $filters['user'] }}" placeholder="Filter by user">
-        </label>
-        <div class="admin-filter-actions">
-            <button type="submit" class="btn primary">Filter</button>
-            <a class="btn" href="{{ route('admin.audit.index',['tab'=>$tab]) }}">Reset</a>
-        </div>
-    </form>
-
+<x-admin.table-card
+    :title="$tab === 'audit' ? 'Audit trail' : 'History'"
+    :subtitle="$tab === 'audit'
+        ? 'System-wide security and administrative activity.'
+        : 'Concern and ordinance lifecycle events, with other workspace activity.'"
+>
+    <x-slot:actions>
+        <x-data-toolbar
+            :count="$logs->total().' events'"
+            :csv-url="route('admin.audit.export.csv', request()->except('page') + ['tab' => $tab])"
+            :excel-url="route('admin.audit.export.excel', request()->except('page') + ['tab' => $tab])"
+            :pdf-url="route('admin.audit.export', request()->except('page') + ['tab' => $tab])"
+        />
+    </x-slot:actions>
+    <x-slot:filters>
+        <form class="admin-filter-bar audit-filters" method="GET" action="{{ route('admin.audit.index') }}" data-date-range-filter>
+            <input type="hidden" name="tab" value="{{ $tab }}">
+            <label class="admin-filter-field admin-filter-search" for="audit-search">Search events or details
+                <input id="audit-search" type="search" name="q" value="{{ $filters['q'] }}" placeholder="Search event or detail">
+            </label>
+            <label class="admin-filter-field" for="audit-user">User
+                <input id="audit-user" type="search" name="user" value="{{ $filters['user'] }}" placeholder="Filter by user">
+            </label>
+            <label class="admin-filter-field" for="audit-range">Time range
+                <select id="audit-range" name="range">
+                    <option value="all" @selected($filters['range'] === 'all')>All time</option>
+                    <option value="today" @selected($filters['range'] === 'today')>Today</option>
+                    <option value="7d" @selected($filters['range'] === '7d')>Last 7 days</option>
+                    <option value="30d" @selected($filters['range'] === '30d')>Last 30 days</option>
+                    <option value="custom" @selected($filters['range'] === 'custom')>Custom range</option>
+                </select>
+            </label>
+            <label class="admin-filter-field admin-date-field" for="audit-start">Start date
+                <input id="audit-start" type="date" name="start_date" value="{{ $filters['start_date'] }}">
+            </label>
+            <label class="admin-filter-field admin-date-field" for="audit-end">End date
+                <input id="audit-end" type="date" name="end_date" value="{{ $filters['end_date'] }}">
+            </label>
+            <div class="admin-filter-actions">
+                <button type="submit" class="btn primary">Filter</button>
+                <a class="btn admin-filter-reset" href="{{ route('admin.audit.index', ['tab' => $tab]) }}">Reset</a>
+            </div>
+        </form>
+    </x-slot:filters>
     {{-- One row per event: what happened, who did it, when --}}
     <div class="audit-table-wrap">
         <table class="table responsive-table audit-table" data-sortable>
@@ -84,14 +103,12 @@
                     <td data-label="Time" data-sort="{{ $log->created_at->toIso8601String() }}" class="muted">{{ $log->when_label }}</td>
                 </tr>
             @empty
-                <tr><td colspan="4" class="muted empty">No events in the last {{ $days }} days.</td></tr>
+                <tr><td colspan="4" class="muted empty">No events match these filters.</td></tr>
             @endforelse
             </tbody>
         </table>
     </div>
-
-    {{-- Footer: "Showing x of y" and the Previous / Next page links --}}
-    <div class="row-split small muted">
+    <x-slot:footer>
         <span>
             @if($logs->hasPages())
                 Showing {{ $logs->firstItem() }}–{{ $logs->lastItem() }} of {{ $logs->total() }} events
@@ -105,7 +122,6 @@
                 @if($logs->hasMorePages())<a href="{{ $logs->nextPageUrl() }}">Next</a>@else<span>Next</span>@endif
             </span>
         @endif
-    </div>
-</section>
-<p class="foot-note">Audit trail records security changes. History shows general workspace activity.</p>
+    </x-slot:footer>
+</x-admin.table-card>
 @endsection

@@ -7,7 +7,10 @@ use App\Models\Barangay;
 use App\Models\Concern;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Support\SimpleReportPdf;
+use App\Support\SimpleSpreadsheetXlsx;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class BarangayController extends Controller
 {
@@ -15,11 +18,7 @@ class BarangayController extends Controller
     {
         $q = trim((string) $request->query('q'));
         $status = $request->query('status');
-        $barangays = Barangay::query()
-            ->when($q !== '', fn ($query) => $query->where('name','like','%'.$q.'%'))
-            ->when($status === 'active', fn ($query) => $query->where('is_active',true))
-            ->when($status === 'inactive', fn ($query) => $query->where('is_active',false))
-            ->orderBy('name')->paginate(10)->withQueryString();
+        $barangays = $this->filteredBarangays($request)->paginate(10)->withQueryString();
         $barangayStats = Barangay::query()
             ->selectRaw('COUNT(*) AS total')
             ->selectRaw('COALESCE(SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END), 0) AS active')
@@ -27,6 +26,95 @@ class BarangayController extends Controller
             ->first();
 
         return view('admin.barangays', compact('barangays','q','status','barangayStats'));
+    }
+
+    public function exportCsv(Request $request)
+    {
+        $barangays = $this->filteredBarangays($request)->get();
+        AuditLogger::security('Barangays CSV exported', $barangays->count().' records');
+
+        return response()->streamDownload(function () use ($barangays) {
+            $output = fopen('php://output', 'w');
+            fputcsv($output, ['Name', 'Latitude', 'Longitude', 'Status'], ',', '"', '');
+            foreach ($barangays as $barangay) {
+                $values = [
+                    $barangay->name,
+                    $barangay->latitude,
+                    $barangay->longitude,
+                    $barangay->is_active ? 'Active' : 'Inactive',
+                ];
+                fputcsv($output, array_map(fn ($value) => $this->csvSafe((string) $value), $values), ',', '"', '');
+            }
+            fclose($output);
+        }, 'barangays-'.now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    public function exportPdf(Request $request)
+    {
+        $barangays = $this->filteredBarangays($request)->get();
+        AuditLogger::security('Barangays PDF exported', $barangays->count().' records');
+        $rows = $barangays->map(fn (Barangay $barangay) => [
+            $barangay->name,
+            (string) $barangay->latitude,
+            (string) $barangay->longitude,
+            $barangay->is_active ? 'Active' : 'Inactive',
+        ])->all();
+        $pdf = SimpleReportPdf::render('Barangay register', [
+            ['label' => 'Name', 'width' => 220],
+            ['label' => 'Latitude', 'width' => 130],
+            ['label' => 'Longitude', 'width' => 130],
+            ['label' => 'Status', 'width' => 100],
+        ], $rows, [
+            'Generated: '.now()->format('Y-m-d H:i:s'),
+            'Records: '.$barangays->count(),
+        ]);
+
+        return response($pdf, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="barangays-'.now()->format('Y-m-d').'.pdf"',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    public function exportExcel(Request $request)
+    {
+        $barangays = $this->filteredBarangays($request)->get();
+        AuditLogger::security('Barangays Excel exported', $barangays->count().' records');
+        $rows = $barangays->map(fn (Barangay $barangay) => [
+            $barangay->name,
+            $barangay->latitude,
+            $barangay->longitude,
+            $barangay->is_active ? 'Active' : 'Inactive',
+        ])->all();
+
+        return response(SimpleSpreadsheetXlsx::render(
+            'Barangays',
+            ['Name', 'Latitude', 'Longitude', 'Status'],
+            $rows,
+        ), 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="barangays-'.now()->format('Y-m-d').'.xlsx"',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    private function filteredBarangays(Request $request)
+    {
+        $q = trim((string) $request->query('q'));
+        $status = $request->query('status');
+
+        return Barangay::query()
+            ->when($q !== '', fn ($query) => $query->where('name', 'like', '%'.$q.'%'))
+            ->when($status === 'active', fn ($query) => $query->where('is_active', true))
+            ->when($status === 'inactive', fn ($query) => $query->where('is_active', false))
+            ->orderBy('name');
+    }
+
+    private function csvSafe(string $value): string
+    {
+        return preg_match('/^[\s]*[=+\-@]/', $value) ? "'".$value : $value;
     }
 
     public function store(Request $request)
@@ -63,7 +151,28 @@ class BarangayController extends Controller
 
     public function toggle(Barangay $barangay)
     {
-        $barangay->update(['is_active' => ! $barangay->is_active]);
+        $activeUserCount = DB::transaction(function () use ($barangay) {
+            $lockedBarangay = Barangay::query()->whereKey($barangay->id)->lockForUpdate()->firstOrFail();
+            if ($lockedBarangay->is_active) {
+                $activeUsers = User::query()
+                    ->where('barangay_id', $lockedBarangay->id)
+                    ->where('status', User::STATUS_ACTIVE)
+                    ->where('is_active', true)
+                    ->count();
+                if ($activeUsers > 0) {
+                    return $activeUsers;
+                }
+            }
+            $lockedBarangay->update(['is_active' => ! $lockedBarangay->is_active]);
+            $barangay->setAttribute('is_active', $lockedBarangay->is_active);
+
+            return 0;
+        });
+        if ($activeUserCount > 0) {
+            return back()->withErrors([
+                'barangays' => "This barangay cannot be deactivated while {$activeUserCount} active user(s) are registered. Move or deactivate those accounts first.",
+            ]);
+        }
         AuditLogger::security($barangay->is_active?'Barangay reactivated':'Barangay deactivated',$barangay->name);
 
         return back()->with('status','Barangay status updated.');

@@ -32,18 +32,8 @@
       $categoryLabels = collect($trackedConcern->categories ?: [])
           ->map(fn ($category) => $categories[$category]['label'] ?? ucfirst(str_replace('_', ' ', (string) $category)))
           ->all();
-      $publicStatus = match ($trackedConcern->decision) {
-          'rejected' => 'Disapproved',
-          'unmatched' => 'Unmatched',
-          'confirmed' => 'Confirmed',
-          default => $trackedConcern->statusLabel(),
-      };
-      $statusClass = match ($trackedConcern->decision) {
-          'rejected' => 'rejected',
-          'unmatched' => 'gray',
-          'confirmed' => 'reviewed',
-          default => $trackedConcern->statusClass(),
-      };
+      $publicStatus = $trackedConcern->statusLabel();
+      $statusClass = $trackedConcern->statusClass();
       $reviewRemark = match ($trackedConcern->decision) {
           'rejected' => 'The report was not approved. Sign in as the report owner to view private remarks.',
           'unmatched' => 'Municipal staff did not confirm an ordinance match.',

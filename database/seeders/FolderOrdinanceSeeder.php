@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Ordinance;
+use App\Models\ConcernCategory;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
@@ -87,6 +88,7 @@ class FolderOrdinanceSeeder extends Seeder
 
             $ordinance->file_path = $filePath;
             $ordinance->file_name = $filename;
+            $ordinance->category_id = ConcernCategory::query()->where('key', $ordinance->category)->value('id');
             $ordinance->save();
         }
     }

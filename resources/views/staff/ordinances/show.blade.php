@@ -18,12 +18,19 @@
     $selectedCategory = old('category', $ordinance->category);
     $selectedStatus = old('status', $ordinance->status);
     $sections = $ordinance->sections ?? [];
+    $keywordRows = old('keywords', $ordinance->keywordEntries
+        ->map(fn ($entry) => ['keyword' => $entry->keyword, 'word_type' => $entry->word_type])
+        ->all());
+    $keywordErrors = collect($errors->getBag('default')->getMessages())
+        ->filter(fn ($messages, $key) => $key === 'keywords' || str_starts_with($key, 'keywords.'))
+        ->flatten()
+        ->values();
 @endphp
-<article class="ordinance-document staff-ordinance-document">
+<article class="ordinance-document staff-ordinance-document victoria-table">
   <header class="ordinance-record-head">
     <div class="ordinance-record-meta">
       <span>Date enacted</span>
-      <strong>{{ $ordinance->enacted_on?->format('j F Y') ?? 'Not provided' }}</strong>
+      <strong class="victoria-date">{{ $ordinance->enacted_on?->format('j F Y') ?? 'Not provided' }}</strong>
     </div>
     <button class="btn primary" type="button" id="editOrdinanceBtn" aria-expanded="{{ $editing ? 'true' : 'false' }}" aria-controls="ordinanceEditPanel">{{ $editing ? 'Editing record' : 'Edit ordinance' }}</button>
   </header>
@@ -37,8 +44,8 @@
       <div class="ordinance-detail-label">Ordinance title</div>
       <h2>{{ $ordinance->title }}</h2>
       <dl class="ordinance-meta-list">
-        <div><dt>Category</dt><dd><span class="chip {{ $cats[$ordinance->category]['cls'] ?? 'other' }}">{{ $cats[$ordinance->category]['label'] ?? $ordinance->category }}</span></dd></div>
-        <div><dt>Status</dt><dd><span class="badge {{ $ordinance->statusClass() }}">{{ $ordinance->status }}</span></dd></div>
+        <div><dt>Category</dt><dd><span class="chip {{ $cats[$ordinance->category]['cls'] ?? 'other' }}">{{ $ordinance->categoryDisplayName() }}</span></dd></div>
+        <div><dt>Status</dt><dd class="victoria-status"><span class="badge victoria-status-badge {{ $ordinance->statusClass() }}">{{ $ordinance->status }}</span></dd></div>
       </dl>
     </section>
 
@@ -128,10 +135,8 @@
         @error('status')<div class="error show" id="eStatusError" role="alert">{{ $message }}</div>@enderror
       </div>
 
-      <div class="ordinance-form-field">
-        <label for="eKw">Keywords</label>
-        <input type="text" id="eKw" name="keywords" value="{{ old('keywords', implode(', ', $ordinance->keywords ?? [])) }}" maxlength="500" placeholder="Separate with commas, e.g. drainage, flood, canal" class="{{ $errors->has('keywords') ? 'invalid' : '' }}" @if($errors->has('keywords')) aria-invalid="true" aria-describedby="eKwError" @endif>
-        @error('keywords')<div class="error show" id="eKwError" role="alert">{{ $message }}</div>@enderror
+      <div class="ordinance-form-field ordinance-form-span-two">
+        @include('staff.ordinances.partials.keyword-editor', ['fieldPrefix' => 'e', 'keywordRows' => $keywordRows, 'keywordErrors' => $keywordErrors, 'requiredEntries' => false])
       </div>
       <div class="ordinance-form-field">
         <label for="eFile">Replace PDF (optional)</label>

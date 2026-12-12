@@ -24,26 +24,26 @@
         <h2 id="dashboard-overview-title">Report overview</h2>
       </div>
     </div>
-    <div class="stats civic-kpi-grid civic-kpi-grid--four">
-      <a class="card stat civic-kpi civic-kpi-primary {{ !($filters['status'] ?? '') ? 'active-kpi' : '' }}" href="{{ route('citizen.dashboard') }}" @if(!($filters['status'] ?? '')) aria-current="page" @endif>
+    <div class="kpi-grid stats civic-kpi-grid civic-kpi-grid--four">
+      <a class="kpi-card kpi-card--primary card stat civic-kpi civic-kpi-primary {{ !($filters['status'] ?? '') ? 'active-kpi' : '' }}" href="{{ route('citizen.dashboard') }}" @if(!($filters['status'] ?? '')) aria-current="page" @endif>
         <div class="civic-kpi-copy">
           <div class="lbl civic-kpi-label">My Concerns</div><div class="num civic-kpi-value">{{ $stats['total'] }}</div>
         </div>
         <span class="civic-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 3h8l4 4v18H5V3h2Z"/><path d="M9 9h6M9 13h6M9 17h4"/></svg></span>
       </a>
-      <a class="card stat civic-kpi civic-kpi-secondary {{ ($filters['status'] ?? '') === 'under_review' ? 'active-kpi' : '' }}" href="{{ route('citizen.dashboard', ['status' => 'under_review']) }}" @if(($filters['status'] ?? '') === 'under_review') aria-current="page" @endif>
+      <a class="kpi-card card stat civic-kpi civic-kpi-secondary {{ ($filters['status'] ?? '') === 'under_review' ? 'active-kpi' : '' }}" href="{{ route('citizen.dashboard', ['status' => 'under_review']) }}" @if(($filters['status'] ?? '') === 'under_review') aria-current="page" @endif>
         <div class="civic-kpi-copy">
           <div class="lbl civic-kpi-label">Under Review</div><div class="num civic-kpi-value">{{ $stats['under_review'] }}</div>
         </div>
         <span class="civic-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
       </a>
-      <a class="card stat civic-kpi civic-kpi-secondary" href="{{ route('concerns.ordinances') }}">
+      <a class="kpi-card card stat civic-kpi civic-kpi-secondary" href="{{ route('concerns.ordinances') }}">
         <div class="civic-kpi-copy">
           <div class="lbl civic-kpi-label">Ordinances</div><div class="num civic-kpi-value">{{ $ordinanceCount }}</div>
         </div>
         <span class="civic-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v18H6.5A2.5 2.5 0 0 0 4 22V4.5Z"/><path d="M4 18a2.5 2.5 0 0 1 2.5-2.5H20"/></svg></span>
       </a>
-      <a class="card stat civic-kpi civic-kpi-secondary {{ ($filters['status'] ?? '') === 'resolved' ? 'active-kpi' : '' }}" href="{{ route('citizen.dashboard', ['status' => 'resolved']) }}" @if(($filters['status'] ?? '') === 'resolved') aria-current="page" @endif>
+      <a class="kpi-card card stat civic-kpi civic-kpi-secondary {{ ($filters['status'] ?? '') === 'resolved' ? 'active-kpi' : '' }}" href="{{ route('citizen.dashboard', ['status' => 'resolved']) }}" @if(($filters['status'] ?? '') === 'resolved') aria-current="page" @endif>
         <div class="civic-kpi-copy">
           <div class="lbl civic-kpi-label">Resolved</div><div class="num civic-kpi-value">{{ $stats['resolved'] }}</div>
         </div>
@@ -65,27 +65,37 @@
       <summary>Filter &amp; Search</summary>
       <div class="mobile-filter-content">
         <form class="filters" method="GET" action="{{ route('citizen.dashboard') }}">
-          <input type="text" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Search reference, barangay or keywords" aria-label="Search">
-          <select name="category" aria-label="Category">
-            <option value="">All categories</option>
-            @foreach($cats as $key => $c)
-              @if($c['selectable'] ?? true)<option value="{{ $key }}" @selected(($filters['category'] ?? '') === $key)>{{ $c['label'] }}</option>@endif
-            @endforeach
-          </select>
-          <select name="status" aria-label="Status">
-            <option value="">All statuses</option>
-            <option value="under_review" @selected(($filters['status'] ?? '') === 'under_review')>Under Review</option>
-            <option value="reviewed" @selected(($filters['status'] ?? '') === 'reviewed')>Reviewed</option>
-            <option value="resolved" @selected(($filters['status'] ?? '') === 'resolved')>Resolved</option>
-          </select>
-          <select name="barangay" aria-label="Barangay">
-            <option value="">All barangays</option>
-            @foreach(config('concerns.barangays') as $b)
-              <option value="{{ $b }}" @selected(($filters['barangay'] ?? '') === $b)>{{ $b }}</option>
-            @endforeach
-          </select>
-          <button type="submit" class="btn primary">Filter</button>
-          @if($filtered)<a class="btn" href="{{ route('citizen.dashboard') }}">Reset</a>@endif
+          <label for="concern-search">Search
+            <input id="concern-search" type="search" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Reference, barangay or keywords">
+          </label>
+          <label for="concern-category">Category
+            <select id="concern-category" name="category">
+              <option value="">All categories</option>
+              @foreach($cats as $key => $c)
+                @if($c['selectable'] ?? true)<option value="{{ $key }}" @selected(($filters['category'] ?? '') === $key)>{{ $c['label'] }}</option>@endif
+              @endforeach
+            </select>
+          </label>
+          <label for="concern-status">Status
+            <select id="concern-status" name="status">
+              <option value="">All statuses</option>
+              <option value="under_review" @selected(($filters['status'] ?? '') === 'under_review')>Under Review</option>
+              <option value="reviewed" @selected(($filters['status'] ?? '') === 'reviewed')>Reviewed</option>
+              <option value="resolved" @selected(($filters['status'] ?? '') === 'resolved')>Resolved</option>
+            </select>
+          </label>
+          <label for="concern-barangay">Barangay
+            <select id="concern-barangay" name="barangay">
+              <option value="">All barangays</option>
+              @foreach(config('concerns.barangays') as $b)
+                <option value="{{ $b }}" @selected(($filters['barangay'] ?? '') === $b)>{{ $b }}</option>
+              @endforeach
+            </select>
+          </label>
+          <div class="btns">
+            <button type="submit" class="btn primary">Filter</button>
+            @if($filtered)<a class="btn" href="{{ route('citizen.dashboard') }}">Reset</a>@endif
+          </div>
         </form>
       </div>
     </details>

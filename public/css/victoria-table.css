@@ -1,0 +1,85 @@
+.role-main table.victoria-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.role-main .victoria-table th,
+.role-main .victoria-table td {
+  vertical-align: middle;
+}
+
+.role-main .victoria-table .victoria-reference,
+.role-main .victoria-table .victoria-date {
+  white-space: nowrap;
+}
+
+.role-main .victoria-table .victoria-status {
+  text-align: center;
+}
+
+.role-main .victoria-table .victoria-status.badge {
+  display: inline-flex;
+  justify-content: center;
+}
+
+.role-main .victoria-table .victoria-number {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.role-main .victoria-table .victoria-description {
+  min-width: 220px;
+  max-width: 380px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.role-main .victoria-table .victoria-assigned-office {
+  min-width: 140px;
+  max-width: 220px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.role-main .victoria-table .victoria-status-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.role-main .report-card-body {
+  box-sizing: border-box;
+  padding: 0 24px 24px 24px;
+}
+
+@media (max-width: 700px) {
+  .role-main .report-card-body {
+    padding: 0 8px 16px;
+  }
+
+  .role-main .report-card-body .report-column-date {
+    width: 21% !important;
+  }
+
+  .role-main .report-card-body .report-column-complainant {
+    width: 15% !important;
+  }
+
+  .role-main .report-card-body .report-column-category {
+    width: 20% !important;
+  }
+
+  .role-main .report-card-body .report-column-summary {
+    width: 22% !important;
+  }
+
+  .role-main .report-card-body .report-column-ordinance,
+  .role-main .report-card-body .report-column-status {
+    width: 11% !important;
+  }
+
+  .role-main .report-card-body .victoria-date {
+    font-size: 8px;
+  }
+}

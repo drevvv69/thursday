@@ -8,6 +8,76 @@
   announcer.setAttribute("aria-atomic","true");
   document.body.appendChild(announcer);
 
+  document.addEventListener("submit",event=>{
+    const form=event.target;
+    if(!(form instanceof HTMLFormElement))return;
+    if(form.dataset.submitting==="true"){
+      event.preventDefault();
+      return;
+    }
+
+    const roleField=form.querySelector("[data-confirm-role-change]");
+    if(roleField&&roleField.dataset.originalValue!==roleField.value){
+      const message=roleField.dataset.confirmRoleChange||"Changing this role changes system permissions. Continue?";
+      if(!window.confirm(message)){
+        event.preventDefault();
+        return;
+      }
+    }
+    if(form.dataset.confirm&&!window.confirm(form.dataset.confirm)){
+      event.preventDefault();
+      return;
+    }
+    if(event.defaultPrevented)return;
+
+    form.dataset.submitting="true";
+    form.setAttribute("aria-busy","true");
+    const submitter=event.submitter;
+    if(submitter instanceof HTMLElement){
+      const originalLabel=submitter instanceof HTMLInputElement?submitter.value:submitter.textContent.trim();
+      const loadingLabel=submitter.dataset.loadingText||(form.method.toLowerCase()==="get"?"Filtering...":"Saving...");
+      submitter.dataset.originalLabel=originalLabel;
+      submitter.dataset.wasDisabled=String(submitter instanceof HTMLButtonElement||submitter instanceof HTMLInputElement?submitter.disabled:false);
+      submitter.classList.add("is-loading");
+      submitter.setAttribute("aria-disabled","true");
+      submitter.setAttribute("aria-live","polite");
+      if(!submitter.hasAttribute("name"))submitter.setAttribute("disabled","");
+      if(submitter instanceof HTMLInputElement)submitter.value=loadingLabel;
+      else submitter.textContent=loadingLabel;
+    }
+  });
+
+  window.addEventListener("pageshow",()=>{
+    document.querySelectorAll('form[data-submitting="true"]').forEach(form=>{
+      form.removeAttribute("aria-busy");
+      delete form.dataset.submitting;
+      const submitter=form.querySelector(".is-loading");
+      if(!(submitter instanceof HTMLElement))return;
+      submitter.classList.remove("is-loading");
+      submitter.removeAttribute("aria-disabled");
+      submitter.removeAttribute("aria-live");
+      if(submitter.dataset.wasDisabled!=="true")submitter.removeAttribute("disabled");
+      if(submitter instanceof HTMLInputElement)submitter.value=submitter.dataset.originalLabel||submitter.value;
+      else if(submitter.dataset.originalLabel!==undefined)submitter.textContent=submitter.dataset.originalLabel;
+      delete submitter.dataset.originalLabel;
+      delete submitter.dataset.wasDisabled;
+    });
+  });
+
+  document.addEventListener("click",event=>{
+    const link=event.target.closest('a[href]');
+    if(!(link instanceof HTMLAnchorElement)||!/^export/i.test(link.textContent.trim()))return;
+    const originalLabel=link.textContent.trim();
+    link.textContent="Exporting...";
+    link.classList.add("is-loading");
+    link.setAttribute("aria-busy","true");
+    window.setTimeout(()=>{
+      link.textContent=originalLabel;
+      link.classList.remove("is-loading");
+      link.removeAttribute("aria-busy");
+    },1200);
+  });
+
   const utilityBar=document.querySelector(".role-utility-bar");
   const actionZone=document.querySelector(".role-right-zone");
   let utilityHomeMarker=null;
@@ -17,6 +87,13 @@
   }
   const headerActionsViewport=window.matchMedia("(max-width: 1023.98px)");
   const mobileFilterViewport=window.matchMedia("(max-width: 767.98px)");
+  document.querySelectorAll("form[data-date-range-filter]").forEach(form=>{
+    const range=form.querySelector('select[name="range"]');
+    if(!range)return;
+    form.querySelectorAll('input[type="date"]').forEach(input=>{
+      input.addEventListener("change",()=>{range.value="custom";});
+    });
+  });
   const syncMobileFilterToggles=()=>{
     document.querySelectorAll("details.mobile-filter-toggle").forEach(toggle=>{
       toggle.open=!mobileFilterViewport.matches;
@@ -177,12 +254,38 @@
     document.querySelectorAll(".row-actions[open]").forEach(menu=>{
       if(menu!==except)menu.open=false;
     });
+    document.querySelectorAll(".data-toolbar-dropdown[open]").forEach(menu=>{
+      if(menu!==except)menu.open=false;
+    });
   };
+
+  document.addEventListener("click",event=>{
+    const toolbarMenu=event.target instanceof Element?event.target.closest(".data-toolbar-dropdown"):null;
+    document.querySelectorAll(".data-toolbar-dropdown[open]").forEach(menu=>{
+      if(menu!==toolbarMenu)menu.open=false;
+    });
+    const clickedDropdown=event.target.closest("[data-admin-dropdown]");
+    document.querySelectorAll("[data-admin-dropdown][open]").forEach(dropdown=>{
+      if(dropdown!==clickedDropdown||event.target.closest("[data-admin-dropdown] a, [data-admin-dropdown] button"))dropdown.open=false;
+    });
+  });
+  document.addEventListener("keydown",event=>{
+    if(event.key!=="Escape")return;
+    const toolbarMenu=document.querySelector(".data-toolbar-dropdown[open]");
+    if(toolbarMenu){
+      toolbarMenu.open=false;
+      toolbarMenu.querySelector("summary")?.focus();
+    }
+    const dropdown=document.querySelector("[data-admin-dropdown][open]");
+    if(!dropdown)return;
+    dropdown.open=false;
+    dropdown.querySelector("summary")?.focus();
+  });
 
   document.addEventListener("toggle",event=>{
     const menu=event.target;
     if(!(menu instanceof HTMLElement)||!menu.open)return;
-    if(menu.matches(".notification-menu-wrap, .account-menu-wrap, .row-actions"))closePopupMenus(menu);
+    if(menu.matches(".notification-menu-wrap, .account-menu-wrap, .row-actions, .data-toolbar-dropdown"))closePopupMenus(menu);
   },true);
 
   const closeHeaderMenus=()=>{

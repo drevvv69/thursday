@@ -29,8 +29,11 @@ return Application::configure(basePath: dirname(__DIR__))
             'active'     => \App\Http\Middleware\EnsureAccountActive::class,
             'citizen'    => \App\Http\Middleware\EnsureCitizen::class,
             'sb'         => \App\Http\Middleware\EnsureSbMember::class,
+            'password.changed' => \App\Http\Middleware\EnsurePasswordChanged::class,
+            'session.timeout' => \App\Http\Middleware\EnsureRoleSessionTimeout::class,
         ]);
         $middleware->appendToGroup('web', \App\Http\Middleware\PreventAuthenticatedPageCaching::class);
+        $middleware->appendToGroup('web', \App\Http\Middleware\EnsurePasswordChanged::class);
     })
     // Custom error handling would go here (none needed yet)
     ->withExceptions(function (Exceptions $exceptions) {

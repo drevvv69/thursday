@@ -82,7 +82,7 @@ class EmailOtpService
         app(AdminActionableNotifications::class)->clearEmailDeliveryFailure();
     }
 
-    /** Send a newly created citizen temporary password by email. */
+    /** Send a newly provisioned account's temporary password by email. */
     public function sendTemporaryPassword(string $email, string $name, string $temporaryPassword): void
     {
         try {

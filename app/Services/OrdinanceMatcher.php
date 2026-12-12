@@ -3,58 +3,53 @@
 namespace App\Services;
 
 use App\Models\Concern;
+use App\Models\ConcernCategory;
 use App\Models\ConcernMatch;
 use App\Models\Ordinance;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Rule-based matching of a concern to ordinances. No AI: every suggestion comes from
- * two simple rules, so SB members can always see WHY an ordinance was suggested.
- *
- *   Rule 1 (category): the concern's category equals the ordinance's category  -> +40 points
- *   Rule 2 (keywords): each different ordinance keyword found in the concern    -> +12 points (max 36)
- *
- * Total score 0 to 76. Below min_score (24) the ordinance is not suggested.
- * Confidence: high (64+), medium (40-63), low (24-39). The numbers are in config/matching.php.
+ * Deterministic 100-point weighted-sum ordinance matching.
  */
 class OrdinanceMatcher
 {
     /** Find and rank the ordinances that fit a concern. Saves nothing. */
     public function match(Concern $concern): Collection
     {
-        $rules      = config('matching');
-        $labels     = collect(config('concerns.categories'))->map(fn ($c) => $c['label']);
-        $text       = trim(($concern->title ?? '').' '.$concern->description.' '.$concern->location);
-        $categories = $concern->categories ?: [];
+        $rules = config('ordinance_matching');
+        // Concerns keep up to three category keys; compare their database IDs to the ordinance FK.
+        $categoryIds = ConcernCategory::query()
+            ->whereIn('key', $concern->categories ?: [])
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+        $text = trim(($concern->title ?? '').' '.($concern->description ?? ''));
 
         $results = [];
 
-        foreach (Ordinance::published()->get() as $ordinance) {
-            $r = self::score($categories, $text, $ordinance->category, $ordinance->keywords ?? [], $rules);
+        foreach (Ordinance::published()->with('keywordEntries')->get() as $ordinance) {
+            $keywords = $ordinance->keywordEntries
+                ->map(fn ($entry) => ['keyword' => $entry->keyword, 'word_type' => $entry->word_type])
+                ->all();
+            $r = self::score($categoryIds, $text, $ordinance->category_id, $keywords, $rules);
 
-            if ($r['score'] < $rules['min_score']) continue;
-
-            $reasons = [];
-            if ($r['category_match']) {
-                $reasons[] = 'Category match: '.($labels[$ordinance->category] ?? $ordinance->category);
-            }
-            if ($r['keywords']) {
-                $reasons[] = 'Keywords found: '.implode(', ', $r['keywords']);
+            if ($r['score'] < $rules['thresholds']['minimum']) {
+                continue;
             }
 
             $results[] = [
                 'ordinance'  => $ordinance,
                 'score'      => $r['score'],
                 'confidence' => self::confidence($r['score'], $rules),
-                'reasons'    => $reasons,
+                'reasons'    => $r['breakdown'],
             ];
         }
 
-        // Highest score first; same score = alphabetical by title
+        // Keep every qualifying ordinance, ranked by percentage then title.
         usort($results, fn ($a, $b) => $b['score'] <=> $a['score'] ?: strcmp($a['ordinance']->title, $b['ordinance']->title));
 
-        return collect(array_slice($results, 0, $rules['max_results']));
+        return collect($results);
     }
 
     /** Run the matching and save the suggestions. Returns how many ordinances were suggested. */
@@ -89,34 +84,84 @@ class OrdinanceMatcher
     }
 
     /**
-     * Score ONE ordinance against a concern using the two rules.
-     * Plain function with no database, so it is easy to test.
-     * Returns: score, whether the category matched, and which keywords were found.
+     * Score one ordinance without database access.
      */
-    public static function score(array $categories, string $text, string $ordinanceCategory, array $keywords, array $rules): array
+    public static function score(
+        array $concernCategoryIds,
+        string $text,
+        int|string|null $ordinanceCategoryId,
+        iterable $keywords,
+        array $rules
+    ): array
     {
-        $score = 0;
+        $normalizedText = self::normalizeText($text);
+        $normalizedCategoryIds = array_map('intval', $concernCategoryIds);
+        $categoryMatch = $ordinanceCategoryId !== null
+            && in_array((int) $ordinanceCategoryId, $normalizedCategoryIds, true);
+        $matchedByType = array_fill_keys(array_keys($rules['word_type_weights']), []);
 
-        // Rule 1: same category
-        $categoryMatch = in_array($ordinanceCategory, $categories, true);
-        if ($categoryMatch) $score += $rules['category_points'];
+        foreach ($keywords as $entry) {
+            $keyword = is_array($entry) ? ($entry['keyword'] ?? '') : ($entry->keyword ?? '');
+            $wordType = is_array($entry) ? ($entry['word_type'] ?? '') : ($entry->word_type ?? '');
+            if (! array_key_exists($wordType, $matchedByType)) {
+                continue;
+            }
 
-        // Rule 2: keywords. A keyword counts once, and also matches word endings
-        // (so "flood" finds "flooding", but "rain" does not find "train").
-        $found = [];
-        foreach (array_unique(array_map('mb_strtolower', array_map('trim', $keywords))) as $kw) {
-            if ($kw !== '' && preg_match('/\b'.preg_quote($kw, '/').'/iu', $text)) $found[] = $kw;
+            $normalizedKeyword = self::normalizeText((string) $keyword);
+            if ($normalizedKeyword === '') {
+                continue;
+            }
+
+            $pattern = '/(?<![\p{L}\p{N}])'.preg_quote($normalizedKeyword, '/').'(?![\p{L}\p{N}])/u';
+            if (preg_match($pattern, $normalizedText) === 1) {
+                $matchedByType[$wordType][$normalizedKeyword] = $normalizedKeyword;
+            }
         }
-        $score += min(count($found) * $rules['keyword_points'], $rules['keyword_cap']);
 
-        return ['score' => $score, 'category_match' => $categoryMatch, 'keywords' => $found];
+        $breakdown = [[
+            'criterion' => 'category',
+            'label' => 'Category',
+            'matched' => $categoryMatch,
+            'points' => $categoryMatch ? $rules['category_weight'] : 0,
+            'keywords' => [],
+        ]];
+
+        foreach ($rules['word_type_weights'] as $wordType => $weight) {
+            $matchedWords = array_values($matchedByType[$wordType]);
+            $breakdown[] = [
+                'criterion' => $wordType,
+                'label' => $rules['word_type_breakdown_labels'][$wordType],
+                'matched' => $matchedWords !== [],
+                'points' => $matchedWords !== [] ? $weight : 0,
+                'keywords' => $matchedWords,
+            ];
+        }
+
+        return [
+            'score' => array_sum(array_column($breakdown, 'points')),
+            'category_match' => $categoryMatch,
+            'keywords' => collect($matchedByType)->flatten()->values()->all(),
+            'breakdown' => $breakdown,
+        ];
     }
 
-    /** Turn a score into a label: high, medium or low. */
+    public static function normalizeText(string $text): string
+    {
+        $text = mb_strtolower($text, 'UTF-8');
+        $text = preg_replace('/[\p{P}\p{S}]+/u', ' ', $text) ?? $text;
+        $text = preg_replace('/\s+/u', ' ', $text) ?? $text;
+
+        return trim($text);
+    }
+
     public static function confidence(int $score, array $rules): string
     {
-        if ($score >= $rules['high'])   return 'high';
-        if ($score >= $rules['medium']) return 'medium';
+        if ($score >= $rules['thresholds']['high']) {
+            return 'high';
+        }
+        if ($score >= $rules['thresholds']['medium']) {
+            return 'medium';
+        }
 
         return 'low';
     }

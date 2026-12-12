@@ -7,62 +7,44 @@
 <details class="mobile-filter-toggle" open>
   <summary>Filter &amp; Search</summary>
   <div class="mobile-filter-content">
+    <x-table-toolbar class="citizen-ordinance-toolbar">
+    <x-slot:filters>
     <form class="card filters citizen-ordinance-filters ordinance-standard-filters" method="GET">
       <div><label for="citizen-ordinance-search">Search</label><input id="citizen-ordinance-search" type="search" name="q" value="{{ $filters['q'] }}" placeholder="Search ordinance number or title"></div>
       <div><label for="citizen-ordinance-year">Fiscal year</label><select id="citizen-ordinance-year" name="fiscal_year"><option value="">All fiscal years</option>@foreach($fiscalYears as $year)<option value="{{ $year }}" @selected($filters['fiscal_year'] === (string) $year)>{{ $year }}</option>@endforeach</select></div>
       <div><label for="citizen-ordinance-member">SB member</label><select id="citizen-ordinance-member" name="member_id"><option value="">All SB members</option>@foreach($members as $member)<option value="{{ $member->id }}" @selected($filters['member_id'] === (string) $member->id)>{{ $member->name }}</option>@endforeach</select></div>
-      <div><label for="citizen-ordinance-category">Category</label><select id="citizen-ordinance-category" name="category"><option value="">All categories</option>@foreach($categories as $category)<option value="{{ $category }}" @selected($filters['category']===$category)>{{ $category }}</option>@endforeach</select></div>
+      <div><label for="citizen-ordinance-category">Category</label><select id="citizen-ordinance-category" name="category"><option value="">All categories</option>@foreach($categories as $category)<option value="{{ $category }}" @selected($filters['category']===$category)>{{ $cats[$category]['label'] ?? $category }}</option>@endforeach</select></div>
       <div><label for="citizen-ordinance-status">Status</label><select id="citizen-ordinance-status" name="status"><option value="">All statuses</option>@foreach(\App\Models\Ordinance::CITIZEN_STATUSES as $status)<option value="{{ $status }}" @selected($filters['status'] === $status)>{{ $status }}</option>@endforeach</select></div>
       <div class="btns"><button type="submit" class="btn primary">Filter</button><a href="{{ route('concerns.ordinances') }}" class="btn">Reset</a></div>
     </form>
+    </x-slot:filters>
+    </x-table-toolbar>
   </div>
 </details>
 <section class="card citizen-ordinance-register">
   <div class="ordinance-register-heading">
-    <h2>Ordinance register</h2>
-    <p class="muted small">Showing {{ $ordinances->firstItem() ?? 0 }}–{{ $ordinances->lastItem() ?? 0 }} of {{ $ordinances->total() }} ordinances</p>
+    <x-page-header title="Ordinance register" subtitle="Publicly available municipal ordinances." />
+    <x-data-toolbar :count="$ordinances->total().' ordinances'" />
   </div>
-  <div class="table-wrap mobile-desktop-table">
-    <table class="dtable citizen-ordinance-register-table">
-      <colgroup>
-        <col class="ordinance-number-column">
-        <col class="ordinance-title-column">
-        <col class="ordinance-year-column">
-        <col class="ordinance-category-column">
-        <col class="ordinance-status-column">
-      </colgroup>
-      <thead><tr><th class="ordinance-number-cell" scope="col">Ordinance no.</th><th scope="col">Title</th><th scope="col">Fiscal year</th><th scope="col">Category</th><th scope="col">Status</th></tr></thead>
-      <tbody>
-      @forelse($ordinances as $ordinance)
-        <tr class="clickable" data-href="{{ route('concerns.ordinance', $ordinance) }}">
-          <td class="ordinance-number-cell"><a class="ref-link" href="{{ route('concerns.ordinance', $ordinance) }}"><b>{{ $ordinance->number }}</b></a></td>
-          <td><div class="ordinance-register-title">{{ $ordinance->title }}</div></td>
-          <td>{{ $ordinance->enacted_on?->format('Y') ?? 'Not recorded' }}</td>
-          <td><div class="chips"><span class="chip {{ $cats[$ordinance->category]['cls'] ?? 'other' }}">{{ $ordinance->category }}</span></div></td>
-          <td><span class="badge {{ $ordinance->statusClass() }}">{{ $ordinance->status }}</span></td>
-        </tr>
-      @empty
-        <tr><td colspan="5" class="empty">No ordinances match your filters.</td></tr>
-      @endforelse
-      </tbody>
-    </table>
-  </div>
-  <div class="mobile-card-list mobile-ordinance-cards">
+  <div class="citizen-ordinance-grid">
     @forelse($ordinances as $ordinance)
-      <a class="mobile-record-card mobile-ordinance-card" href="{{ route('concerns.ordinance', $ordinance) }}">
-        <div class="mobile-record-card-top">
-          <strong class="mobile-record-reference">{{ $ordinance->number }}</strong>
+      <article class="citizen-ordinance-card">
+        <div class="citizen-ordinance-card-head">
+          <h2>{{ strtoupper($ordinance->number) }}</h2>
+          <div class="citizen-ordinance-card-date">
+            <span>Date Approved</span>
+            <strong>{{ $ordinance->enacted_on?->format('j F Y') ?? 'Not recorded' }}</strong>
+          </div>
+        </div>
+        <div class="citizen-ordinance-card-badges">
+          <span class="chip {{ $cats[$ordinance->category]['cls'] ?? 'other' }}">{{ $ordinance->categoryDisplayName() }}</span>
           <span class="badge {{ $ordinance->statusClass() }}">{{ $ordinance->status }}</span>
         </div>
-        <h3 class="mobile-record-card-title">{{ $ordinance->title }}</h3>
-        <div class="mobile-record-card-meta">
-          <span class="chip {{ $cats[$ordinance->category]['cls'] ?? 'other' }}">{{ $ordinance->category }}</span>
-          <span>FY {{ $ordinance->enacted_on?->format('Y') ?? 'Not recorded' }}</span>
-        </div>
-        <span class="mobile-record-card-byline">Published by {{ $ordinance->published_by ?: 'Not recorded' }}</span>
-      </a>
+        <h3 class="citizen-ordinance-card-title" title="{{ $ordinance->title }}">{{ $ordinance->title }}</h3>
+        <a class="citizen-ordinance-card-action" href="{{ route('concerns.ordinance', $ordinance) }}">Read More</a>
+      </article>
     @empty
-      <p class="mobile-card-empty">No ordinances match your filters.</p>
+      <p class="citizen-ordinance-grid-empty">No ordinances match your filters.</p>
     @endforelse
   </div>
   @if($ordinances->hasPages())

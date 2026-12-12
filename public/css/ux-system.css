@@ -1,0 +1,414 @@
+:root {
+  --canvas: #f8fafc;
+  --surface: #ffffff;
+  --border: #e2e8f0;
+  --text-primary: #0f172a;
+  --text-muted: #475569;
+  --brand-navy: #0f172a;
+  --brand-navy-hover: #1e293b;
+  --bg: var(--canvas);
+  --card: var(--surface);
+  --line: var(--border);
+  --ink: var(--text-primary);
+  --muted: var(--text-muted);
+  --navy: var(--brand-navy);
+  --navy-dark: var(--brand-navy-hover);
+  --primary: var(--brand-navy);
+  --primary-dark: var(--brand-navy-hover);
+  --accent: var(--brand-navy);
+  --blue: #1652a0;
+  --blue-bg: #eff6ff;
+  --green: #047857;
+  --green-bg: #ecfdf5;
+  --warn: #b45309;
+  --warn-bg: #fffbeb;
+  --warn-line: #fde68a;
+  --amber: var(--warn);
+  --amber-bg: var(--warn-bg);
+  --amber-line: var(--warn-line);
+  --red: #be123c;
+  --red-bg: #fff1f2;
+  --radius: 8px;
+}
+
+body.citizen-portal,
+body.sb-member-portal {
+  background: var(--canvas);
+  color: var(--text-primary);
+}
+
+.role-utility-bar .account-menu-btn,
+.role-utility-bar .notification-menu-wrap > summary.notification-bell {
+  border-color: var(--brand-navy);
+  background: var(--brand-navy);
+}
+
+.role-utility-bar .account-menu-btn:hover,
+.role-utility-bar .notification-menu-wrap > summary.notification-bell:hover {
+  border-color: var(--brand-navy-hover);
+  background: var(--brand-navy-hover);
+}
+
+.role-main .admin-table-card,
+.role-main .card:not(.dark-card):not(.stat):not(.kpi-card):not(.civic-kpi),
+.role-main .notification-page-card {
+  border-color: var(--border);
+  background-color: var(--surface);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, .05);
+}
+
+.role-main form.admin-filter-bar,
+.role-main form.sb-filter-bar,
+.role-main form.filters,
+.role-main form.environment-filters,
+.role-main form.health-kpi-filters,
+.role-main form.notification-page-filters,
+.role-main form.status-search {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.role-main .admin-filter-field,
+.role-main form.filters > label,
+.role-main form.filters > div,
+.role-main form.environment-filters > div,
+.role-main form.health-kpi-filters > label,
+.role-main form.notification-page-filters > label {
+  min-width: 135px;
+}
+
+.role-main .admin-filter-field.admin-filter-search,
+.role-main form.notification-page-filters > label:first-child,
+.role-main form.filters > label:has(input[type="search"]),
+.role-main form.filters > label:has(input[type="text"]),
+.role-main form.filters > div:has(input[type="search"]),
+.role-main form.filters > div:has(input[type="text"]),
+.role-main form.filters > input[type="search"],
+.role-main form.filters > input[type="text"],
+.role-main form.environment-filters > div:first-child {
+  flex: 1 1 220px;
+  min-width: 200px;
+}
+
+.role-main form.admin-filter-bar input:not([type="hidden"]),
+.role-main form.admin-filter-bar select,
+.role-main form.sb-filter-bar input:not([type="hidden"]),
+.role-main form.sb-filter-bar select,
+.role-main form.filters input:not([type="hidden"]),
+.role-main form.filters select,
+.role-main form.environment-filters input:not([type="hidden"]),
+.role-main form.environment-filters select,
+.role-main form.health-kpi-filters select,
+.role-main form.status-search input,
+.role-main .notification-page-filters .notification-page-control {
+  box-sizing: border-box;
+  height: 40px;
+  min-height: 40px;
+  border-radius: 8px;
+}
+
+.role-main form.admin-filter-bar label,
+.role-main form.sb-filter-bar label,
+.role-main form.filters label,
+.role-main form.environment-filters label,
+.role-main form.health-kpi-filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 0;
+  margin-bottom: 4px;
+}
+
+.role-main .admin-filter-actions,
+.role-main .sb-filter-bar .btns,
+.role-main form.filters .btns,
+.role-main .environment-filter-actions,
+.role-main .health-kpi-filter-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 8px;
+  min-width: 0;
+  margin-left: auto;
+}
+
+.role-main .notification-page-filter-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.role-main .status-search input {
+  flex: 1 1 220px;
+  min-width: 200px;
+}
+
+.role-main .staff-detail-status.green {
+  border-color: #a7f3d0;
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.role-main .staff-detail-status.amber {
+  border-color: #fde68a;
+  background: #fffbeb;
+  color: #b45309;
+}
+
+.role-main .staff-detail-status.red {
+  border-color: #fecdd3;
+  background: #fff1f2;
+  color: #be123c;
+}
+
+.role-main .admin-filter-actions .btn,
+.role-main .sb-filter-bar .btns .btn,
+.role-main form.filters .btns .btn,
+.role-main .environment-filter-actions .btn,
+.role-main .health-kpi-filter-actions .btn,
+.role-main .notification-page-filter-actions .btn,
+.role-main .notification-page-filter-actions .notification-page-button,
+.role-main form.status-search .btn,
+.role-main form.filters > .btn {
+  display: inline-flex;
+  height: 40px;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 14px;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+
+.role-main .admin-filter-actions .btn.primary,
+.role-main .sb-filter-bar .btns .btn.primary,
+.role-main form.filters .btns .btn.primary,
+.role-main .environment-filter-actions .btn.primary,
+.role-main .health-kpi-filter-actions .btn.primary,
+.role-main .notification-page-filter-actions .btn.primary,
+.role-main form.filters > .btn.primary {
+  border-color: #0f172a;
+  background: #0f172a;
+  color: #ffffff;
+}
+
+.role-main .admin-filter-actions .admin-filter-reset,
+.role-main .sb-filter-bar .btns .btn:not(.primary),
+.role-main form.filters .btns .btn:not(.primary),
+.role-main .environment-filter-actions .btn:not(.primary),
+.role-main .health-kpi-filter-actions .btn:not(.primary),
+.role-main .notification-page-filter-actions .btn:not(.primary),
+.role-main form.filters > a.btn {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #1e293b;
+}
+
+.data-toolbar-dropdown > summary:focus-visible,
+.data-toolbar-menu a:focus-visible,
+.data-toolbar-menu button:focus-visible {
+  outline-color: var(--brand-navy);
+}
+
+.data-toolbar-menu a:hover,
+.data-toolbar-menu button:hover {
+  color: var(--brand-navy);
+}
+
+.citizen-portal #submit.btn.primary,
+.citizen-portal .dashboard-empty-state .btn.primary {
+  border-color: #1652a0;
+  background: #1652a0;
+}
+
+.citizen-portal #submit.btn.primary:hover,
+.citizen-portal .dashboard-empty-state .btn.primary:hover {
+  border-color: #114080;
+  background: #114080;
+}
+
+.role-main .admin-table-card-content .table-wrap,
+.role-main .audit-table-wrap {
+  max-width: 100%;
+  overflow-x: visible;
+}
+
+.role-main .admin-table-card-content .table-wrap > table,
+.role-main .audit-table-wrap > table {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+
+.role-main .admin-table-card-content .table-wrap > table th,
+.role-main .admin-table-card-content .table-wrap > table td,
+.role-main .audit-table-wrap > table th,
+.role-main .audit-table-wrap > table td {
+  overflow-wrap: anywhere;
+}
+
+.role-main .badge.green,
+.role-main .pill.green,
+.role-main .badge.active,
+.role-main .badge.resolved,
+.role-main .badge.confirmed,
+.role-main .badge.healthy {
+  border: 1px solid #a7f3d0;
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.role-main .badge.amber,
+.role-main .pill.warning,
+.role-main .badge.pending,
+.role-main .badge.review,
+.role-main .badge.reviewed {
+  border: 1px solid #fde68a;
+  background: #fffbeb;
+  color: #b45309;
+}
+
+.role-main .badge.red,
+.role-main .pill.red,
+.role-main .badge.rejected,
+.role-main .badge.strike,
+.role-main .badge.error {
+  border: 1px solid #fecdd3;
+  background: #fff1f2;
+  color: #be123c;
+}
+
+.role-main dialog.dialog,
+.role-main .modal-back .modal {
+  max-width: min(640px, calc(100vw - 32px));
+  max-height: min(90dvh, calc(100vh - 32px));
+  overscroll-behavior: contain;
+}
+
+.role-main dialog.dialog::backdrop,
+.role-main .modal-back {
+  background: rgba(15, 23, 42, .55);
+}
+
+.is-loading {
+  cursor: progress !important;
+}
+
+.is-loading::before {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  margin-right: 7px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: ux-spinner .7s linear infinite;
+  content: "";
+  vertical-align: -2px;
+}
+
+@keyframes ux-spinner {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 767.98px) {
+  .role-main .admin-filter-actions,
+  .role-main .sb-filter-bar .btns,
+  .role-main form.filters .btns,
+  .role-main .environment-filter-actions,
+  .role-main .health-kpi-filter-actions {
+    margin-left: auto;
+  }
+
+  .role-main .notification-page-filter-actions {
+    margin-left: auto;
+  }
+
+  .role-main .admin-table-card-content .table-wrap > table,
+  .role-main .audit-table-wrap > table {
+    white-space: normal;
+  }
+}
+
+html[data-theme="dark"] {
+  --brand-navy: #284b7d;
+  --brand-navy-hover: #1d385f;
+  --canvas: #111827;
+  --surface: #1f2937;
+  --border: #374151;
+  --text-primary: #e5e7eb;
+  --text-muted: #a4afbf;
+}
+
+html[data-theme="dark"] .role-main .admin-filter-actions .admin-filter-reset,
+html[data-theme="dark"] .role-main .sb-filter-bar .btns .btn:not(.primary),
+html[data-theme="dark"] .role-main form.filters .btns .btn:not(.primary),
+html[data-theme="dark"] .role-main .environment-filter-actions .btn:not(.primary),
+html[data-theme="dark"] .role-main .health-kpi-filter-actions .btn:not(.primary),
+html[data-theme="dark"] .role-main form.filters > a.btn {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] .role-main .badge.green,
+html[data-theme="dark"] .role-main .pill.green,
+html[data-theme="dark"] .role-main .badge.active,
+html[data-theme="dark"] .role-main .badge.resolved,
+html[data-theme="dark"] .role-main .badge.confirmed,
+html[data-theme="dark"] .role-main .badge.healthy {
+  border-color: #166534;
+  background: #173b2b;
+  color: #77d39a;
+}
+
+html[data-theme="dark"] .role-main .badge.amber,
+html[data-theme="dark"] .role-main .pill.warning,
+html[data-theme="dark"] .role-main .badge.pending,
+html[data-theme="dark"] .role-main .badge.review,
+html[data-theme="dark"] .role-main .badge.reviewed {
+  border-color: #8e6e34;
+  background: #42351f;
+  color: #f0c46a;
+}
+
+html[data-theme="dark"] .role-main .badge.red,
+html[data-theme="dark"] .role-main .pill.red,
+html[data-theme="dark"] .role-main .badge.rejected,
+html[data-theme="dark"] .role-main .badge.strike,
+html[data-theme="dark"] .role-main .badge.error {
+  border-color: #9f1239;
+  background: #462727;
+  color: #f0a09b;
+}
+
+html[data-theme="dark"] .role-main .staff-detail-status.green {
+  border-color: #166534;
+  background: #173b2b;
+  color: #77d39a;
+}
+
+html[data-theme="dark"] .role-main .staff-detail-status.amber {
+  border-color: #8e6e34;
+  background: #42351f;
+  color: #f0c46a;
+}
+
+html[data-theme="dark"] .role-main .staff-detail-status.red {
+  border-color: #9f1239;
+  background: #462727;
+  color: #f0a09b;
+}
+
+html[data-theme="dark"] .role-main .notification-page-filter-actions .notification-page-button-secondary {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text-primary);
+}

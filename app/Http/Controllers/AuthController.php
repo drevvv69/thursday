@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Barangay;
+use App\Models\AuditLog;
 use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\CitizenIdRecoveryService;
@@ -11,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use App\Support\PasswordPolicy;
 use Illuminate\Validation\ValidationException;
 
@@ -175,38 +177,54 @@ class AuthController extends Controller
             'identifier' => ['required', 'string', 'max:190'],
             'password' => ['required'],
         ], [
-            'identifier.required' => 'Please enter your email address or Citizen ID.',
+            'identifier.required' => 'Please enter your email address or username.',
             'password.required' => 'Please enter your password.',
         ]);
+        $identifier = mb_strtolower(trim($credentials['identifier']));
+        $limiterKey = 'portal-login:'.hash('sha256', $request->ip().'|'.$identifier);
+        if (RateLimiter::tooManyAttempts($limiterKey, 5)) {
+            $this->logLoginFailure(null, $request, $identifier, 'Locked login attempt');
+
+            return back()->withInput($request->only('identifier', 'remember'))
+                ->withErrors(['identifier' => 'Invalid login credentials.']);
+        }
         $submitConcernAfterLogin = $request->input('action') === 'submit-concern'
             || $this->isSubmitConcernIntended($request);
 
-        $identifier = mb_strtolower(trim($credentials['identifier']));
         $user = User::query()
             ->where(function ($query) use ($identifier) {
                 $query->whereRaw('LOWER(email) = ?', [$identifier])
+                    ->orWhereRaw('LOWER(username) = ?', [$identifier])
                     ->orWhere(function ($citizenQuery) use ($identifier) {
-                        $citizenQuery->where('role', 'citizen')
-                            ->where('is_victoria_masterlist', true)
-                            ->whereRaw('LOWER(id_number) = ?', [$identifier]);
+                        $citizenQuery->whereRaw('LOWER(id_number) = ?', [$identifier]);
                     });
             })
             ->first();
 
         if (! $user || ! Hash::check($credentials['password'], $user->password)) {
+            RateLimiter::hit($limiterKey, 900);
+            if (RateLimiter::attempts($limiterKey) >= 5) {
+                RateLimiter::clear($limiterKey);
+                for ($attempt = 0; $attempt < 5; $attempt++) {
+                    RateLimiter::hit($limiterKey, 900);
+                }
+            }
+            $this->logLoginFailure($user, $request, $identifier);
+
             return back()
                 ->withInput($request->only('identifier', 'remember'))
                 ->withErrors([
-                    'identifier' => 'The account or password is incorrect.',
+                    'identifier' => 'Invalid login credentials.',
                 ]);
         }
+        RateLimiter::clear($limiterKey);
 
         if ($user->status === User::STATUS_INACTIVE) {
+            $this->logLoginFailure($user, $request, $identifier);
+
             return back()
                 ->withInput($request->only('identifier', 'remember'))
-                ->withErrors([
-                    'identifier' => 'Your account has been deactivated. Please contact the Municipal Hall.',
-                ]);
+                ->withErrors(['identifier' => 'Invalid login credentials.']);
         }
 
         if ($user->status === User::STATUS_SUSPENDED) {
@@ -229,24 +247,37 @@ class AuthController extends Controller
             Auth::login($user, $request->boolean('remember'));
             $request->session()->regenerate();
             $user->forceFill(['last_login_at' => now()])->save();
-            AuditLogger::activity('Signed in', 'Suspended account access notice', $user);
+            AuditLogger::security('Signed in', 'Suspended account access notice', $user);
 
             return redirect()->route('citizen.suspended');
         }
 
-        if (! in_array($user->role, ['admin', 'sb_member', 'citizen'], true)) {
+        if (! in_array($user->role, ['admin', 'staff', 'sb_member', 'citizen'], true)) {
+            $this->logLoginFailure($user, $request, $identifier);
+
+            return back()
+                ->withInput($request->only('identifier', 'remember'))
+                ->withErrors(['identifier' => 'Invalid login credentials.']);
+        }
+
+        if (
+            $user->role === 'citizen'
+            && ! $user->is_victoria_masterlist
+            && $user->verified_at === null
+            && $user->status === User::STATUS_PENDING
+        ) {
             return back()
                 ->withInput($request->only('identifier', 'remember'))
                 ->withErrors([
-                    'identifier' => 'The account or password is incorrect.',
+                    'identifier' => 'Your registration is awaiting Staff/Admin review. You will be able to sign in after approval.',
                 ]);
         }
 
-        if ($user->role === 'citizen' && ! $user->is_victoria_masterlist) {
+        if ($user->role === 'citizen' && ! $user->is_victoria_masterlist && $user->verified_at === null) {
             return back()
                 ->withInput($request->only('identifier', 'remember'))
                 ->withErrors([
-                    'identifier' => 'The account or password is incorrect.',
+                    'identifier' => 'Invalid login credentials.',
                 ]);
         }
 
@@ -256,8 +287,12 @@ class AuthController extends Controller
         $requiresActivation = ! $alreadyActivated
             && ($user->status === User::STATUS_PENDING
                 || (! $user->is_activated && is_null($user->email_verified_at)));
+        $offlineProvisioned = $requiresActivation
+            && blank($user->email)
+            && $user->must_change_password
+            && ($user->role !== 'citizen' || $user->is_victoria_masterlist);
 
-        if ($user->role !== 'admin' && $requiresActivation) {
+        if ($requiresActivation && ! $offlineProvisioned) {
             try {
                 app(EmailOtpService::class)->send($user->email, 'masterlist_activation');
             } catch (ValidationException $exception) {
@@ -295,6 +330,14 @@ class AuthController extends Controller
                 'email_verified_at' => $user->email_verified_at ?: now(),
                 'status' => User::STATUS_ACTIVE,
             ])->save();
+        } elseif ($offlineProvisioned) {
+            $user->forceFill([
+                'is_active' => true,
+                'is_activated' => true,
+                'verified_at' => $user->role === 'citizen' ? now() : $user->verified_at,
+                'status' => User::STATUS_ACTIVE,
+            ])->save();
+            AuditLogger::security('Account activated', 'Temporary credentials without registered email', $user);
         }
 
         if ($user->status !== User::STATUS_ACTIVE || ! $user->is_active) {
@@ -313,12 +356,12 @@ class AuthController extends Controller
             'url.intended',
         ]);
         $request->session()->regenerate();
-
         $user->forceFill(['last_login_at' => now()])->save();
         Auth::login($user, $request->boolean('remember'));
         $request->session()->regenerate();
+        $request->session()->put('role_last_activity_at', now()->timestamp);
 
-        AuditLogger::activity('Signed in', 'Password', $user);
+        AuditLogger::security('Signed in', 'Password', $user);
 
         if ($user->must_change_password) {
             if ($submitConcernAfterLogin && $user->role === 'citizen') {
@@ -355,12 +398,9 @@ class AuthController extends Controller
         ]);
         $data = $request->validate([
             'otp' => ['required', 'digits:6'],
-            'password' => ['required', 'confirmed', PasswordPolicy::rule()],
         ], [
             'otp.required' => 'Please enter the 6-digit activation code.',
             'otp.digits' => 'The activation code must be 6 digits.',
-            'password.confirmed' => 'The two passwords do not match.',
-            'password.min' => 'Use at least 8 characters.',
         ]);
 
         $user = $this->pendingActivationUser($request);
@@ -374,21 +414,18 @@ class AuthController extends Controller
             ]);
         }
 
-        $activatedUser = DB::transaction(function () use ($user, $data) {
+        $activatedUser = DB::transaction(function () use ($user) {
             $lockedUser = User::query()->lockForUpdate()->find($user->id);
             if (
                 ! $lockedUser
                 || $lockedUser->status !== User::STATUS_PENDING
-                || ! in_array($lockedUser->role, ['sb_member', 'citizen'], true)
+                || ! in_array($lockedUser->role, ['admin', 'staff', 'sb_member', 'citizen'], true)
                 || ($lockedUser->role === 'citizen' && ! $lockedUser->is_victoria_masterlist)
             ) {
                 return null;
             }
 
             $lockedUser->forceFill([
-                'password' => Hash::make($data['password']),
-                'password_changed_at' => now(),
-                'must_change_password' => false,
                 'is_active' => true,
                 'is_activated' => true,
                 'email_verified_at' => now(),
@@ -413,9 +450,13 @@ class AuthController extends Controller
         $request->session()->regenerate();
 
         AuditLogger::security('Account activated', 'Email OTP verification', $user);
-        AuditLogger::activity('Signed in', 'Email OTP account activation', $user);
+        AuditLogger::security('Signed in', 'Email OTP account activation', $user);
 
-        return redirect()->route($openConcernForm ? 'concerns.create' : $user->homeRoute());
+        $request->session()->put('role_last_activity_at', now()->timestamp);
+
+        return redirect()->route($user->must_change_password
+            ? 'password.force'
+            : ($openConcernForm ? 'concerns.create' : $user->homeRoute()));
     }
 
     public function resendActivation(Request $request, EmailOtpService $emailOtpService)
@@ -439,7 +480,7 @@ class AuthController extends Controller
         $userId = $request->session()->get('pending_activation_user_id');
         $user = $userId ? User::find($userId) : null;
 
-        if (! $user || ! in_array($user->role, ['sb_member', 'citizen'], true)
+        if (! $user || ! in_array($user->role, ['admin', 'staff', 'sb_member', 'citizen'], true)
             || ($user->role === 'citizen' && ! $user->is_victoria_masterlist)
             || $user->status !== User::STATUS_PENDING) {
             return null;
@@ -479,6 +520,9 @@ class AuthController extends Controller
     public function updateForcePasswordChange(Request $request)
     {
         $user = $request->user();
+        if (! $user->must_change_password) {
+            return redirect()->route($user->homeRoute());
+        }
 
         $data = $request->validate([
             'password' => ['required', 'confirmed', PasswordPolicy::rule()],
@@ -519,10 +563,23 @@ class AuthController extends Controller
         return parse_url($intended, PHP_URL_PATH) === route('concerns.create', [], false);
     }
 
+    private function logLoginFailure(?User $user, Request $request, string $identifier, string $event = 'Failed sign-in attempt'): void
+    {
+        AuditLog::create([
+            'actor_id' => $user?->id,
+            'actor_name' => $user?->name ?? 'Unknown account',
+            'actor_role' => $user?->role,
+            'type' => 'audit',
+            'event' => $event,
+            'detail' => 'Failed authentication; identifier hash '.hash('sha256', $identifier),
+            'ip_address' => $request->ip(),
+        ]);
+    }
+
     public function logout(Request $request)
     {
         if (Auth::check()) {
-            AuditLogger::activity('Signed out', 'Account security');
+            AuditLogger::security('Signed out', 'Account security');
         }
 
         Auth::logout();

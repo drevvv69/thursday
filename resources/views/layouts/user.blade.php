@@ -8,6 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ asset('css/user.css') }}">
 @stack('head')
+<link rel="stylesheet" href="{{ asset('css/ux-system.css') }}">
 </head>
 <body>
 <header class="site-header"><div class="inner">

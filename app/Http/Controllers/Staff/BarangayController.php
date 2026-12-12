@@ -38,7 +38,7 @@ class BarangayController extends Controller
     {
         abort_unless(in_array($barangay, config('concerns.barangays'), true), 404);
 
-        $mine    = Concern::with('user.barangay')->where('barangay', $barangay);
+        $mine    = Concern::with(['user.barangay', 'matchedOrdinance'])->where('barangay', $barangay);
         $total   = (clone $mine)->count();
         $matched = (clone $mine)->whereNotNull('matched_at')->where(fn ($w) => $w->whereNull('decision')->orWhere('decision', '!=', 'unmatched'))->count();
         $allTotal = Concern::count();
@@ -53,7 +53,7 @@ class BarangayController extends Controller
         // Ordinances matched here: count each concern once, under its best ordinance
         $counts = (clone $mine)->with('matches:id,concern_id,ordinance_id,score')->get(['id', 'matched_ordinance_id'])
             ->map(fn ($c) => $c->bestOrdinanceId())->filter()->countBy()->sortDesc();
-        $ordinances = Ordinance::whereIn('id', $counts->keys())->get()->keyBy('id');
+        $ordinances = Ordinance::with('categoryRecord')->whereIn('id', $counts->keys())->get()->keyBy('id');
 
         $status = $request->query('status');
 

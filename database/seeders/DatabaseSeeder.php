@@ -65,6 +65,7 @@ class DatabaseSeeder extends Seeder
         // Remove obsolete placeholder ordinances.
         $this->call(DemoOrdinanceSeeder::class);
         $this->call(FolderOrdinanceSeeder::class);
+        $this->call(QATestReportSeeder::class);
 
         AuditLog::create([
             'actor_id' => $admin->id, 'actor_name' => $admin->name, 'type' => 'audit',

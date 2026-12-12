@@ -25,7 +25,7 @@ class EnsureAccountActive
         }
 
         $isCitizen = $user && $user->role === 'citizen';
-        $notOnMasterlist = $isCitizen && ! $user->is_victoria_masterlist;
+        $notOnMasterlist = $isCitizen && ! $user->is_victoria_masterlist && $user->verified_at === null;
 
         if ($isCitizen && ! $notOnMasterlist) {
             $activeStrikeCount = $this->strikeManager->activeCount($user);
@@ -34,7 +34,7 @@ class EnsureAccountActive
                 || ($activeStrikeCount >= 3 && $user->status !== User::STATUS_SUSPENDED)
                 || ($activeStrikeCount < 3 && $user->status === User::STATUS_SUSPENDED)
             ) {
-                $this->strikeManager->reconcile($user, (int) $user->violation_count);
+                $this->strikeManager->reconcile($user);
             }
 
             if ($user->status === User::STATUS_SUSPENDED || $activeStrikeCount >= 3) {

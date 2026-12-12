@@ -6,6 +6,10 @@
 @section('back-url', route('citizen.dashboard'))
 @section('back-label', 'Back to my concerns')
 
+@push('head')
+<link rel="stylesheet" href="{{ asset('css/concern-workflow.css') }}">
+@endpush
+
 @section('content')
 @php $cats = config('concerns.categories'); @endphp
 <article class="print-receipt" id="receipt">
@@ -15,6 +19,11 @@
 </header>
 <h1>Concern received</h1>
 <p class="lead">Thank you for helping improve your community.</p>
+<ol class="concern-workflow-steps" aria-label="Concern reporting steps">
+  <li><span>1</span> Details &amp; Photo</li>
+  <li><span>2</span> Review &amp; Confirm</li>
+  <li aria-current="step"><span>3</span> Tracking Ticket</li>
+</ol>
 
 <section class="card ref-card">
   <div class="ref-top">
@@ -22,6 +31,10 @@
     <div><div class="ref-label">Your reference number</div><div class="ref-num">{{ $concern->reference }}</div></div>
   </div>
   <span class="stamp">Received • {{ $concern->submitted_at->timezone('Asia/Manila')->format('j M Y, h:i A') }} Philippine time</span>
+  <p class="notice">Ticket status: <strong>Pending admin review</strong>. Your submission is recorded immediately; keep the reference number to track updates.</p>
+  @if($concern->eo6_deadline_at)
+    <p class="hint">Initial triage target: {{ $concern->eo6_deadline_at->timezone('Asia/Manila')->format('j M Y, h:i A') }} Philippine time.</p>
+  @endif
   @php
       // Steps up to the latest completed stage are shown as done (green)
       $last  = $concern->lastStage();

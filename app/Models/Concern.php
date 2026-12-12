@@ -28,7 +28,9 @@ use Illuminate\Database\Eloquent\Model;
 class Concern extends Model
 {
     protected $fillable = [
-        'reference', 'title', 'user_id', 'barangay', 'registered_barangay', 'description', 'location', 'categories',
+        'reference', 'title', 'user_id', 'registered_barangay_id', 'incident_barangay_id',
+        'strikes_count', 'master_ticket_id', 'sla_tier_days', 'eo6_deadline_at', 'ra11032_deadline_at',
+        'triage_status', 'barangay', 'registered_barangay', 'description', 'location', 'categories',
         'photo_path', 'photo_name', 'submitted_at', 'analyzed_at', 'matched_at', 'reviewed_at', 'resolved_at',
         'decision', 'matched_ordinance_id', 'reviewed_by', 'viewed_at', 'assigned_to', 'suggest_new',
         'latitude', 'longitude', 'reports_count', 'canonical_concern_id', 'rejection_reason', 'photo_size',
@@ -45,6 +47,10 @@ class Concern extends Model
             'matched_at'   => 'datetime',
             'reviewed_at'  => 'datetime',
             'resolved_at'  => 'datetime',
+            'eo6_deadline_at' => 'datetime',
+            'ra11032_deadline_at' => 'datetime',
+            'sla_tier_days' => 'integer',
+            'strikes_count' => 'integer',
             'viewed_at'    => 'datetime',
             'reminder_snoozed_at' => 'datetime',
             'match_confirmed_at' => 'datetime',
@@ -54,6 +60,26 @@ class Concern extends Model
 
     /** The citizen who submitted this concern. */
     public function user() { return $this->belongsTo(User::class); }
+
+    public function registeredBarangay()
+    {
+        return $this->belongsTo(Barangay::class, 'registered_barangay_id');
+    }
+
+    public function incidentBarangay()
+    {
+        return $this->belongsTo(Barangay::class, 'incident_barangay_id');
+    }
+
+    public function masterTicket()
+    {
+        return $this->belongsTo(self::class, 'master_ticket_id');
+    }
+
+    public function duplicateTickets()
+    {
+        return $this->hasMany(self::class, 'master_ticket_id');
+    }
 
     public function userViolations()
     {
@@ -183,6 +209,12 @@ class Concern extends Model
     /** Short status shown on the dashboard: Under Review, Reviewed or Resolved. */
     public function statusLabel(): string
     {
+        if ($this->triage_status === 'duplicate') return 'Duplicate';
+        if ($this->triage_status === 'rejected' || $this->decision === 'rejected') return 'Disapproved';
+        if ($this->decision === 'unmatched') return 'Unmatched';
+        if ($this->triage_status === 'resolved' || $this->resolved_at) return 'Resolved';
+        if ($this->triage_status === 'in_progress') return 'In progress';
+        if ($this->triage_status === 'pending_review') return 'Pending review';
         if ($this->resolved_at) return 'Resolved';
         if ($this->reviewed_at) return 'Reviewed';
 
@@ -193,7 +225,9 @@ class Concern extends Model
     {
         return match ($this->statusLabel()) {
             'Resolved' => 'resolved',
-            'Reviewed' => 'reviewed',
+            'Reviewed', 'In progress' => 'reviewed',
+            'Disapproved' => 'rejected',
+            'Duplicate', 'Unmatched' => 'gray',
             default    => 'review',
         };
     }

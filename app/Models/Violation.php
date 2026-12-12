@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** A manual case or user strike in the shared violation archive. */
 class Violation extends Model
@@ -12,7 +13,7 @@ class Violation extends Model
 
     protected $fillable = [
         'reference', 'barangay', 'category', 'description', 'occurred_at', 'status', 'created_by', 'updated_by',
-        'user_id', 'concern_id', 'recorded_by', 'reason', 'reasons', 'remarks', 'action_taken', 'cleared_at',
+        'user_id', 'concern_id', 'ordinance_id', 'cited_user_id', 'recorded_by', 'reason', 'reasons', 'remarks', 'action_taken', 'cleared_at',
     ];
 
     protected function casts(): array
@@ -37,6 +38,16 @@ class Violation extends Model
     public function concern()
     {
         return $this->belongsTo(Concern::class);
+    }
+
+    public function ordinance(): BelongsTo
+    {
+        return $this->belongsTo(Ordinance::class);
+    }
+
+    public function citedUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'cited_user_id');
     }
 
     public function recorder()

@@ -15,12 +15,10 @@ class ConcernMatch extends Model
         return ['reasons' => 'array'];
     }
 
-    /** The score as a percentage of the best possible score (shown as a bar for SB members). */
+    /** The 100-point match score displayed as an exact percentage. */
     public function getPercentAttribute(): int
     {
-        $max = config('matching.category_points') + config('matching.keyword_cap');
-
-        return (int) min(100, round($this->score / max(1, $max) * 100));
+        return max(0, min(100, (int) $this->score));
     }
 
     /** The concern this suggestion is for. */

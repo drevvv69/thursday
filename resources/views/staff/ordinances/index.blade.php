@@ -14,6 +14,11 @@
   $cats = config('concerns.categories');
   $publisherError = $errors->first('published_by') ?: $errors->first('published_by.*');
   $selectedPublishers = collect(old('published_by', [auth()->id()]))->map(fn ($id) => (string) $id)->all();
+  $keywordRows = old('keywords', [['keyword' => '', 'word_type' => '']]);
+  $keywordErrors = collect($errors->getBag('default')->getMessages())
+    ->filter(fn ($messages, $key) => $key === 'keywords' || str_starts_with($key, 'keywords.'))
+    ->flatten()
+    ->values();
 @endphp
 @if(\App\Models\Ordinance::where('number', 'like', 'Demo Ordinance%')->exists())
   <div class="callout amber mb"><b>Demo data</b>Ordinances named "Demo Ordinance" are sample text for testing. They are not official records of the municipality.</div>
@@ -34,7 +39,7 @@
         </select></div>
       <div><label for="fc">Category</label>
         <select id="fc" name="category"><option value="">All categories</option>
-          @foreach($cats as $k => $c)@if($c['selectable'] ?? true)<option value="{{ $k }}" @selected($filters['category'] === $k)>{{ $c['label'] }}</option>@endif @endforeach
+          @foreach($cats as $k => $c)@if(($c['selectable'] ?? true) || $k === 'other')<option value="{{ $k }}" @selected($filters['category'] === $k)>{{ $c['label'] }}</option>@endif @endforeach
         </select></div>
       <div><label for="fs">Status</label>
         <select id="fs" name="status"><option value="">All statuses</option>
@@ -46,47 +51,29 @@
 </details>
 
 <section class="card flush mb">
-  <div class="table-card-header ordinance-register-heading"><h2>Ordinance register</h2><p class="muted small">Showing <strong>{{ $ordinances->firstItem() ?? 0 }}–{{ $ordinances->lastItem() ?? 0 }}</strong> of <strong>{{ $ordinances->total() }}</strong> ordinances</p></div>
-  <div class="table-wrap ordinance-register-wrap mobile-desktop-table">
-    <table class="table ordinance-register-table">
-      <colgroup>
-        <col class="ordinance-number-column">
-        <col class="ordinance-title-column">
-        <col class="ordinance-year-column">
-        <col class="ordinance-category-column">
-        <col class="ordinance-status-column">
-        <col class="ordinance-action-column">
-      </colgroup>
-      <thead><tr><th class="ordinance-number-cell">Ordinance no.</th><th>Title</th><th>Fiscal year</th><th>Category</th><th class="ordinance-status-heading">Status</th><th class="ordinance-action-heading">Action</th></tr></thead>
-      <tbody>
-      @forelse($ordinances as $o)
-        <tr class="clickable" data-href="{{ route('staff.ordinances.show', $o) }}"><td class="ordinance-number-cell"><b>{{ $o->number }}</b></td><td><div class="ordinance-register-title">{{ $o->title }}</div></td>
-          <td>{{ $o->enacted_on?->format('Y') ?? 'Not recorded' }}</td>
-          <td><div class="chips"><span class="chip {{ $cats[$o->category]['cls'] ?? 'other' }}">{{ $cats[$o->category]['label'] ?? $o->category }}</span></div></td>
-          <td class="ordinance-status-cell"><span class="badge table-status-badge {{ $o->statusClass() }}{{ $o->status === 'Pending effectivity' ? ' is-pending-effectivity' : '' }}">{{ $o->status }}</span></td>
-          <td class="ordinance-action-cell"><a href="{{ route('staff.ordinances.show', $o) }}" aria-label="View ordinance {{ $o->number }}">View</a></td></tr>
-      @empty
-        <tr><td colspan="6" class="empty">No ordinances match your filters.</td></tr>
-      @endforelse
-      </tbody>
-    </table>
+  <div class="table-card-header ordinance-register-heading">
+    <x-page-header title="Ordinance register" subtitle="Showing {{ $ordinances->firstItem() ?? 0 }}–{{ $ordinances->lastItem() ?? 0 }} of {{ $ordinances->total() }} ordinances." />
+    <x-data-toolbar :count="$ordinances->total().' ordinances'" />
   </div>
-  <div class="mobile-card-list mobile-ordinance-cards">
+  <div class="staff-ordinance-grid victoria-table">
     @forelse($ordinances as $o)
-      <a class="mobile-record-card mobile-ordinance-card" href="{{ route('staff.ordinances.show', $o) }}">
-        <div class="mobile-record-card-top">
-          <strong class="mobile-record-reference">{{ $o->number }}</strong>
-          <span class="badge {{ $o->statusClass() }}{{ $o->status === 'Pending effectivity' ? ' is-pending-effectivity' : '' }}">{{ $o->status }}</span>
+      <article class="staff-ordinance-card">
+        <div class="staff-ordinance-card-head">
+          <h2>{{ strtoupper($o->number) }}</h2>
+          <div class="staff-ordinance-card-date">
+            <span>Date Approved</span>
+            <strong class="victoria-date">{{ $o->enacted_on?->format('j F Y') ?? 'Not recorded' }}</strong>
+          </div>
         </div>
-        <h3 class="mobile-record-card-title">{{ $o->title }}</h3>
-        <div class="mobile-record-card-meta">
-          <span class="chip {{ $cats[$o->category]['cls'] ?? 'other' }}">{{ $cats[$o->category]['label'] ?? $o->category }}</span>
-          <span>FY {{ $o->enacted_on?->format('Y') ?? 'Not recorded' }}</span>
+        <div class="staff-ordinance-card-badges">
+          <span class="chip {{ $cats[$o->category]['cls'] ?? 'other' }}">{{ $o->categoryDisplayName() }}</span>
+          <span class="badge table-status-badge victoria-status victoria-status-badge {{ $o->statusClass() }}{{ $o->status === 'Pending effectivity' ? ' is-pending-effectivity' : '' }}">{{ $o->status }}</span>
         </div>
-        <span class="mobile-record-card-byline">Published by {{ $o->published_by ?: 'Not recorded' }}</span>
-      </a>
+        <h3 class="staff-ordinance-card-title" title="{{ $o->title }}">{{ $o->title }}</h3>
+        <a class="staff-ordinance-card-action" href="{{ route('staff.ordinances.show', $o) }}">Read More</a>
+      </article>
     @empty
-      <p class="mobile-card-empty">No ordinances match your filters.</p>
+      <p class="staff-ordinance-grid-empty">No ordinances match your filters.</p>
     @endforelse
   </div>
   @if($ordinances->hasPages())
@@ -112,7 +99,7 @@
 
 @push('modals')
 {{-- New ordinance pop-up (reopens by itself if something was not accepted) --}}
-<div class="modal-back {{ $errors->hasAny(['number', 'title', 'enacted_on', 'published_by', 'published_by.*', 'category', 'keywords', 'file']) ? 'open' : '' }}" id="newOrd" role="dialog" aria-modal="true" aria-labelledby="nTitle">
+<div class="modal-back {{ $errors->hasAny(['number', 'title', 'enacted_on', 'published_by', 'published_by.*', 'category', 'file']) || $keywordErrors->isNotEmpty() ? 'open' : '' }}" id="newOrd" role="dialog" aria-modal="true" aria-labelledby="nTitle">
   <form class="modal ordinance-form-grid ordinance-new-modal" method="POST" action="{{ route('staff.ordinances.store') }}" enctype="multipart/form-data">
     @csrf
     <div class="modal-head ordinance-form-span-two"><h2 id="nTitle">New ordinance</h2><button type="button" data-close aria-label="Close">×</button></div>
@@ -153,10 +140,8 @@
       <select id="nCat" name="category" class="{{ $errors->has('category') ? 'invalid' : '' }}" @if($errors->has('category')) aria-invalid="true" aria-describedby="nCatError" @endif>@foreach($cats as $k => $c)@if($c['selectable'] ?? true)<option value="{{ $k }}" @selected(old('category') === $k)>{{ $c['label'] }}</option>@endif @endforeach</select>
       @error('category')<div class="error show" id="nCatError" role="alert">{{ $message }}</div>@enderror
     </div>
-    <div class="ordinance-form-field">
-      <label for="nKw">Keywords *</label>
-      <input type="text" id="nKw" name="keywords" value="{{ old('keywords') }}" maxlength="500" placeholder="Separate with commas, e.g. noise, karaoke, loud" class="{{ $errors->has('keywords') ? 'invalid' : '' }}" @if($errors->has('keywords')) aria-invalid="true" aria-describedby="nKwError" @endif>
-      @error('keywords')<div class="error show" id="nKwError" role="alert">{{ $message }}</div>@enderror
+    <div class="ordinance-form-field ordinance-form-span-two">
+      @include('staff.ordinances.partials.keyword-editor', ['fieldPrefix' => 'n', 'keywordRows' => $keywordRows, 'keywordErrors' => $keywordErrors, 'requiredEntries' => true])
     </div>
 
     <div class="ordinance-form-field ordinance-form-span-two">

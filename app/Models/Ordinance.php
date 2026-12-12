@@ -4,7 +4,9 @@ namespace App\Models;
 
 use App\Services\OrdinanceMatcher;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** An ordinance that can be suggested for a concern.
  *
@@ -24,7 +26,7 @@ class Ordinance extends Model
     public const STATUSES = ['Active', 'Amended', 'Pending effectivity', 'Inactive'];
     public const CITIZEN_STATUSES = ['Active', 'Amended', 'Pending effectivity'];
 
-    protected $fillable = ['number', 'title', 'category', 'status', 'version', 'enacted_on', 'published_by', 'keywords', 'summary', 'sections', 'file_path', 'file_name'];
+    protected $fillable = ['number', 'title', 'category', 'category_id', 'status', 'version', 'enacted_on', 'published_by', 'keywords', 'summary', 'sections', 'file_path', 'file_name'];
 
     /** Active ordinances eligible for concern matching and published counts. */
     public function scopePublished($query)
@@ -54,6 +56,33 @@ class Ordinance extends Model
     public function authors(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'ordinance_authors')->withTimestamps();
+    }
+
+    public function categoryRecord(): BelongsTo
+    {
+        return $this->belongsTo(ConcernCategory::class, 'category_id');
+    }
+
+    public function keywordEntries(): HasMany
+    {
+        return $this->hasMany(OrdinanceKeyword::class);
+    }
+
+    public function categoryDisplayName(): string
+    {
+        $category = $this->relationLoaded('categoryRecord')
+            ? $this->getRelation('categoryRecord')
+            : $this->categoryRecord()->first();
+
+        if ($category) {
+            return $category->name;
+        }
+
+        if (! $this->category) {
+            return 'Others';
+        }
+
+        return config('concerns.categories.'.$this->category.'.label', $this->category);
     }
 
     /** Colour of the status badge: green, red or amber. */

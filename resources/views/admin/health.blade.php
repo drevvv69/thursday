@@ -45,7 +45,7 @@
   </div>
 </form>
 <div class="kpi-grid civic-kpi-grid civic-kpi-grid--four">
-  <a class="card kpi-card civic-kpi civic-kpi-primary" href="{{ route('admin.members.index') }}">
+  <a class="card kpi-card kpi-card--primary civic-kpi civic-kpi-primary" href="{{ route('admin.members.index') }}">
     <div class="civic-kpi-copy">
       <h2 class="kpi-label civic-kpi-label">Total Users</h2>
       <div class="kpi-value civic-kpi-value">{{ $kpiMetricsAvailable ? number_format($totalUsers) : '—' }}</div>

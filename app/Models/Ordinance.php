@@ -24,7 +24,7 @@ class Ordinance extends Model
 {
     /** Inactive ordinances are never suggested for concerns. */
     public const STATUSES = ['Active', 'Amended', 'Pending effectivity', 'Inactive'];
-    public const CITIZEN_STATUSES = ['Active', 'Amended', 'Pending effectivity'];
+    public const CITIZEN_STATUSES = ['Active'];
 
     protected $fillable = ['number', 'title', 'category', 'category_id', 'status', 'jurisdiction', 'ordinance_type', 'version', 'enacted_on', 'published_by', 'keywords', 'summary', 'sections', 'file_path', 'file_name'];
 
@@ -86,7 +86,15 @@ class Ordinance extends Model
     /** Ordinances available in the citizen-facing register. */
     public function scopeVisibleToCitizens($query)
     {
-        return $query->whereIn('status', self::CITIZEN_STATUSES);
+        return $query
+            ->whereIn('status', self::CITIZEN_STATUSES)
+            ->where('jurisdiction', 'Municipality of Victoria');
+    }
+
+    public function isVisibleToCitizens(): bool
+    {
+        return in_array($this->status, self::CITIZEN_STATUSES, true)
+            && $this->jurisdiction === 'Municipality of Victoria';
     }
 
     /** How columns are converted: keywords and sections become arrays, enacted_on becomes a date. */

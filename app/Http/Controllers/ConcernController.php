@@ -530,7 +530,7 @@ class ConcernController extends Controller
 
     public function ordinance(Ordinance $ordinance)
     {
-        abort_unless(in_array($ordinance->status, Ordinance::CITIZEN_STATUSES, true), 404);
+        abort_unless($ordinance->isVisibleToCitizens(), 404);
 
         $fileAvailable = $ordinance->file_path && Storage::disk('local')->exists($ordinance->file_path);
 
@@ -540,7 +540,7 @@ class ConcernController extends Controller
     public function previewOrdinance(Ordinance $ordinance)
     {
         if (! auth()->check() || auth()->user()?->role === 'citizen') {
-            abort_unless(in_array($ordinance->status, Ordinance::CITIZEN_STATUSES, true), 404);
+            abort_unless($ordinance->isVisibleToCitizens(), 404);
         }
 
         $fileAvailable = $ordinance->file_path && Storage::disk('local')->exists($ordinance->file_path);
@@ -575,7 +575,7 @@ class ConcernController extends Controller
 
     public function downloadOrdinance(Ordinance $ordinance)
     {
-        abort_unless(in_array($ordinance->status, Ordinance::CITIZEN_STATUSES, true), 404);
+        abort_unless($ordinance->isVisibleToCitizens(), 404);
 
         if ($ordinance->file_path && Storage::disk('local')->exists($ordinance->file_path)) {
             $name = $ordinance->file_name ?: basename($ordinance->file_path);

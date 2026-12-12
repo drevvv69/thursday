@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\Concern;
 use App\Models\Ordinance;
+use Database\Seeders\CleanupSampleOrdinanceSeeder;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -34,11 +35,8 @@ class CleanupPlaceholderDemoData extends Command
                 }
             })
             ->get(['id', 'reference', 'photo_path']);
-        $sampleOrdinanceNumbers = collect([7528, 7535, 7542])
-            ->flatMap(fn ($number) => [(string) $number, 'Ordinance No. '.$number])
-            ->all();
         $ordinances = Ordinance::query()
-            ->whereIn('number', $sampleOrdinanceNumbers)
+            ->whereIn('number', CleanupSampleOrdinanceSeeder::numberVariants())
             ->get(['id', 'number']);
 
         $rows = $concerns

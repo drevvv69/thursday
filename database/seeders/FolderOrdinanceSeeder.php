@@ -12,7 +12,8 @@ use RuntimeException;
 /** Imports local ordinance PDFs as pending-effectivity records until their metadata is verified. */
 class FolderOrdinanceSeeder extends Seeder
 {
-    private const EXCLUDED_SAMPLE_NUMBERS = ['7528', '7535', '7542'];
+    // The 7876 source file is attached to the non-Victoria ordinance record.
+    private const EXCLUDED_SOURCE_NUMBERS = ['7528', '7535', '7542', '7870', '7876'];
 
     public function run(): void
     {
@@ -43,7 +44,7 @@ class FolderOrdinanceSeeder extends Seeder
             if ($numberSuffix === '') {
                 throw new RuntimeException("Unable to derive an ordinance number from filename: {$filename}");
             }
-            if (in_array($numberSuffix, self::EXCLUDED_SAMPLE_NUMBERS, true)) {
+            if (in_array($numberSuffix, self::EXCLUDED_SOURCE_NUMBERS, true)) {
                 $this->command?->warn("Skipped non-Victoria sample ordinance: {$filename}");
                 continue;
             }

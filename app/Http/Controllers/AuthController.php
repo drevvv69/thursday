@@ -181,8 +181,12 @@ class AuthController extends Controller
             'password.required' => 'Please enter your password.',
         ]);
         $identifier = mb_strtolower(trim($credentials['identifier']));
-        $limiterKey = 'portal-login:'.hash('sha256', $request->ip().'|'.$identifier);
-        if (RateLimiter::tooManyAttempts($limiterKey, 5)) {
+        $identifierLimiterKey = 'login:id:'.hash('sha256', $identifier);
+        $ipLimiterKey = 'login:ip:'.$request->ip();
+        if (
+            RateLimiter::tooManyAttempts($identifierLimiterKey, 5)
+            || RateLimiter::tooManyAttempts($ipLimiterKey, 20)
+        ) {
             $this->logLoginFailure(null, $request, $identifier, 'Locked login attempt');
 
             return back()->withInput($request->only('identifier', 'remember'))
@@ -202,13 +206,7 @@ class AuthController extends Controller
             ->first();
 
         if (! $user || ! Hash::check($credentials['password'], $user->password)) {
-            RateLimiter::hit($limiterKey, 900);
-            if (RateLimiter::attempts($limiterKey) >= 5) {
-                RateLimiter::clear($limiterKey);
-                for ($attempt = 0; $attempt < 5; $attempt++) {
-                    RateLimiter::hit($limiterKey, 900);
-                }
-            }
+            $this->hitLoginLimiters($identifierLimiterKey, $ipLimiterKey);
             $this->logLoginFailure($user, $request, $identifier);
 
             return back()
@@ -217,7 +215,17 @@ class AuthController extends Controller
                     'identifier' => 'Invalid login credentials.',
                 ]);
         }
-        RateLimiter::clear($limiterKey);
+
+        if ($user->status === User::STATUS_SUSPENDED) {
+            $this->hitLoginLimiters($identifierLimiterKey, $ipLimiterKey);
+            $this->logLoginFailure($user, $request, $identifier, 'Blocked sign-in attempt for suspended account');
+
+            return back()
+                ->withInput($request->only('identifier', 'remember'))
+                ->withErrors([
+                    'identifier' => 'This account is suspended. Please contact the Municipal Hall.',
+                ]);
+        }
 
         if ($user->status === User::STATUS_INACTIVE) {
             $this->logLoginFailure($user, $request, $identifier);
@@ -225,31 +233,6 @@ class AuthController extends Controller
             return back()
                 ->withInput($request->only('identifier', 'remember'))
                 ->withErrors(['identifier' => 'Invalid login credentials.']);
-        }
-
-        if ($user->status === User::STATUS_SUSPENDED) {
-            if ($user->role !== 'citizen' || ! $user->is_victoria_masterlist) {
-                return back()
-                    ->withInput($request->only('identifier', 'remember'))
-                    ->withErrors([
-                        'identifier' => 'This account is suspended. Please contact the Municipal Hall.',
-                    ]);
-            }
-
-            $request->session()->forget([
-                'staff_verification_user_id',
-                'password_reset',
-                'pending_activation_user_id',
-                'pending_activation_remember',
-                'url.intended',
-            ]);
-            $request->session()->regenerate();
-            Auth::login($user, $request->boolean('remember'));
-            $request->session()->regenerate();
-            $user->forceFill(['last_login_at' => now()])->save();
-            AuditLogger::security('Signed in', 'Suspended account access notice', $user);
-
-            return redirect()->route('citizen.suspended');
         }
 
         if (! in_array($user->role, ['admin', 'staff', 'sb_member', 'citizen'], true)) {
@@ -360,6 +343,7 @@ class AuthController extends Controller
         Auth::login($user, $request->boolean('remember'));
         $request->session()->regenerate();
         $request->session()->put('role_last_activity_at', now()->timestamp);
+        RateLimiter::clear($identifierLimiterKey);
 
         AuditLogger::security('Signed in', 'Password', $user);
 
@@ -574,6 +558,12 @@ class AuthController extends Controller
             'detail' => 'Failed authentication; identifier hash '.hash('sha256', $identifier),
             'ip_address' => $request->ip(),
         ]);
+    }
+
+    private function hitLoginLimiters(string $identifierLimiterKey, string $ipLimiterKey): void
+    {
+        RateLimiter::hit($identifierLimiterKey, 60);
+        RateLimiter::hit($ipLimiterKey, 60);
     }
 
     public function logout(Request $request)

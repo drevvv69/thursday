@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 /** One row in the audit trail or history: who did what, and when. */
 class AuditLog extends Model
 {
-    protected $fillable = ['actor_id', 'actor_name', 'type', 'event', 'detail', 'ip_address'];
+    protected $fillable = ['actor_id', 'actor_name', 'actor_role', 'type', 'event', 'detail', 'ip_address'];
 
     /** The account that did the action. */
     public function actor() { return $this->belongsTo(User::class, 'actor_id'); }

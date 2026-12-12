@@ -20,6 +20,18 @@ class AppServiceProvider extends ServiceProvider
     /** Runs after everything is registered: app-wide setup (none yet). */
     public function boot(): void
     {
+        RateLimiter::for('login', function (Request $request) {
+            $identifier = mb_strtolower(trim((string) $request->input('identifier', '')));
+            if ($identifier === '') {
+                $identifier = (string) $request->session()->get('pending_activation_user_id', 'activation');
+            }
+
+            return [
+                Limit::perMinute(5)->by('login-id:'.hash('sha256', $identifier)),
+                Limit::perMinute(20)->by('login-ip:'.$request->ip()),
+            ];
+        });
+
         RateLimiter::for('citizen-id-recovery', function (Request $request) {
             $email = mb_strtolower(trim((string) $request->input('email', '')));
 

@@ -115,7 +115,7 @@
     </div>
     <div class="ordinance-form-field ordinance-form-span-two">
       <label for="nTitleIn">Title *</label>
-      <textarea id="nTitleIn" class="ordinance-title-input {{ $errors->has('title') ? 'invalid' : '' }}" name="title" rows="3" maxlength="255" placeholder="Enter the full ordinance title" @if($errors->has('title')) aria-invalid="true" aria-describedby="nTitleError" @endif>{{ old('title') }}</textarea>
+      <textarea id="nTitleIn" class="ordinance-title-input {{ $errors->has('title') ? 'invalid' : '' }}" name="title" rows="3" maxlength="300" placeholder="Enter the full ordinance title" @if($errors->has('title')) aria-invalid="true" aria-describedby="nTitleError" @endif>{{ old('title') }}</textarea>
       @error('title')<div class="error show" id="nTitleError" role="alert">{{ $message }}</div>@enderror
     </div>
 

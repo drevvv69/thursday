@@ -13,7 +13,7 @@ class EnsureRoleSessionTimeout
     public function handle(Request $request, Closure $next)
     {
         $user = $request->user();
-        if (! $user || ! in_array($user->role, ['admin', 'staff', 'sb_member'], true)) {
+        if (! $user) {
             return $next($request);
         }
 

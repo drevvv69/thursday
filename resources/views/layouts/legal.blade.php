@@ -10,7 +10,7 @@
 </head>
 <body class="legal-page">
     <header class="legal-site-header">
-        <a class="legal-brand" href="{{ route(auth()->user()?->homeRoute() ?? 'login') }}">
+        <a class="legal-brand" href="{{ route(auth()->user()?->homeRoute() ?? 'home') }}">
             <span class="legal-brand-mark" aria-hidden="true">V</span>
             <span>Municipality of <strong>Victoria</strong><small>Oriental Mindoro, Philippines</small></span>
         </a>

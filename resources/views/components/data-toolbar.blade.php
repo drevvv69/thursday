@@ -29,7 +29,7 @@
             </div>
         </details>
     @endif
-    @if($csvUrl || $excelUrl || $pdfUrl)
+    @if($csvUrl || $pdfUrl)
         <details class="data-toolbar-dropdown">
             <summary>Export <span aria-hidden="true">▾</span></summary>
             <div class="data-toolbar-menu">

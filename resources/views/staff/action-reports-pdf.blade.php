@@ -75,6 +75,6 @@
       @endforelse
     </tbody>
   </table>
-  <p class="footer">Municipality of Victoria · Action Reports · Generated {{ $generatedAt }} · Exported by {{ auth()->user()?->name }} ({{ auth()->user()?->roleLabel() }}) · SHA-256 {{ $pdfIntegrityHash }}</p>
+  <p class="footer">Municipality of Victoria · Action Reports · Generated {{ $generatedAt }} · Exported by {{ auth()->user()?->name }} ({{ auth()->user()?->roleLabel() }}) · Applied filters: {{ $filterSummary }} · SHA-256 {{ $pdfIntegrityHash }}</p>
 </body>
 </html>

@@ -63,7 +63,7 @@ class OrdinanceController extends Controller
     {
         $data = $request->validate([
             'number'       => ['required', 'string', 'max:40', 'unique:ordinances,number'],
-            'title'        => ['required', 'string', 'max:255'],
+            'title'        => ['required', 'string', 'max:300'],
             'enacted_on'   => ['nullable', 'date'],
             'published_by' => ['required', 'array', 'min:1'],
             'published_by.*' => ['required', 'integer', 'distinct', Rule::exists('users', 'id')->where(fn ($query) => $query
@@ -78,6 +78,7 @@ class OrdinanceController extends Controller
             'number.required'       => 'Please fill in the ordinance number.',
             'number.unique'         => 'An ordinance with this number already exists.',
             'title.required'        => 'Please fill in the title.',
+            'title.max'             => 'The title must be 300 characters or fewer.',
             'published_by.required' => 'Please select at least one SB member.',
             'published_by.min'      => 'Please select at least one SB member.',
             'published_by.*.exists' => 'Select only SB member accounts.',
@@ -89,9 +90,6 @@ class OrdinanceController extends Controller
         ]);
 
         $title = $this->normalizeTitle($data['title']);
-        if (mb_strlen($title) > 255) {
-            return back()->withInput()->withErrors(['title' => 'The title must be 255 characters or fewer, including the required prefix.']);
-        }
 
         $authorIds = array_map('intval', $data['published_by']);
         $authors = User::whereIn('id', $authorIds)
@@ -157,7 +155,7 @@ class OrdinanceController extends Controller
 
         $data = $request->validate([
             'number'       => ['required', 'string', 'max:40', Rule::unique('ordinances', 'number')->ignore($ordinance->id)],
-            'title'        => ['required', 'string', 'max:255'],
+            'title'        => ['required', 'string', 'max:313'],
             'enacted_on'   => ['nullable', 'date'],
             'published_by' => ['nullable', 'array'],
             'published_by.*' => ['required', 'integer', 'distinct', $authorExists],
@@ -172,6 +170,7 @@ class OrdinanceController extends Controller
             'number.required' => 'Please fill in the ordinance number.',
             'number.unique'   => 'An ordinance with this number already exists.',
             'title.required'  => 'Please fill in the title.',
+            'title.max'       => 'The title must be 313 characters or fewer, including the standard prefix.',
             'published_by.*.exists' => 'Select only SB member accounts.',
             'keywords.*.keyword.required' => 'Enter a keyword or phrase.',
             'keywords.*.word_type.required' => 'Choose a word type for each keyword.',
@@ -179,8 +178,9 @@ class OrdinanceController extends Controller
         ]);
 
         $title = $this->normalizeTitle($data['title']);
-        if (mb_strlen($title) > 255) {
-            return back()->withInput()->withErrors(['title' => 'The title must be 255 characters or fewer, including the required prefix.']);
+        $titleContent = preg_replace('/^AN ORDINANCE\s+/iu', '', $title, 1) ?? $title;
+        if (mb_strlen($titleContent) > 300) {
+            return back()->withInput()->withErrors(['title' => 'The ordinance title must be 300 characters or fewer, excluding the standard prefix.']);
         }
 
         $authorIds = array_map('intval', $data['published_by'] ?? []);

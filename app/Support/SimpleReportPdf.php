@@ -31,8 +31,25 @@ class SimpleReportPdf
             $body = '<tr><td colspan="'.count($columns).'">No records found.</td></tr>';
         }
 
-        $integrityHash = ExportSecurity::integrityHash(json_encode([$title, $columns, $rows, $metadata], JSON_UNESCAPED_SLASHES));
+        $exporter = auth()->user();
+        $exportedAt = now()->format('Y-m-d H:i:s');
+        $exporterLabel = $exporter
+            ? $exporter->name.' ('.$exporter->roleLabel().')'
+            : 'System';
+        $integrityHash = ExportSecurity::integrityHash(json_encode([
+            $title,
+            $columns,
+            $rows,
+            $metadata,
+            $exportedAt,
+            $exporterLabel,
+        ], JSON_UNESCAPED_SLASHES));
         $metadataHtml = implode('<br>', array_map(fn (string $line) => e($line), $metadata));
+        $filterMetadata = array_values(array_filter(
+            $metadata,
+            fn (string $line) => ! str_starts_with($line, 'Generated:') && ! str_starts_with($line, 'Records:'),
+        ));
+        $filterText = $filterMetadata === [] ? 'All' : implode(' · ', $filterMetadata);
         $html = '<!doctype html><html><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8">'
             .'<style>@page{size:A4 landscape;margin:10mm}body{font-family:"DejaVu Sans",sans-serif;font-size:8pt;color:#0f172a}'
             .'h1{font-size:15pt;margin:0 0 5px;color:#0f294a}.meta{font-size:8pt;color:#475569;margin-bottom:10px}'
@@ -43,7 +60,8 @@ class SimpleReportPdf
             .'footer{margin-top:10px;color:#64748b;font-size:7pt;text-align:right}</style></head><body>'
             .'<h1>'.e($title).'</h1><div class="meta">'.$metadataHtml.'</div>'
             .'<table><thead><tr>'.$headers.'</tr></thead><tbody>'.$body.'</tbody></table>'
-            .'<footer>Generated: '.e(now()->format('Y-m-d H:i:s')).' · Exported by: '.e(auth()->user()?->name.' ('.auth()->user()?->roleLabel().')').'<br>'
+            .'<footer>Generated: '.e($exportedAt).' · Exported by: '.e($exporterLabel).'<br>'
+            .'Applied filters: '.e($filterText).'<br>'
             .'SHA-256 Integrity Hash: '.e($integrityHash).'</footer></body></html>';
 
         $options = new Options();

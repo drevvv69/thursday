@@ -1358,25 +1358,21 @@ class MemberController extends Controller
     public function exportCsv(Request $request)
     {
         $members = $this->filteredMembers($request)->get();
-        AuditLogger::security('Accounts CSV exported', $members->count().' accounts');
-        ExportSecurity::audit('CSV', 'Accounts', $request->query(), $members->count(), json_encode($members->toArray(), JSON_UNESCAPED_SLASHES));
+        $rows = $members->map(fn (User $member) => [
+            $member->name,
+            $member->username,
+            $member->email,
+            $member->roleLabel(),
+            $member->status,
+            $member->barangay?->name,
+        ])->all();
+        $csv = ExportSecurity::renderCsv(['Name', 'Username', 'Email', 'Role', 'Status', 'Barangay'], $rows);
+        ExportSecurity::audit('CSV', 'Accounts', $request->query(), $members->count(), $csv);
 
-        return response()->streamDownload(function () use ($members) {
-            $output = fopen('php://output', 'w');
-            fputcsv($output, ['Name', 'Username', 'Email', 'Role', 'Status', 'Barangay'], ',', '"', '');
-            foreach ($members as $member) {
-                $values = [
-                    $member->name,
-                    $member->username,
-                    $member->email,
-                    $member->roleLabel(),
-                    $member->status,
-                    $member->barangay?->name,
-                ];
-                fputcsv($output, array_map(fn ($value) => $this->csvSafe((string) $value), $values), ',', '"', '');
-            }
-            fclose($output);
-        }, 'accounts-'.now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        return response($csv, 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="accounts-'.now()->format('Y-m-d').'.csv"',
+        ]);
     }
 
 
@@ -1398,11 +1394,6 @@ class MemberController extends Controller
             ->when($role && in_array($role,['citizen','staff','sb_member','admin'],true), fn ($query) => $query->where('role',$role))
             ->when($status && in_array($status,[User::STATUS_ACTIVE, User::STATUS_PENDING, User::STATUS_INACTIVE, User::STATUS_SUSPENDED],true), fn ($query) => $query->where('status',$status))
             ->orderByDesc('is_active')->orderBy('name');
-    }
-
-    private function csvSafe(string $value): string
-    {
-        return preg_match('/^[\s]*[=+\-@]/', $value) ? "'".$value : $value;
     }
 
     /** Remove an account. Administrator accounts (including your own) cannot be removed here. */

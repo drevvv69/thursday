@@ -7,7 +7,6 @@ use App\Models\Concern;
 use App\Models\ConcernCategory;
 use App\Models\Ordinance;
 use App\Models\Violation;
-use App\Services\AuditLogger;
 use App\Support\ExportSecurity;
 use Dompdf\Dompdf;
 use Dompdf\Options;
@@ -79,11 +78,14 @@ class ActionReportController extends Controller
                 ],
             ];
         }, $data['detailRows'] ?? $data['tableRows']);
+        $exporter = auth()->user();
         $data['pdfIntegrityHash'] = ExportSecurity::integrityHash(json_encode([
             $data['pdfHeaders'],
             $data['pdfRows'],
             $filters,
             $data['generatedAt'],
+            $exporter?->name,
+            $exporter?->role,
         ], JSON_UNESCAPED_SLASHES));
         $options = new Options();
         $options->setDefaultFont('DejaVu Sans');
@@ -96,8 +98,6 @@ class ActionReportController extends Controller
         ExportSecurity::encryptPdf($dompdf);
         $pdf = $dompdf->output();
         ExportSecurity::audit('PDF', 'Barangay Concerns Report', $filters, $data['recordCount'], $pdf);
-
-        AuditLogger::security('Action report PDF exported', $filters['tab'].' · '.$data['recordCount'].' rows');
 
         return response($pdf, 200, [
             'Content-Type' => 'application/pdf',
@@ -121,31 +121,16 @@ class ActionReportController extends Controller
         $years = $this->availableYears();
         $filters = $this->validatedFilters($request, $years);
         $data = $this->viewData($filters, $years);
-        AuditLogger::security('Action report CSV exported', $filters['tab'].' · '.$data['recordCount'].' rows');
-        ExportSecurity::audit('CSV', 'Action Reports', $filters, $data['recordCount'], json_encode($data['detailRows'] ?? $data['tableRows'], JSON_UNESCAPED_SLASHES));
+        $rows = array_map(
+            fn (array $row) => $row['cells'],
+            $data['detailRows'] ?? $data['tableRows'],
+        );
+        $csv = ExportSecurity::renderCsv($data['detailHeaders'], $rows, true);
+        ExportSecurity::audit('CSV', 'Action Reports', $filters, $data['recordCount'], $csv);
 
-        return response()->streamDownload(function () use ($data) {
-            $output = fopen('php://output', 'wb');
-            if ($output === false) {
-                throw new \RuntimeException('Unable to open the CSV output stream.');
-            }
-            $headers = $data['detailHeaders'];
-
-            if (fwrite($output, "\xEF\xBB\xBF") === false) {
-                throw new \RuntimeException('Unable to write the CSV UTF-8 signature.');
-            }
-            $writeRow = function (array $row) use ($output): void {
-                if (fputcsv($output, array_map(fn ($value) => $this->csvSafe((string) ($value ?? '')), $row), ',', '"', '') === false) {
-                    throw new \RuntimeException('Unable to write a CSV report row.');
-                }
-            };
-            $writeRow($headers);
-            foreach ($data['detailRows'] ?? $data['tableRows'] as $row) {
-                $writeRow($row['cells']);
-            }
-            fclose($output);
-        }, 'action-report-'.$filters['tab'].'-'.now()->format('Y-m-d').'.csv', [
+        return response($csv, 200, [
             'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="action-report-'.$filters['tab'].'-'.now()->format('Y-m-d').'.csv"',
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
         ]);
@@ -584,8 +569,4 @@ class ActionReportController extends Controller
         return $title;
     }
 
-    private function csvSafe(string $value): string
-    {
-        return preg_match('/^[\s]*[=+\-@]/', $value) ? "'".$value : $value;
-    }
 }

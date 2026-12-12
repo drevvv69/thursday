@@ -82,7 +82,7 @@
     @if($errors->any() && old('mode', 'activate') === 'activate')
         <div class="split-callout" role="alert">{{ $errors->first() }}</div>
     @endif
-    <form method="POST" action="{{ route('register.submit') }}" novalidate data-server-validation>
+    <form method="POST" action="{{ route('register.submit') }}" enctype="multipart/form-data" novalidate data-server-validation>
         @csrf
         <input type="hidden" name="mode" value="activate">
         <div class="register-grid register-grid--names">
@@ -158,7 +158,7 @@
     @if($errors->any() && old('mode') === 'new')
         <div class="split-callout" role="alert">{{ $errors->first() }}</div>
     @endif
-    <form method="POST" action="{{ route('register.submit') }}" novalidate data-server-validation>
+    <form method="POST" action="{{ route('register.submit') }}" enctype="multipart/form-data" novalidate data-server-validation>
         @csrf
         <input type="hidden" name="mode" value="new">
         <div class="register-grid register-grid--names">

@@ -99,7 +99,7 @@ Route::middleware(['auth', 'active', 'session.timeout'])->group(function () {
 });
 
 // Citizen interface
-Route::middleware(['auth', 'auth.session', 'active', 'citizen'])->group(function () {
+Route::middleware(['auth', 'auth.session', 'active', 'session.timeout', 'citizen'])->group(function () {
     Route::get('dashboard', [ConcernController::class, 'dashboard'])->name('citizen.dashboard');
     Route::get('account-suspended', function (Request $request) {
         $user = $request->user();

@@ -270,7 +270,7 @@ class ActionReportController extends Controller
         $total = $concerns->count();
         $resolved = $concerns->whereNotNull('resolved_at')->count();
         $barangayTotals = $concerns->groupBy('barangay')->map->count()->sortDesc();
-        $topBarangay = $barangayTotals->keys()->first() ?: '—';
+        $topBarangay = $barangayTotals->keys()->first() ?: '-';
         $categoryTotals = [];
         foreach ($concerns as $concern) {
             foreach ($concern->categoryKeys() as $categoryKey) {
@@ -281,7 +281,7 @@ class ActionReportController extends Controller
         $topCategoryKey = array_key_first($categoryTotals);
         $topCategory = $topCategoryKey
             ? config('concerns.categories.'.$topCategoryKey.'.label', ucfirst($topCategoryKey))
-            : '—';
+            : '-';
         $topCategoryCount = $topCategoryKey ? $categoryTotals[$topCategoryKey] : 0;
 
         return [
@@ -321,18 +321,18 @@ class ActionReportController extends Controller
         return [
             'cells' => [
                 $concern->reference,
-                $concern->submitted_at?->format('Y-m-d') ?? '—',
-                $concern->user?->name ?: '—',
-                $concern->barangay ?: '—',
-                $location !== '' ? $location : '—',
+                $concern->submitted_at?->format('Y-m-d') ?? '-',
+                $concern->user?->name ?: '-',
+                $concern->barangay ?: '-',
+                $location !== '' ? $location : '-',
                 $category,
-                $issue !== '' ? $issue : '—',
-                $concern->description ?: '—',
-                $ordinance ? trim(($ordinance->number ? $ordinance->number.' · ' : '').$ordinance->title) : '—',
+                $issue !== '' ? $issue : '-',
+                $concern->description ?: '-',
+                $ordinance ? trim(($ordinance->number ? $ordinance->number.' · ' : '').$ordinance->title) : '-',
                 $concern->staffStatus()[0],
                 (string) (int) ($concern->user?->violation_count ?? 0),
-                $concern->assigned_to ?: '—',
-                $concern->resolved_at?->format('Y-m-d') ?? '—',
+                $concern->assigned_to ?: '-',
+                $concern->resolved_at?->format('Y-m-d') ?? '-',
                 (string) $concern->id,
                 (string) $concern->user_id,
                 (string) ($concern->registered_barangay_id ?? ''),
@@ -441,7 +441,7 @@ class ActionReportController extends Controller
             $categoryKey = (string) $violation->category;
             $category = config('concerns.categories.'.$categoryKey.'.label', Str::headline($categoryKey));
             $issues = collect($violation->reasons ?? [])->filter()->implode(', ');
-            $issue = $violation->reason ?: ($issues ?: '—');
+            $issue = $violation->reason ?: ($issues ?: '-');
             $location = trim((string) ($violation->concern?->location ?: ''));
             if ($violation->concern?->latitude !== null && $violation->concern?->longitude !== null) {
                 $coordinates = number_format((float) $violation->concern->latitude, 7).', '.number_format((float) $violation->concern->longitude, 7);
@@ -451,18 +451,18 @@ class ActionReportController extends Controller
             return [
                 'cells' => [
                     $violation->reference ?: 'VIOLATION-'.$violation->id,
-                    $violation->occurred_at?->format('Y-m-d') ?? '—',
-                    $violation->citedUser?->name ?: '—',
-                    $violation->barangay ?: '—',
-                    $location !== '' ? $location : '—',
+                    $violation->occurred_at?->format('Y-m-d') ?? '-',
+                    $violation->citedUser?->name ?: '-',
+                    $violation->barangay ?: '-',
+                    $location !== '' ? $location : '-',
                     $category,
                     $issue,
-                    $violation->description ?: '—',
-                    $ordinance ? trim(($ordinance->number ? $ordinance->number.' · ' : '').$ordinance->title) : '—',
+                    $violation->description ?: '-',
+                    $ordinance ? trim(($ordinance->number ? $ordinance->number.' · ' : '').$ordinance->title) : '-',
                     Str::headline((string) $violation->status),
                     (string) $violation->report_strike_level,
-                    $violation->recorder?->name ?: '—',
-                    $violation->cleared_at?->format('Y-m-d') ?? '—',
+                    $violation->recorder?->name ?: '-',
+                    $violation->cleared_at?->format('Y-m-d') ?? '-',
                     (string) $violation->id,
                     (string) ($violation->user_id ?? ''),
                     '',
@@ -483,12 +483,12 @@ class ActionReportController extends Controller
         $total = $violations->count();
         $resolved = $violations->filter(fn (Violation $violation) => $violation->status === 'resolved' || $violation->cleared_at !== null)->count();
         $barangayCounts = $violations->groupBy('barangay')->map->count()->sortDesc();
-        $topBarangay = $barangayCounts->keys()->first() ?: '—';
+        $topBarangay = $barangayCounts->keys()->first() ?: '-';
         $categoryCounts = $violations->groupBy('category')->map->count()->sortDesc();
         $topCategoryKey = $categoryCounts->keys()->first();
         $topCategory = $topCategoryKey
             ? config('concerns.categories.'.$topCategoryKey.'.label', Str::headline($topCategoryKey))
-            : '—';
+            : '-';
 
         return [
             'headers' => $detailHeaders,

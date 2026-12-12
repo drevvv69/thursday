@@ -26,12 +26,51 @@ class Ordinance extends Model
     public const STATUSES = ['Active', 'Amended', 'Pending effectivity', 'Inactive'];
     public const CITIZEN_STATUSES = ['Active', 'Amended', 'Pending effectivity'];
 
-    protected $fillable = ['number', 'title', 'category', 'category_id', 'status', 'version', 'enacted_on', 'published_by', 'keywords', 'summary', 'sections', 'file_path', 'file_name'];
+    protected $fillable = ['number', 'title', 'category', 'category_id', 'status', 'jurisdiction', 'ordinance_type', 'version', 'enacted_on', 'published_by', 'keywords', 'summary', 'sections', 'file_path', 'file_name'];
 
     /** Active ordinances eligible for concern matching and published counts. */
     public function scopePublished($query)
     {
         return $query->where('status', 'Active');
+    }
+
+    /** Only Municipal Victoria regulatory ordinances are eligible for WSM matching. */
+    public function scopeMatchingEligible($query)
+    {
+        return $query
+            ->where('jurisdiction', 'Municipality of Victoria')
+            ->where('status', 'Active')
+            ->where('ordinance_type', 'Regulatory');
+    }
+
+    public function displayLabel(): string
+    {
+        $number = trim((string) $this->number);
+        $title = trim((string) $this->title);
+        if ($number === '') {
+            return $title;
+        }
+
+        $numberLabel = preg_match('/^Ordinance\s+No\./i', $number)
+            ? $number
+            : 'Ordinance No. '.$number;
+        $digits = preg_replace('/\D+/', '', $number) ?? '';
+        if ($digits !== '') {
+            $title = preg_replace(
+                '/^\s*(?:Ordinance\s+No\.\s*)?'.preg_quote($digits, '/').'\s*(?:[-:]\s*)?/i',
+                '',
+                $title
+            ) ?? $title;
+        }
+
+        return trim($numberLabel.' - '.$title, " \t\n\r\0\x0B-");
+    }
+
+    public function isMatchingEligible(): bool
+    {
+        return $this->jurisdiction === 'Municipality of Victoria'
+            && $this->status === 'Active'
+            && $this->ordinance_type === 'Regulatory';
     }
 
     /** Ordinances available in the citizen-facing register. */

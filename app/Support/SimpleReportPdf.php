@@ -27,7 +27,7 @@ class SimpleReportPdf
             foreach ($columns as $index => $column) {
                 $text = self::clean((string) ($row[$index] ?? ''));
                 $characters = max(8, (int) floor(($columnWidths[$index] - 8) / 4.3));
-                $cells[] = $text === '' ? ['—'] : explode("\n", wordwrap($text, $characters, "\n", true));
+                $cells[] = $text === '' ? ['-'] : explode("\n", wordwrap($text, $characters, "\n", true));
             }
             $segments = max(1, (int) ceil(max(array_map('count', $cells)) / $maxLines));
             for ($segment = 0; $segment < $segments; $segment++) {
@@ -76,7 +76,8 @@ class SimpleReportPdf
                 $metadataY -= 13;
             }
 
-            $content .= "0.91 0.94 0.97 rg\n{$margin} ".($headerTop - 24)." {$tableWidth} 24 re f\n";
+            $content .= "0.059 0.161 0.290 rg\n{$margin} ".($headerTop - 24)." {$tableWidth} 24 re f\n";
+            $content .= "1 1 1 rg\n";
             $content .= "0.78 G\n0.5 w\n{$margin} ".($headerTop - 24)." {$tableWidth} 24 re S\n";
             $x = $margin;
             foreach ($columns as $index => $column) {
@@ -87,6 +88,7 @@ class SimpleReportPdf
                 }
             }
 
+            $content .= "0.059 0.090 0.173 rg\n";
             $rowTop = $bodyTop;
             foreach ($pageRows as $index => $row) {
                 $rowBottom = $rowTop - $row['height'];

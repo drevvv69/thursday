@@ -74,7 +74,6 @@
       ]"
       :csv-url="route('admin.members.export.csv', request()->query())"
       :excel-url="route('admin.members.export.excel', request()->query())"
-      :pdf-url="route('admin.members.export.pdf', request()->query())"
     />
   </x-slot:actions>
   <x-slot:filters>
@@ -129,7 +128,9 @@
         </td>
         <td data-label="Username">
           <div>{{ $member->username }}</div>
-          @if($member->role === 'citizen' && $member->id_number)<div class="muted small whitespace-nowrap">Citizen ID: {{ $member->id_number }}</div>@endif
+          @if($member->role === 'citizen')
+            <div class="muted small whitespace-nowrap">{{ $member->is_victoria_masterlist ? 'RBI Verified' : 'Manual Registration' }}</div>
+          @endif
         </td>
         <td data-label="Role">
           <div class="account-role-cell">

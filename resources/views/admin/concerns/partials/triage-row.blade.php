@@ -1,7 +1,11 @@
 @php
     $currentStrikes = (int) $concern->current_strikes_count;
-    $bestMatch = $concern->matches->sortByDesc('score')->first();
-    $matchedOrdinance = $concern->matchedOrdinance ?: $bestMatch?->ordinance;
+    $bestMatch = $concern->matches
+        ->sortByDesc('score')
+        ->first(fn ($match) => $match->ordinance?->isMatchingEligible());
+    $matchedOrdinance = $concern->matchedOrdinance?->isMatchingEligible()
+        ? $concern->matchedOrdinance
+        : ($bestMatch?->ordinance?->isMatchingEligible() ? $bestMatch->ordinance : null);
     $eo6Urgency = $concern->eo6_deadline_at === null
         ? 'unknown'
         : ($concern->eo6_deadline_at->isPast()
@@ -30,8 +34,15 @@
   </td>
   <td>
     @if($matchedOrdinance)
-      <span class="triage-title">{{ $matchedOrdinance->number }} · {{ $matchedOrdinance->title }}</span>
-      @if($bestMatch)<span class="triage-subtext">WSM {{ $bestMatch->percent }}%</span>@endif
+      <span class="triage-title">{{ $matchedOrdinance->displayLabel() }}</span>
+      @if($bestMatch)
+        @php
+          $confidenceClass = $bestMatch->percent >= 75
+            ? 'triage-confidence--high'
+            : ($bestMatch->percent >= 50 ? 'triage-confidence--moderate' : 'triage-confidence--low');
+        @endphp
+        <span class="triage-confidence {{ $confidenceClass }}">WSM {{ $bestMatch->percent }}%</span>
+      @endif
     @else
       <span class="text-secondary">No match yet</span>
     @endif
@@ -43,9 +54,11 @@
     @else
       <span class="badge text-bg-warning">Review account</span>
     @endif
-    <span class="badge {{ $currentStrikes >= 3 ? 'text-bg-danger' : ($currentStrikes > 0 ? 'text-bg-warning' : 'text-bg-secondary') }}">
-      {{ $currentStrikes }}/3 strikes
-    </span>
+    @if($currentStrikes >= 1)
+      <span class="badge {{ $currentStrikes >= 3 ? 'text-bg-danger' : 'text-bg-warning' }}">
+        {{ $currentStrikes }}/3 strikes
+      </span>
+    @endif
   </td>
   <td>
     @if($concern->triage_status === 'pending_review' && $concern->eo6_deadline_at)

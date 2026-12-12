@@ -203,7 +203,6 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'auth.session', 'act
     Route::get('accounts/credentials.pdf', [MemberController::class, 'exportCredentialSlipsPdf'])->name('members.credentials.pdf');
     Route::get('accounts/export/csv', [MemberController::class, 'exportCsv'])->name('members.export.csv');
     Route::get('accounts/export/excel', [MemberController::class, 'exportExcel'])->name('members.export.excel');
-    Route::get('accounts/export/pdf', [MemberController::class, 'exportPdf'])->name('members.export.pdf');
     Route::post('accounts/import', [MemberController::class, 'importPersonnel'])->name('members.import');
     Route::post('accounts', [MemberController::class, 'store'])->name('members.store');
     Route::post('accounts/{member}/reject-registration', [MemberController::class, 'rejectRegistration'])->name('members.reject-registration');

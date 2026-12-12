@@ -28,7 +28,7 @@ class OrdinanceMatcher
 
         $results = [];
 
-        foreach (Ordinance::published()->with('keywordEntries')->get() as $ordinance) {
+        foreach (Ordinance::published()->matchingEligible()->with('keywordEntries')->get() as $ordinance) {
             $keywords = $ordinance->keywordEntries
                 ->map(fn ($entry) => ['keyword' => $entry->keyword, 'word_type' => $entry->word_type])
                 ->all();

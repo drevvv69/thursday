@@ -68,10 +68,6 @@
       <option value="on_track" @selected($filters['urgency'] === 'on_track')>On track</option>
     </select>
   </label>
-  <label class="form-check triage-group-toggle">
-    <input class="form-check-input" type="checkbox" name="group" value="1" @checked($filters['group'])>
-    <span class="form-check-label">Group by Barangay + Ordinance</span>
-  </label>
   <div class="triage-filter-actions">
     <button class="btn btn-dark" type="submit">Apply filters</button>
     <a class="btn btn-outline-secondary" href="{{ route('admin.concerns.index') }}">Reset</a>
@@ -81,7 +77,18 @@
 <section class="card triage-queue-card">
   <div class="card-header d-flex justify-content-between align-items-center gap-3 flex-wrap">
     <div><h2 class="h5 mb-1">Triage queue</h2><p class="text-secondary mb-0">First-In, First-Out · {{ $concerns->total() }} tickets</p></div>
-    <span class="badge text-bg-light">Page {{ $concerns->currentPage() }} of {{ max(1, $concerns->lastPage()) }}</span>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+      <form method="GET" action="{{ route('admin.concerns.index') }}" class="triage-group-form">
+        @foreach(['status', 'barangay_id', 'ordinance_id', 'urgency'] as $filterKey)
+          @if($filters[$filterKey] !== '')<input type="hidden" name="{{ $filterKey }}" value="{{ $filters[$filterKey] }}">@endif
+        @endforeach
+        <label class="form-check triage-group-toggle">
+          <input class="form-check-input" type="checkbox" name="group" value="1" @checked($filters['group']) onchange="this.form.submit()">
+          <span class="form-check-label">Group by Barangay + Ordinance</span>
+        </label>
+      </form>
+      <span class="badge text-bg-light">Page {{ $concerns->currentPage() }} of {{ max(1, $concerns->lastPage()) }}</span>
+    </div>
   </div>
 
   <div class="triage-bulk-toolbar" id="triageBulkToolbar" hidden>
@@ -126,7 +133,7 @@
             $first = $group->first();
             $best = $first->matchedOrdinance ?: $first->matches->sortByDesc('score')->first()?->ordinance;
           @endphp
-          <tr class="triage-group-heading"><th colspan="8">{{ $first->incidentBarangay?->name ?: $first->barangay }} · {{ $best?->number ?: 'No ordinance match' }} <span class="badge text-bg-secondary">{{ $group->count() }} tickets</span></th></tr>
+          <tr class="triage-group-heading"><th colspan="8">{{ $first->incidentBarangay?->name ?: $first->barangay }} · {{ $best?->displayLabel() ?: 'No ordinance match' }} <span class="badge text-bg-secondary">{{ $group->count() }} tickets</span></th></tr>
           @foreach($group as $concern)
             @include('admin.concerns.partials.triage-row', ['concern' => $concern])
           @endforeach

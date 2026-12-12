@@ -1535,34 +1535,6 @@ class MemberController extends Controller
         ]);
     }
 
-    public function exportPdf(Request $request)
-    {
-        $members = $this->filteredMembers($request)->get();
-        AuditLogger::security('Accounts PDF exported', $members->count().' accounts');
-        $rows = $members->map(fn (User $member) => [
-            $member->name,
-            $member->username,
-            $member->email ?: '—',
-            $member->roleLabel(),
-            ucfirst($member->status),
-            $member->barangay?->name ?: '—',
-        ])->all();
-        $pdf = SimpleReportPdf::render('Accounts', [
-            ['label' => 'Name', 'width' => 180],
-            ['label' => 'Username', 'width' => 120],
-            ['label' => 'Email', 'width' => 220],
-            ['label' => 'Role', 'width' => 110],
-            ['label' => 'Status', 'width' => 100],
-            ['label' => 'Barangay', 'width' => 140],
-        ], $rows, ['Generated: '.now()->format('Y-m-d H:i:s')]);
-
-        return response($pdf, 200, [
-            'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'attachment; filename="accounts-'.now()->format('Y-m-d').'.pdf"',
-            'Cache-Control' => 'private, no-store',
-            'X-Content-Type-Options' => 'nosniff',
-        ]);
-    }
 
     private function filteredMembers(Request $request)
     {

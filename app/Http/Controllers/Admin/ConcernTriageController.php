@@ -63,7 +63,12 @@ class ConcernTriageController extends Controller
                 ->where('eo6_deadline_at', '>', now()->addHours(24));
         }
 
-        $concerns = $query->orderBy('submitted_at')->orderBy('id')->paginate(25)->withQueryString();
+        $concerns = $query
+            ->orderByRaw("CASE WHEN triage_status IN ('pending_review', 'in_progress') THEN 0 ELSE 1 END")
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->paginate(25)
+            ->withQueryString();
         $userIds = $concerns->getCollection()->pluck('user_id')->unique()->values();
         $strikeCounts = $userIds->isEmpty()
             ? collect()
@@ -113,7 +118,7 @@ class ConcernTriageController extends Controller
             'kpis' => $kpis,
             'possibleMasters' => $possibleMasters,
             'barangays' => Barangay::where('is_active', true)->orderBy('name')->get(['id', 'name']),
-            'ordinances' => \App\Models\Ordinance::orderBy('number')->get(['id', 'number', 'title']),
+            'ordinances' => \App\Models\Ordinance::matchingEligible()->orderBy('number')->get(['id', 'number', 'title']),
             'slaHoursThreshold' => 24,
         ]);
     }

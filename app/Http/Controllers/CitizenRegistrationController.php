@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\EmailOtpService;
 use App\Support\PasswordPolicy;
+use App\Support\PsnFormatter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -42,13 +43,24 @@ class CitizenRegistrationController extends Controller
             'password' => ['required', 'confirmed', PasswordPolicy::rule()],
         ];
         if ($mode === 'new') {
-            $rules['residency_proof'] = ['nullable', 'file', 'mimes:jpg,jpeg,png', 'max:5120'];
+            $rules['psn'] = ['nullable', 'string', 'max:14'];
+            $rules['residency_proof'] = ['required', 'file', 'mimes:jpg,jpeg,png', 'max:5120'];
         }
         $data = $request->validate($rules);
         $data['first_name'] = Str::squish($data['first_name']);
         $data['middle_name'] = filled($data['middle_name'] ?? null) ? Str::squish($data['middle_name']) : null;
         $data['last_name'] = Str::squish($data['last_name']);
         $data['email'] = mb_strtolower(trim($data['email']));
+        if ($mode === 'new' && filled($data['psn'] ?? null)) {
+            $data['psn'] = PsnFormatter::normalize($data['psn']);
+            if ($data['psn'] === null) {
+                throw ValidationException::withMessages([
+                    'psn' => 'PhilSys Number must contain exactly 12 digits.',
+                ]);
+            }
+        } else {
+            unset($data['psn']);
+        }
         $data['password_hash'] = Hash::make($data['password']);
         unset($data['password'], $data['password_confirmation']);
 
@@ -151,6 +163,7 @@ class CitizenRegistrationController extends Controller
                 'email' => $pending['email'],
                 'birthdate' => $pending['birthdate'],
                 'barangay_id' => $pending['barangay_id'],
+                'psn' => $pending['psn'] ?? null,
                 'password' => $pending['password_hash'],
                 'role' => 'citizen',
                 'is_victoria_masterlist' => $isMasterlist,

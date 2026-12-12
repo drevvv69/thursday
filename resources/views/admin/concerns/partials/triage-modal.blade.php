@@ -86,14 +86,14 @@
             <select class="form-select" id="ordinance-{{ $concern->id }}" name="matched_ordinance_id">
               <option value="">No ordinance match selected</option>
               @foreach($concern->matches->sortByDesc('score') as $match)
-                @if($match->ordinance?->status === 'Active')
+                @if($match->ordinance?->isMatchingEligible())
                   <option value="{{ $match->ordinance_id }}" @selected((int) $concern->matched_ordinance_id === (int) $match->ordinance_id)>
-                    {{ $match->ordinance->number }} · {{ $match->ordinance->title }} ({{ $match->percent }}%)
+                    {{ $match->ordinance->displayLabel() }} ({{ $match->percent }}%)
                   </option>
                 @endif
               @endforeach
-              @if($concern->matchedOrdinance && !$concern->matches->contains('ordinance_id', $concern->matched_ordinance_id))
-                <option value="{{ $concern->matched_ordinance_id }}" selected>{{ $concern->matchedOrdinance->number }} · {{ $concern->matchedOrdinance->title }}</option>
+              @if($concern->matchedOrdinance?->isMatchingEligible() && !$concern->matches->contains('ordinance_id', $concern->matched_ordinance_id))
+                <option value="{{ $concern->matched_ordinance_id }}" selected>{{ $concern->matchedOrdinance->displayLabel() }}</option>
               @endif
             </select>
             <button type="submit" class="btn btn-success mt-3 w-100">Validate &amp; Endorse</button>

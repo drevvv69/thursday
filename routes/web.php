@@ -199,8 +199,6 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'auth.session', 'act
     Route::get('accounts/resident-registry/template', [MemberController::class, 'residentRegistryTemplate'])->name('members.resident-registry.template');
     Route::post('accounts/resident-registry/import', [MemberController::class, 'importResidentRegistry'])->name('members.resident-registry.import');
     Route::get('accounts/{member}/residency-proof', [MemberController::class, 'residencyProof'])->name('members.residency-proof');
-    Route::get('accounts/credentials.xlsx', [MemberController::class, 'exportCredentialSlipsExcel'])->name('members.credentials.xlsx');
-    Route::get('accounts/credentials.pdf', [MemberController::class, 'exportCredentialSlipsPdf'])->name('members.credentials.pdf');
     Route::get('accounts/export/csv', [MemberController::class, 'exportCsv'])->name('members.export.csv');
     Route::get('accounts/export/excel', [MemberController::class, 'exportExcel'])->name('members.export.excel');
     Route::post('accounts/import', [MemberController::class, 'importPersonnel'])->name('members.import');

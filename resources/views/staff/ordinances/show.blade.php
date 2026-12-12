@@ -54,12 +54,33 @@
         <div><dt>Fiscal year</dt><dd>{{ $ordinance->enacted_on?->format('Y') ?? 'Not provided' }}</dd></div>
         <div><dt>Published by</dt><dd>{{ $ordinance->published_by ?: 'Not provided' }}</dd></div>
       </dl>
+      @php
+        $fileExtension = $fileAvailable
+            ? strtolower(pathinfo($ordinance->file_name ?: $ordinance->file_path ?: '', PATHINFO_EXTENSION))
+            : 'pdf';
+        $fileBadge = $fileExtension === 'pdf' ? 'PDF' : (in_array($fileExtension, ['doc', 'docx'], true) ? 'WORD' : 'PDF');
+      @endphp
       <a class="ordinance-download" href="{{ route('ordinances.preview', $ordinance) }}" target="_blank" rel="noopener">
-        <span aria-hidden="true">↓</span> Open PDF
+        <span aria-hidden="true">↓</span> {{ $fileExtension === 'pdf' ? 'Open PDF' : (in_array($fileExtension, ['doc', 'docx'], true) ? 'Download Word' : 'Open PDF') }}
       </a>
     </section>
   </div>
 
+  @if($fileAvailable && in_array($fileExtension, ['doc', 'docx'], true))
+    <section class="ordinance-pdf-preview ordinance-word-preview" aria-labelledby="ordinanceDocumentTitle">
+      <div class="ordinance-pdf-heading">
+        <h2 id="ordinanceDocumentTitle">Ordinance Word Document</h2>
+      </div>
+      <div class="ordinance-document-card">
+        <span class="ordinance-file-badge">{{ $fileBadge }}</span>
+        <div>
+          <strong>{{ $ordinance->file_name ?: 'Ordinance document' }}</strong>
+          <p class="muted small">Word documents are downloaded for secure viewing.</p>
+        </div>
+        <a class="btn primary" href="{{ route('ordinances.preview', $ordinance) }}" target="_blank" rel="noopener">Download {{ $fileBadge }}</a>
+      </div>
+    </section>
+  @else
   <section class="ordinance-pdf-preview" aria-labelledby="ordinancePdfTitle">
     <div class="ordinance-pdf-heading">
       <h2 id="ordinancePdfTitle">Ordinance PDF</h2>
@@ -74,6 +95,7 @@
       loading="lazy"
     ></iframe>
   </section>
+  @endif
 
   <section class="staff-ordinance-edit-panel" id="ordinanceEditPanel" @unless($editing) hidden @endunless aria-labelledby="editOrdinanceTitle">
     <div class="staff-ordinance-edit-heading">
@@ -139,15 +161,15 @@
         @include('staff.ordinances.partials.keyword-editor', ['fieldPrefix' => 'e', 'keywordRows' => $keywordRows, 'keywordErrors' => $keywordErrors, 'requiredEntries' => false])
       </div>
       <div class="ordinance-form-field">
-        <label for="eFile">Replace PDF (optional)</label>
+        <label for="eFile">Replace ordinance document (PDF or Word) (optional)</label>
         <div class="ordinance-file-control" data-file-picker>
           <div class="ordinance-file-row">
-            <input type="file" id="eFile" name="file" accept=".pdf,application/pdf" class="{{ $errors->has('file') ? 'invalid' : '' }}" @if($errors->has('file')) aria-invalid="true" aria-describedby="eFileError" @endif data-file-input>
+            <input type="file" id="eFile" name="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="{{ $errors->has('file') ? 'invalid' : '' }}" @if($errors->has('file')) aria-invalid="true" aria-describedby="eFileError" @endif data-file-input>
             <button class="btn small-btn ordinance-file-clear" type="button" data-file-clear hidden>Remove selected file</button>
           </div>
-          <p class="hint ordinance-file-hint" data-file-status aria-live="polite">Choose a PDF to replace the current file.</p>
+          <p class="hint ordinance-file-hint" data-file-status aria-live="polite">Choose a PDF or Word file (.pdf, .doc, .docx) up to 20 MB.</p>
           <p class="hint ordinance-file-hint" data-current-file>
-            @if($ordinance->file_name)Current file: {{ $ordinance->file_name }}. It stays attached unless you replace it.@else No PDF is currently attached.@endif
+            @if($ordinance->file_name)Current file: {{ $ordinance->file_name }}. It stays attached unless you replace it.@else No document is currently attached.@endif
           </p>
         </div>
         @error('file')<div class="error show" id="eFileError" role="alert">{{ $message }}</div>@enderror

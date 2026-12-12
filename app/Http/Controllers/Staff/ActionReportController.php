@@ -47,6 +47,38 @@ class ActionReportController extends Controller
         $years = $this->availableYears();
         $filters = $this->validatedFilters($request, $years);
         $data = $this->viewData($filters, $years);
+        $data['pdfHeaders'] = [
+            'Ref. ID',
+            'Date Submitted',
+            'Complainant',
+            'Barangay & Location',
+            'Category & Issue',
+            'Description',
+            'Status & Assigned Office',
+            'Date Resolved',
+        ];
+        $data['pdfRows'] = array_map(function (array $row): array {
+            $cells = $row['cells'];
+            $status = $cells[9];
+            $strikeCount = (int) $cells[10];
+            $statusAndOffice = $status."\n".($cells[11] !== '-' ? 'Office: '.$cells[11] : 'Office: -');
+            if ($strikeCount > 0) {
+                $statusAndOffice .= "\n".$strikeCount.' strike'.($strikeCount === 1 ? '' : 's');
+            }
+
+            return [
+                'cells' => [
+                    $cells[0],
+                    $cells[1],
+                    $cells[2],
+                    $cells[3]."\n".$cells[4],
+                    $cells[5]."\n".$cells[6],
+                    $cells[7],
+                    $statusAndOffice,
+                    $cells[12],
+                ],
+            ];
+        }, $data['detailRows'] ?? $data['tableRows']);
         $options = new Options();
         $options->setDefaultFont('DejaVu Sans');
         $options->setIsRemoteEnabled(false);

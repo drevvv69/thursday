@@ -10,6 +10,14 @@
 
 @push('head')
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<style>
+  .role-main .dashboard-stats>.dashboard-stat:first-child .civic-kpi-label{
+    display:block!important;
+    visibility:visible!important;
+    opacity:1!important;
+    color:#cbd5e1!important;
+  }
+</style>
 @endpush
 
 @section('content')

@@ -16,7 +16,22 @@
   .import-format-table th,.import-format-table td{padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:top}
   .import-format-table th{background:#f8fafc;color:#475569}
   .import-format-table code{white-space:nowrap}
+  .import-office-list{margin-top:5px}
+  .import-office-list summary{color:#0f294a;font-weight:700;cursor:pointer}
+  .import-office-list ul{max-height:150px;margin:7px 0 0;padding:8px 10px 8px 28px;overflow-y:auto;border:1px solid #e2e8f0;border-radius:7px;background:#fff}
+  .import-office-list li{margin:2px 0}
   [data-import-panel]{min-width:0}
+  .import-summary{margin-bottom:16px;padding:16px 18px;border-radius:10px}
+  .import-summary h2{margin:0 0 12px;font-size:15px;font-weight:800}
+  .import-summary-counts{display:flex;flex-wrap:wrap;gap:10px;margin:0}
+  .import-summary-counts>div{display:flex;min-width:120px;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.72)}
+  .import-summary-counts dt{font-size:12px;font-weight:700}
+  .import-summary-counts dd{margin:0;font-size:16px;font-weight:800}
+  .import-summary-errors{max-height:160px;margin:12px 0 0;padding:10px 10px 10px 28px;overflow-y:auto;border-radius:8px;background:rgba(255,255,255,.72);font-size:12px}
+  .import-summary-error{border:1px solid #fecaca;background:#fef2f2;color:#991b1b}
+  .import-summary-warning{border:1px solid #fde68a;background:#fffbeb;color:#92400e}
+  .import-summary-success{border:1px solid #a7f3d0;background:#ecfdf5;color:#065f46}
+  .import-summary-neutral{border:1px solid #cbd5e1;background:#f8fafc;color:#334155}
 </style>
 @endpush
 
@@ -33,32 +48,36 @@
 @if($errors->has('resident_registry_file'))
 <div class="flash err" role="alert">{{ $errors->first('resident_registry_file') }}</div>
 @endif
-@if(session('status'))
-<div class="flash" role="status">{{ session('status') }}</div>
-@endif
 @if(session('import_summary'))
   @php
     $importSummary = session('import_summary');
+    $failedCount = count($importSummary['failed'] ?? []);
+    $insertedCount = (int) ($importSummary['inserted'] ?? 0);
+    $skippedCount = (int) ($importSummary['skipped'] ?? 0);
+    $summaryClass = $insertedCount === 0 && $failedCount > 0
+      ? 'import-summary-error'
+      : ($insertedCount > 0 && $failedCount > 0
+        ? 'import-summary-warning'
+        : ($failedCount === 0 && ($insertedCount > 0 || $skippedCount > 0)
+          ? 'import-summary-success'
+          : 'import-summary-neutral'));
   @endphp
-  <div class="flash" role="status">
-    <b>{{ $importSummary['type'] }} import summary</b>
-    <div>Inserted: {{ $importSummary['inserted'] }} | Skipped Duplicates: {{ $importSummary['skipped'] }} | Failed Rows: {{ count($importSummary['failed']) }}</div>
-    @if(count($importSummary['failed']) > 0)
-      <ul>
+  <section class="import-summary {{ $summaryClass }}" role="{{ $failedCount > 0 ? 'alert' : 'status' }}" aria-labelledby="import-summary-title">
+    <h2 id="import-summary-title">{{ $importSummary['type'] }} Import Summary</h2>
+    <dl class="import-summary-counts">
+      <div><dt>Inserted</dt><dd>{{ $insertedCount }}</dd></div>
+      <div><dt>Skipped Duplicates</dt><dd>{{ $skippedCount }}</dd></div>
+      <div><dt>Failed Rows</dt><dd>{{ $failedCount }}</dd></div>
+    </dl>
+    @if($failedCount > 0)
+      <ul class="import-summary-errors">
         @foreach($importSummary['failed'] as $failure)<li>{{ $failure }}</li>@endforeach
       </ul>
     @endif
-  </div>
+  </section>
 @endif
-@php
-  $credentialSlipData = session('account_import_credentials');
-@endphp
-@if(is_array($credentialSlipData) && ($credentialSlipData['expires_at'] ?? 0) >= now()->timestamp)
-<div class="flash" role="status">
-  Credential slips are available for {{ count($credentialSlipData['accounts'] ?? []) }} imported accounts until {{ \Illuminate\Support\Carbon::createFromTimestamp($credentialSlipData['expires_at'])->format('h:i A') }}.
-  <a href="{{ route('admin.members.credentials.xlsx') }}">Download credential slips (.xlsx)</a>
-  <a href="{{ route('admin.members.credentials.pdf') }}">Download credential slips (.pdf)</a>
-</div>
+@if(session('status') && ! session('import_summary'))
+<div class="flash" role="status">{{ session('status') }}</div>
 @endif
 <x-admin.table-card
   title="All accounts"
@@ -430,7 +449,21 @@
             <tr><td><code>middle_name</code></td><td>Optional</td><td>Full middle name or blank; <code>Santos</code></td></tr>
             <tr><td><code>last_name</code></td><td>Required</td><td>2–60 letters/spaces/hyphens/suffixes; <code>Dela Cruz Jr.</code></td></tr>
             <tr><td><code>email</code></td><td>Required / Unique</td><td>Lowercase official email; <code>j.delacruz@victoria-ormindoro.gov.ph</code></td></tr>
-            <tr><td><code>office_or_committee</code></td><td>Required</td><td>MENRO, Committee on Environmental Protection, Municipal Engineering, or Sanitation Inspectorate</td></tr>
+            <tr>
+              <td><code>office_or_committee</code></td>
+              <td>Required</td>
+              <td>
+                One exact Municipal Office or Sangguniang Bayan Standing Committee name:
+                <details class="import-office-list">
+                  <summary>View accepted office / committee names</summary>
+                  <ul>
+                    @foreach(config('admin.personnel_offices', []) as $office)
+                      <li>{{ $office }}</li>
+                    @endforeach
+                  </ul>
+                </details>
+              </td>
+            </tr>
           </tbody>
         </table>
         <div class="actions">

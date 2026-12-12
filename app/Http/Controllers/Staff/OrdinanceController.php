@@ -73,7 +73,7 @@ class OrdinanceController extends Controller
             'keywords.*'   => ['required', 'array'],
             'keywords.*.keyword' => $this->keywordValueRules(),
             'keywords.*.word_type' => ['required', Rule::in(array_keys(config('ordinance_matching.word_type_weights')))],
-            'file'         => ['required', 'file', 'mimes:pdf', 'max:20480'],
+            'file'         => ['required', 'file', 'mimes:pdf,doc,docx', 'max:20480'],
         ], [
             'number.required'       => 'Please fill in the ordinance number.',
             'number.unique'         => 'An ordinance with this number already exists.',
@@ -85,7 +85,7 @@ class OrdinanceController extends Controller
             'keywords.*.keyword.required' => 'Enter a keyword or phrase.',
             'keywords.*.word_type.required' => 'Choose a word type for each keyword.',
             'keywords.*.word_type.in' => 'Choose a supported word type.',
-            'file.required'         => 'Please upload the ordinance PDF.',
+            'file.required'         => 'Please upload the ordinance document.',
         ]);
 
         $title = $this->normalizeTitle($data['title']);
@@ -99,7 +99,7 @@ class OrdinanceController extends Controller
 
         $keywordEntries = $this->cleanKeywordEntries($data['keywords']);
 
-        [$filePath, $fileName] = $this->storePdfFile($request);
+        [$filePath, $fileName] = $this->storeDocumentFile($request);
 
         $ordinance = DB::transaction(function () use ($data, $authors, $authorIds, $keywordEntries, $filePath, $fileName, $title) {
             $ordinance = Ordinance::create([
@@ -167,7 +167,7 @@ class OrdinanceController extends Controller
             'keywords.*'   => ['required', 'array'],
             'keywords.*.keyword' => $this->keywordValueRules(),
             'keywords.*.word_type' => ['required', Rule::in(array_keys(config('ordinance_matching.word_type_weights')))],
-            'file'         => ['nullable', 'file', 'mimes:pdf', 'max:20480'],
+            'file'         => ['nullable', 'file', 'mimes:pdf,doc,docx', 'max:20480'],
         ], [
             'number.required' => 'Please fill in the ordinance number.',
             'number.unique'   => 'An ordinance with this number already exists.',
@@ -196,7 +196,7 @@ class OrdinanceController extends Controller
         $fileName = $ordinance->file_name;
         if ($request->hasFile('file')) {
             $oldPath = $ordinance->file_path;
-            [$filePath, $fileName] = $this->storePdfFile($request);
+            [$filePath, $fileName] = $this->storeDocumentFile($request);
             if ($oldPath && $oldPath !== $filePath && ! Ordinance::where('id', '!=', $ordinance->id)->where('file_path', $oldPath)->exists()) {
                 Storage::disk('local')->delete($oldPath);
             }
@@ -299,7 +299,7 @@ class OrdinanceController extends Controller
         return 'AN ORDINANCE '.$title;
     }
 
-    private function storePdfFile(Request $request): array
+    private function storeDocumentFile(Request $request): array
     {
         if (! $request->hasFile('file')) {
             return [null, null];

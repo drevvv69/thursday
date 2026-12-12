@@ -8,7 +8,7 @@
 <title>@yield('title') – Staff – Municipality of Victoria</title>
 <script src="{{ asset('js/theme.js') }}"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ asset('css/staff.css') }}">
+<link rel="stylesheet" href="{{ asset('css/staff.css') }}?v={{ filemtime(public_path('css/staff.css')) }}">
 <link rel="stylesheet" href="{{ asset('css/base.css') }}">
 <link rel="stylesheet" href="{{ asset('css/legal.css') }}">
 <link rel="stylesheet" href="{{ asset('css/role-sidebar.css') }}">

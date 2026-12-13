@@ -27,9 +27,6 @@
   <x-kpi-card label="Recurring issues" :value="$recurring" :href="route('staff.recurring')">
     <x-slot:icon><svg viewBox="0 0 24 24"><path d="M4 17 9 12l4 3 7-8"/><path d="M15 7h5v5"/></svg></x-slot:icon>
   </x-kpi-card>
-  <x-kpi-card label="Ordinances flagged" :value="$flagged" :href="route('staff.ordinances.index')">
-    <x-slot:icon><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v5h5M9 13h7M9 17h7"/></svg></x-slot:icon>
-  </x-kpi-card>
 </div>
 
 {{-- Filters (the page reloads with the chosen values) --}}
@@ -78,7 +75,16 @@
 
   <section class="card dashboard-panel dashboard-panel-coverage">
     <h2>Ordinance Match Coverage</h2>
-    <p class="muted small">Coverage for the selected date range. Disapproved concerns are excluded.</p>
+    <p class="muted small">Coverage follows the selected date range (This month by default); the first three KPIs show all-time totals for the selected barangay/category. Recurring issues use the selected period. Disapproved concerns are excluded.</p>
+    @php
+      $coverageCounts = collect($coverage)->keyBy('label');
+      $coverageTotal = collect($coverage)->sum('count');
+      $coverageBreakdown = [
+        ['label' => 'Matched', 'count' => data_get($coverageCounts->get('Matched'), 'count', 0), 'tone' => 'matched'],
+        ['label' => 'Pending Review', 'count' => data_get($coverageCounts->get('Pending'), 'count', 0), 'tone' => 'pending'],
+        ['label' => 'Unmatched / Policy Gap', 'count' => data_get($coverageCounts->get('Unmatched / Policy Gap'), 'count', 0), 'tone' => 'gap'],
+      ];
+    @endphp
     <div class="dashboard-chart-box dashboard-coverage-chart">
       <canvas id="coverageChart" aria-label="Doughnut chart of ordinance match coverage" role="img"></canvas>
       <div class="dashboard-coverage-center" aria-hidden="true">
@@ -86,12 +92,26 @@
         <span>Match Rate</span>
       </div>
     </div>
-    <div class="dashboard-coverage-legend" aria-label="Match coverage counts">
-      @foreach($coverage as $item)
-        <div class="dashboard-coverage-legend-item">
-          <span class="dashboard-coverage-legend-dot" aria-hidden="true"></span>
-          <span>{{ $item['label'] }}</span>
-          <strong>{{ number_format($item['count']) }}</strong>
+    <div class="dashboard-coverage-breakdown" aria-label="Match coverage counts and percentages">
+      @foreach($coverageBreakdown as $item)
+        @php
+          $percentage = $coverageTotal > 0 ? ($item['count'] / $coverageTotal) * 100 : 0;
+          $formattedPercentage = number_format($percentage, 1, '.', '');
+        @endphp
+        <div class="dashboard-coverage-row" data-tone="{{ $item['tone'] }}">
+          <div class="dashboard-coverage-row-heading">
+            <span class="dashboard-coverage-row-label">
+              <span class="dashboard-coverage-row-dot" aria-hidden="true"></span>
+              {{ $item['label'] }}
+            </span>
+            <span class="dashboard-coverage-row-value">
+              <strong>{{ number_format($item['count']) }}</strong>
+              <span>{{ number_format($percentage, 1) }}%</span>
+            </span>
+          </div>
+          <div class="dashboard-coverage-progress" role="progressbar" aria-label="{{ $item['label'] }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $formattedPercentage }}" aria-valuetext="{{ number_format($item['count']) }} concerns, {{ number_format($percentage, 1) }}%">
+            <span class="dashboard-coverage-progress-fill" style="width: {{ $formattedPercentage }}%"></span>
+          </div>
         </div>
       @endforeach
     </div>

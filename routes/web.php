@@ -190,7 +190,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'auth.session', 'act
     Route::get('barangays/export/csv', [BarangayController::class, 'exportCsv'])->name('barangays.export.csv');
     Route::get('barangays/export/pdf', [BarangayController::class, 'exportPdf'])->name('barangays.export.pdf');
     Route::get('accounts', [MemberController::class, 'index'])->name('members.index');
-    Route::get('accounts/import-template', [MemberController::class, 'citizenCsvTemplate'])->name('members.import-template');
+    Route::get('accounts/import-template', [MemberController::class, 'sbMemberCsvTemplate'])->name('members.import-template');
     Route::get('accounts/resident-registry/template', [MemberController::class, 'residentRegistryTemplate'])->name('members.resident-registry.template');
     Route::post('accounts/resident-registry/import', [MemberController::class, 'importResidentRegistry'])->name('members.resident-registry.import');
     Route::get('accounts/{member}/residency-proof', [MemberController::class, 'residencyProof'])->name('members.residency-proof');

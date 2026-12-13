@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Staff;
 
 use App\Http\Controllers\Controller;
 use App\Models\Concern;
-use App\Models\IssueFlag;
 use App\Services\RecurringIssues;
 use App\Services\ReviewAttention;
 use Illuminate\Http\Request;
@@ -109,6 +108,12 @@ class DashboardController extends Controller
             ->where('submitted_at', '<=', now())
             ->get(['barangay', 'categories', 'submitted_at', 'analyzed_at', 'matched_at', 'reviewed_at', 'decision']);
         $todayCount = $concerns->filter(fn (Concern $concern) => $concern->submitted_at->isToday())->count();
+        $overallConcerns = Concern::filter(['barangay' => $barangay, 'category' => $category])
+            ->whereNull('canonical_concern_id')
+            ->where('submitted_at', '<=', now())
+            ->get(['barangay', 'categories', 'submitted_at', 'analyzed_at', 'matched_at', 'reviewed_at', 'decision']);
+        $overallTotal = $overallConcerns->count();
+        $overallMatched = $overallConcerns->filter(fn (Concern $concern) => $concern->isMatched())->count();
         $confirmedConcerns = $concerns->filter(fn (Concern $concern) => $concern->decision === 'confirmed'
             || ($concern->reviewed_at !== null && $concern->decision === null));
         $confirmedByBarangay = $confirmedConcerns->groupBy('barangay')->map->count()->sortDesc()->take(10);
@@ -141,9 +146,6 @@ class DashboardController extends Controller
             })
             ->sort(fn ($a, $b) => [$b['total'], $a['name']] <=> [$a['total'], $b['name']])
             ->values();
-
-        $total   = $rows->sum('total');
-        $matched = $rows->sum('matched');
 
         $coverageConcerns = $concerns->reject(fn (Concern $concern) => $concern->decision === 'rejected');
         $totalValidConcerns = $coverageConcerns->count();
@@ -230,12 +232,11 @@ class DashboardController extends Controller
             'barangay'  => $barangay,
             'category'  => $category,
             'rows'      => $rows,
-            'total'     => $total,
+            'total'     => $overallTotal,
             'todayCount' => $todayCount,
-            'matched'   => $matched,
-            'pending'   => $total - $matched,
+            'matched'   => $overallMatched,
+            'pending'   => $overallTotal - $overallMatched,
             'recurring' => $recurring->find($months, $barangay, $category)->count(),
-            'flagged'   => IssueFlag::where('type', IssueFlag::REVIEW)->whereNotNull('ordinance_id')->distinct('ordinance_id')->count('ordinance_id'),
             'coverage' => $coverage,
             'matchRate' => $matchRate,
             'topBarangays' => $topBarangays,

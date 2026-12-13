@@ -205,15 +205,15 @@ class MemberController extends Controller
         return back();
     }
 
-    public function citizenCsvTemplate()
+    public function sbMemberCsvTemplate()
     {
         return response()->streamDownload(function () {
             $output = fopen('php://output', 'w');
             fputcsv($output, ['employee_id', 'first_name', 'middle_name', 'last_name', 'email', 'office_or_committee'], ',', '"', '');
-            fputcsv($output, ['VIC-2026-0014', 'Juan', 'Santos', 'Dela Cruz', 'j.delacruz@victoria-ormindoro.gov.ph', 'MENRO'], ',', '"', '');
-            fputcsv($output, ['VIC-2026-0015', 'Ana', '', 'Reyes', 'a.reyes@victoria-ormindoro.gov.ph', 'Committee on Environmental Protection'], ',', '"', '');
+            fputcsv($output, ['EMP-2026-001', 'Juan', 'Santos', 'Dela Cruz', 'j.delacruz@victoria-ormindoro.gov.ph', 'MENRO'], ',', '"', '');
+            fputcsv($output, ['EMP-2026-002', 'Ana', '', 'Reyes', 'a.reyes@victoria-ormindoro.gov.ph', 'Committee on Environmental Protection'], ',', '"', '');
             fclose($output);
-        }, 'staff-sb-member-template.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }, 'sb-member-template.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     public function importPersonnel(Request $request, EmailOtpService $otpService)
@@ -221,6 +221,7 @@ class MemberController extends Controller
         $request->validate([
             'personnel_import_file' => ['required', 'file', 'mimes:csv,txt,xlsx', 'max:5120'],
         ]);
+        $role = 'sb_member';
         $file = $request->file('personnel_import_file');
         $isExcel = strtolower($file->getClientOriginalExtension()) === 'xlsx';
 
@@ -258,7 +259,7 @@ class MemberController extends Controller
         $expected = ['employee_id', 'first_name', 'middle_name', 'last_name', 'email', 'office_or_committee'];
         if ($headers !== $expected) {
             AuditLogger::security(
-                'Staff/SB personnel bulk import rejected',
+                'SB Member bulk import rejected',
                 'Invalid headers; import_type=personnel'
             );
             return back()->withErrors([
@@ -270,7 +271,7 @@ class MemberController extends Controller
         }
 
         $validOffices = collect(config('admin.personnel_offices', []))
-            ->map(fn (string $office) => mb_strtolower(trim($office)))
+            ->mapWithKeys(fn (string $office) => [mb_strtolower(Str::squish($office)) => Str::squish($office)])
             ->all();
         $seenIds = [];
         $seenEmails = [];
@@ -299,12 +300,14 @@ class MemberController extends Controller
             $middleName = filled($row['middle_name']) ? $this->normalizePhilippineName((string) $row['middle_name']) : null;
             $lastName = $this->normalizePhilippineName((string) $row['last_name']);
             $email = strtolower(trim((string) $row['email']));
-            $office = Str::squish((string) $row['office_or_committee']);
-            $officeKey = mb_strtolower($office);
+            $officeInput = Str::squish((string) $row['office_or_committee']);
+            $officeKey = mb_strtolower($officeInput);
+            $office = $officeKey === '' ? null : ($validOffices[$officeKey] ?? null);
             $rowErrors = [];
 
-            if (! preg_match('/^(?:VIC-\d{4}-\d{4}|[A-Z0-9][A-Z0-9._-]{2,59})$/i', $employeeId)) {
-                $rowErrors[] = "Invalid employee_id '{$row['employee_id']}': use VIC-YYYY-NNNN or an alphanumeric LGU ID.";
+            if (! preg_match('/^(?:EMP-\d{4}-\d{3}|[A-Z0-9][A-Z0-9._-]{2,59})$/i', $employeeId)
+                || preg_match('/^VIC-\d{4}-\d{6}$/i', $employeeId)) {
+                $rowErrors[] = "Invalid employee_id '{$row['employee_id']}': use EMP-YYYY-NNN or another alphanumeric LGU ID, not a concern ticket reference.";
             }
             if (! $this->isValidPhilippineName($firstName, 2, 60)) {
                 $rowErrors[] = "Invalid first_name '{$row['first_name']}': use 2–60 alphabetic characters, spaces, hyphens, or Ñ/ñ.";
@@ -318,13 +321,16 @@ class MemberController extends Controller
             if (! filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 190) {
                 $rowErrors[] = "Invalid email '{$row['email']}': use a valid RFC-style email address.";
             }
-            if (! in_array($officeKey, $validOffices, true)) {
+            if ($officeKey !== '' && ! array_key_exists($officeKey, $validOffices)) {
                 $rowErrors[] = "Invalid office_or_committee '{$row['office_or_committee']}': use one of the listed Municipal Offices or Sangguniang Bayan Standing Committees.";
             }
 
             $idKey = mb_strtolower($employeeId);
             $emailKey = mb_strtolower($email);
-            if (! $rowErrors && (isset($seenIds[$idKey]) || User::withTrashed()->whereRaw('LOWER(TRIM(employee_id)) = ?', [$idKey])->exists())) {
+            if (! $rowErrors && (isset($seenIds[$idKey]) || User::withTrashed()->where(function ($query) use ($idKey) {
+                $query->whereRaw('LOWER(TRIM(id_number)) = ?', [$idKey])
+                    ->orWhereRaw('LOWER(TRIM(employee_id)) = ?', [$idKey]);
+            })->exists())) {
                 $skipped++;
                 continue;
             }
@@ -340,13 +346,16 @@ class MemberController extends Controller
             $seenIds[$idKey] = true;
             $seenEmails[$emailKey] = true;
             $temporaryPassword = TemporaryPasswordGenerator::generate();
-            $role = str_contains($officeKey, 'committee') ? 'sb_member' : 'staff';
             $name = trim($firstName.' '.($middleName ? $middleName.' ' : '').$lastName);
             $username = $this->usernameFor($email);
 
             try {
                 DB::transaction(function () use ($employeeId, $name, $firstName, $middleName, $lastName, $email, $office, $role, $temporaryPassword, $username, &$inserted, &$skipped, &$credentials) {
-                    $employeeExists = User::withTrashed()->whereRaw('LOWER(TRIM(employee_id)) = ?', [mb_strtolower($employeeId)])->lockForUpdate()->exists();
+                    $employeeExists = User::withTrashed()->where(function ($query) use ($employeeId) {
+                        $employeeIdKey = mb_strtolower($employeeId);
+                        $query->whereRaw('LOWER(TRIM(id_number)) = ?', [$employeeIdKey])
+                            ->orWhereRaw('LOWER(TRIM(employee_id)) = ?', [$employeeIdKey]);
+                    })->lockForUpdate()->exists();
                     $emailExists = User::withTrashed()->whereRaw('LOWER(TRIM(email)) = ?', [mb_strtolower($email)])->lockForUpdate()->exists();
                     if ($employeeExists || $emailExists) {
                         $skipped++;
@@ -359,11 +368,12 @@ class MemberController extends Controller
                         'last_name' => $lastName,
                         'username' => $username,
                         'employee_id' => $employeeId,
+                        'id_number' => $employeeId,
                         'office_or_committee' => $office,
                         'email' => $email,
                         'password' => Hash::make($temporaryPassword),
                         'must_change_password' => true,
-                        'committees' => str_contains(mb_strtolower($office), 'committee') ? [$office] : [],
+                        'committees' => $role === 'sb_member' && $office && str_contains(mb_strtolower($office), 'committee') ? [$office] : [],
                         'is_active' => false,
                         'is_activated' => false,
                         'email_verified_at' => null,
@@ -403,11 +413,11 @@ class MemberController extends Controller
             }
         }
         AuditLogger::security(
-            'Staff/SB personnel bulk import',
+            'SB Member bulk import',
             "Inserted: {$inserted}; Skipped duplicates: {$skipped}; Failed rows: ".count($failed).'; import_type=personnel'
         );
         session()->flash('import_summary', [
-            'type' => 'Staff / SB Personnel',
+            'type' => 'SB Member Accounts',
             'inserted' => $inserted,
             'skipped' => $skipped,
             'failed' => $failed,

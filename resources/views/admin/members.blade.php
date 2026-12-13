@@ -89,7 +89,7 @@
       import-dialog="importAccounts"
       :import-options="[
         ['label' => 'Import Resident RBI (Masterlist)', 'dialog' => 'importAccounts', 'mode' => 'rbi'],
-        ['label' => 'Import Staff / SB Accounts', 'dialog' => 'importAccounts', 'mode' => 'personnel'],
+        ['label' => 'Import SB Member Accounts', 'dialog' => 'importAccounts', 'mode' => 'personnel'],
       ]"
       :csv-url="route('admin.members.export.csv', request()->query())"
     />
@@ -391,7 +391,7 @@
     <h2>Bulk account and resident import</h2>
     <div class="import-mode-switch" role="tablist" aria-label="Import mode">
       <button type="button" class="btn import-mode-button is-active" role="tab" aria-selected="true" data-import-mode="rbi">Barangay Resident Masterlist (RBI)</button>
-      <button type="button" class="btn import-mode-button" role="tab" aria-selected="false" data-import-mode="personnel">Staff / SB Member Accounts</button>
+      <button type="button" class="btn import-mode-button" role="tab" aria-selected="false" data-import-mode="personnel">SB Member Accounts</button>
     </div>
 
     <section data-import-panel="rbi" class="stack">
@@ -422,8 +422,8 @@
 
     <section data-import-panel="personnel" class="stack" hidden>
       <form method="POST" action="{{ route('admin.members.import') }}" enctype="multipart/form-data" class="stack">@csrf
-        <p class="muted small">Creates Staff or SB Member accounts only. Temporary passwords are random and credentials are emailed securely.</p>
-        <p><a class="btn outline" href="{{ route('admin.members.import-template') }}">Download Staff/SB CSV Template</a></p>
+        <p class="muted small">Creates SB Member accounts directly from the uploaded list. Temporary passwords are randomly generated and credentials are emailed securely.</p>
+        <p><a class="btn outline" href="{{ route('admin.members.import-template') }}">Download SB CSV Template</a></p>
         <div class="field">
           <label for="personnel-import-file">CSV or Excel file *</label>
           <input id="personnel-import-file" type="file" name="personnel_import_file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
@@ -432,16 +432,16 @@
         <table class="table import-format-table">
           <thead><tr><th>Column</th><th>Requirement</th><th>Format / Example</th></tr></thead>
           <tbody>
-            <tr><td><code>employee_id</code></td><td>Required / Unique</td><td><code>VIC-2026-0014</code> or an alphanumeric LGU ID</td></tr>
+            <tr><td><code>employee_id</code></td><td>Required / Unique</td><td><code>EMP-2026-001</code>; stored as the employee ID and account ID</td></tr>
             <tr><td><code>first_name</code></td><td>Required</td><td>2–60 letters/spaces/hyphens; <code>Juan</code></td></tr>
             <tr><td><code>middle_name</code></td><td>Optional</td><td>Full middle name or blank; <code>Santos</code></td></tr>
             <tr><td><code>last_name</code></td><td>Required</td><td>2–60 letters/spaces/hyphens/suffixes; <code>Dela Cruz Jr.</code></td></tr>
             <tr><td><code>email</code></td><td>Required / Unique</td><td>Lowercase official email; <code>j.delacruz@victoria-ormindoro.gov.ph</code></td></tr>
             <tr>
               <td><code>office_or_committee</code></td>
-              <td>Required</td>
+              <td>Optional</td>
               <td>
-                One exact Municipal Office or Sangguniang Bayan Standing Committee name:
+                Leave blank if not assigned; otherwise enter a Municipal Office or Sangguniang Bayan Standing Committee name (case-insensitive):
                 <details class="import-office-list">
                   <summary>View accepted office / committee names</summary>
                   <ul>
@@ -456,7 +456,7 @@
         </table>
         <div class="actions">
           <button type="button" class="btn" onclick="this.closest('dialog').close()">Cancel</button>
-          <button type="submit" class="btn primary">Provision staff / SB accounts</button>
+          <button type="submit" class="btn primary">Provision SB Member accounts</button>
         </div>
       </form>
     </section>

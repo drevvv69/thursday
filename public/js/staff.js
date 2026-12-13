@@ -159,8 +159,20 @@
     var recurringMarkers = [];
     var heatLayer = null;
     var heatAvailable = false;
+    var mapStatusBase = "";
+    var reportCount = 0;
     var heatToggle = document.getElementById("toggleHeatmap");
     var recurringToggle = document.getElementById("toggleRecurring");
+    var updateLayerStatus = function () {
+      if (!mapStatusBase) return;
+      var message = mapStatusBase;
+      if (heatAvailable) {
+        message += " Heatmap is " + (heatToggle && heatToggle.checked ? "on." : "off.");
+      } else if (reportCount > 0) {
+        message += " Heatmap layer could not load.";
+      }
+      setStatus(message, !heatAvailable && reportCount > 0);
+    };
     var syncLayerToggles = function () {
       if (heatLayer && heatToggle) {
         if (heatToggle.checked && !map.hasLayer(heatLayer)) map.addLayer(heatLayer);
@@ -174,6 +186,7 @@
     document.querySelectorAll(".map-toggles input[type='checkbox']").forEach(function (toggle) {
       toggle.addEventListener("change", function () {
         syncLayerToggles();
+        updateLayerStatus();
       });
     });
     var escapeHtml = function (value) {
@@ -242,6 +255,7 @@
       var data = await response.json();
       map.invalidateSize();
       var reports = data.reports || [];
+      reportCount = reports.length;
       var heatPoints = reports.map(function (report) {
         return [Number(report.latitude), Number(report.longitude), Number(report.heat_intensity)];
       }).filter(function (point) {
@@ -251,8 +265,10 @@
       if (typeof L.heatLayer === "function") {
         heatLayer = L.heatLayer(heatPoints, {
           radius: 28,
-          blur: 20,
+          blur: 18,
           maxZoom: 15,
+          max: 1,
+          minOpacity: 0.2,
           gradient: { 0.3: "#3b82f6", 0.6: "#f59e0b", 1.0: "#dc2626" }
         });
         heatAvailable = true;
@@ -277,14 +293,13 @@
 
       if (bounds.length) {
         map.fitBounds(bounds, { padding: [25, 25], maxZoom: 15 });
-        setStatus(reports.length
-          ? "Map loaded with " + reports.length + " citizen-submitted concern marker(s)." + (heatAvailable ? " Heatmap is on." : " Heatmap layer could not load.")
-          : "Map loaded. No citizen-submitted concerns with saved coordinates match these filters.", !heatAvailable && reports.length > 0);
+        mapStatusBase = "Map loaded with " + reports.length + " citizen-submitted concern marker(s).";
       } else {
         map.setView([13.177, 121.278], 11);
         el.setAttribute("aria-label", "Interactive map of concern locations. No markers match the selected filters.");
-        setStatus("No citizen-submitted concerns with saved coordinates match these filters.", false);
+        mapStatusBase = "No citizen-submitted concerns with saved coordinates match these filters.";
       }
+      updateLayerStatus();
       setTimeout(function () { map.invalidateSize(); }, 100);
     } catch (error) {
       setStatus("Map data could not be loaded. Check your connection and retry.", true);

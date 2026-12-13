@@ -36,6 +36,7 @@ Route::get('/ordinances/{ordinance}/preview', [ConcernController::class, 'previe
 
 Route::view('/terms-of-use', 'legal.terms')->name('terms.show');
 Route::view('/privacy-policy', 'legal.privacy')->name('privacy.show');
+Route::view('/foi-manual', 'legal.foi')->name('foi.show');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
@@ -123,7 +124,7 @@ Route::middleware(['auth', 'auth.session', 'active', 'session.timeout', 'citizen
     Route::get('concerns/draft/photo', [ConcernController::class, 'draftPhoto'])->name('concerns.draft-photo');
     Route::get('concerns/{concern}/photo', [ConcernController::class, 'photo'])->name('concerns.photo');
     Route::delete('concerns/draft', [ConcernController::class, 'clear'])->name('concerns.clear');
-    Route::post('concerns', [ConcernController::class, 'store'])->name('concerns.store');
+    Route::post('concerns', [ConcernController::class, 'store'])->middleware('throttle:5,1')->name('concerns.store');
     Route::get('concerns/{concern}/confirmation', [ConcernController::class, 'confirmation'])->name('concerns.confirmation');
     Route::get('status', [ConcernController::class, 'status'])->name('concerns.status');
 });

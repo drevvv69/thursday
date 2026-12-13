@@ -43,15 +43,13 @@
   font-size: 11px;
 }
 
-.legal-brand-mark {
-  display: grid;
+.legal-brand .brand-seal {
+  display: block;
   width: 42px;
   height: 42px;
-  place-items: center;
-  border: 2px solid #fff;
+  flex: none;
   border-radius: 50%;
-  font-size: 19px;
-  font-weight: 800;
+  object-fit: cover;
 }
 
 .legal-navigation {

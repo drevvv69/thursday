@@ -49,7 +49,7 @@
       <nav aria-label="Legal and information links">
         <a href="{{ route('terms.show') }}" data-legal-dialog="terms-dialog">Terms of Use</a>
         <a href="{{ route('privacy.show') }}" data-legal-dialog="privacy-dialog">Privacy Policy</a>
-        <span>FOI Manual</span>
+        <a href="{{ route('foi.show') }}">FOI Manual</a>
       </nav>
     </div>
   </div>

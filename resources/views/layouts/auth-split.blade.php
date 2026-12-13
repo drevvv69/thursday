@@ -40,6 +40,8 @@
             <a href="{{ route('privacy.show') }}" data-legal-dialog="privacy-dialog">Privacy policy</a>
             <span aria-hidden="true">•</span>
             <a href="{{ route('terms.show') }}" data-legal-dialog="terms-dialog">Terms of use</a>
+            <span aria-hidden="true">•</span>
+            <a href="{{ route('foi.show') }}">FOI Manual</a>
         </footer>
     </main>
 </div>

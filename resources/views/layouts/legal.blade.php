@@ -11,18 +11,23 @@
 <body class="legal-page">
     <header class="legal-site-header">
         <a class="legal-brand" href="{{ route(auth()->user()?->homeRoute() ?? 'home') }}">
-            <span class="legal-brand-mark" aria-hidden="true">V</span>
+            @include('partials.seal')
             <span>Municipality of <strong>Victoria</strong><small>Oriental Mindoro, Philippines</small></span>
         </a>
         <nav class="legal-navigation" aria-label="Legal pages">
             <a href="{{ route('terms.show') }}">Terms of Use</a>
             <a href="{{ route('privacy.show') }}">Privacy Policy</a>
+            <a href="{{ route('foi.show') }}">FOI Manual</a>
+            @auth
+            <a class="legal-nav-cta" href="{{ route(auth()->user()->homeRoute()) }}">Back to Portal</a>
+            @else
             <a class="legal-nav-cta" href="{{ route('login') }}">Sign in</a>
+            @endauth
         </nav>
     </header>
     <main class="legal-main">
         <article class="legal-card">
-            <p class="legal-eyebrow">MUNICIPAL WASTE MANAGEMENT &amp; SANITATION</p>
+            <p class="legal-eyebrow">PUBLIC INFORMATION &amp; LEGAL RESOURCES</p>
             @yield('content')
         </article>
     </main>

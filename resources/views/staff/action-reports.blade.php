@@ -24,6 +24,16 @@
   .action-report-filter-spacer{height:44px}
   .action-report-filter-actions{display:flex;height:44px;align-items:center;justify-content:flex-end;flex-wrap:nowrap;gap:10px;margin:0}
   .role-main .action-report-filter-actions .btn{display:inline-flex;width:96px;height:44px;min-height:44px;align-items:center;justify-content:center;padding:8px 14px;border-radius:9px;font-size:13px;font-weight:800}
+  .action-report-charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:0 0 18px}
+  .action-report-chart-card{min-width:0;margin:0;padding:16px 18px;border:1px solid #e2e8f0;border-radius:14px;background:#fff}
+  .action-report-chart-card h2{margin:0;color:#0f172a;font-size:14px;font-weight:800}
+  .action-report-chart-list{display:grid;gap:10px;margin:14px 0 0;padding:0;list-style:none}
+  .action-report-chart-list li{display:grid;grid-template-columns:minmax(0,1fr) minmax(55px,1.5fr) auto;align-items:center;gap:9px;min-width:0;color:#334155;font-size:11px}
+  .action-report-chart-label{min-width:0;overflow-wrap:anywhere}
+  .action-report-bar-track{height:9px;overflow:hidden;border-radius:999px;background:#e2e8f0}
+  .action-report-bar-track span{display:block;height:100%;border-radius:inherit;background:#1d4ed8}
+  .action-report-chart-list strong{min-width:24px;color:#0f172a;text-align:right;font-variant-numeric:tabular-nums}
+  .action-report-chart-empty{grid-column:1/-1;color:#64748b!important}
   .action-report-card{overflow:hidden;margin:0;padding:0}
   .action-report-card-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid #e2e8f0}
   .action-report-card-header h2{margin:0;color:#0f172a;font-size:15px}
@@ -57,6 +67,7 @@
     .action-report-filter-actions{justify-content:stretch}
     .role-main .action-report-filter-actions .btn{flex:1;width:auto}
     .action-report-filter-spacer{display:none}
+    .action-report-charts{grid-template-columns:minmax(0,1fr)}
     .action-report-card-header{align-items:flex-start;flex-direction:column}
     .action-report-table th,.action-report-table td{padding:8px 5px;font-size:10px}
     .action-report-table th{font-size:9px}
@@ -66,8 +77,8 @@
 
 @section('content')
 <nav class="action-report-tabs" aria-label="Report type">
-  <a href="{{ route('staff.reports', ['tab' => 'concerns', 'barangay' => $filters['barangay'], 'start_date' => $filters['start_date'], 'end_date' => $filters['end_date']]) }}" @if($tab === 'concerns') aria-current="page" @endif>Community Concerns</a>
-  <a href="{{ route('staff.reports', ['tab' => 'violations', 'barangay' => $filters['barangay'], 'start_date' => $filters['start_date'], 'end_date' => $filters['end_date']]) }}" @if($tab === 'violations') aria-current="page" @endif>Ordinance Violations</a>
+  <a href="{{ route('staff.reports', ['tab' => 'concerns', 'barangay' => $filters['barangay'], 'month' => $filters['month'], 'year' => $filters['year'], 'start_date' => $filters['start_date'], 'end_date' => $filters['end_date']]) }}" @if($tab === 'concerns') aria-current="page" @endif>Community Concerns</a>
+  <a href="{{ route('staff.reports', ['tab' => 'violations', 'barangay' => $filters['barangay'], 'month' => $filters['month'], 'year' => $filters['year'], 'start_date' => $filters['start_date'], 'end_date' => $filters['end_date']]) }}" @if($tab === 'violations') aria-current="page" @endif>Ordinance Violations</a>
 </nav>
 
 <section class="card flush action-report-filter-card" aria-label="Report filters">
@@ -140,6 +151,24 @@
       </div>
       <div class="action-report-filter-spacer" aria-hidden="true"></div>
     @endif
+    <div>
+      <label for="report-month">Month</label>
+      <select class="form-select" id="report-month" name="month">
+        <option value="">All Months</option>
+        @foreach($months as $monthNumber => $monthName)
+          <option value="{{ $monthNumber }}" @selected($filters['month'] === (string) $monthNumber)>{{ $monthName }}</option>
+        @endforeach
+      </select>
+    </div>
+    <div>
+      <label for="report-year">Year</label>
+      <select class="form-select" id="report-year" name="year">
+        <option value="">All Years</option>
+        @foreach($years as $year)
+          <option value="{{ $year }}" @selected($filters['year'] === (string) $year)>{{ $year }}</option>
+        @endforeach
+      </select>
+    </div>
     <div class="action-report-date-field">
       <label for="report-start-date">Date From</label>
       <input id="report-start-date" type="date" name="start_date" value="{{ $filters['start_date'] }}" aria-label="Date From">
@@ -174,10 +203,30 @@
   @endforeach
 </section>
 
+<section class="action-report-charts" aria-label="Charts for filtered reports">
+  @foreach(['categories' => 'Top 8 Categories', 'barangays' => 'Top 8 Barangays'] as $chartKey => $chartTitle)
+    <article class="action-report-chart-card">
+      <h2>{{ $chartTitle }}</h2>
+      <ol class="action-report-chart-list">
+        @forelse($chartData[$chartKey] as $chartItem)
+          <li>
+            <span class="action-report-chart-label">{{ $chartItem['label'] }}</span>
+            <span class="action-report-bar-track" aria-hidden="true"><span style="width: {{ $chartItem['percentage'] }}%"></span></span>
+            <strong>{{ number_format($chartItem['count']) }}</strong>
+          </li>
+        @empty
+          <li class="action-report-chart-empty">No records match the selected filters.</li>
+        @endforelse
+      </ol>
+    </article>
+  @endforeach
+</section>
+
 <section class="card flush action-report-card" aria-labelledby="report-results-title">
   <header class="action-report-card-header">
     <div>
-      <h2 id="report-results-title">{{ $tab === 'concerns' ? 'Community Concerns' : 'Ordinance Violations' }}</h2>
+      <h2 id="report-results-title">Table Format</h2>
+      <span class="muted">{{ $tab === 'concerns' ? 'Community Concerns' : 'Ordinance Violations' }}</span>
       <span class="muted" title="{{ $filterSummary }}">{{ $filterSummary }}</span>
     </div>
     <x-data-toolbar

@@ -285,11 +285,20 @@ class ActionReportController extends Controller
             ? config('concerns.categories.'.$topCategoryKey.'.label', ucfirst($topCategoryKey))
             : '-';
         $topCategoryCount = $topCategoryKey ? $categoryTotals[$topCategoryKey] : 0;
+        $categoryChartCounts = collect($categoryTotals)
+            ->mapWithKeys(fn (int $count, string $categoryKey) => [
+                config('concerns.categories.'.$categoryKey.'.label', ucfirst($categoryKey)) => $count,
+            ])
+            ->all();
 
         return [
             'headers' => $detailHeaders,
             'detailHeaders' => $detailHeaders,
             'detailRows' => $detailRows,
+            'chartData' => [
+                'categories' => $this->chartSeries($categoryChartCounts),
+                'barangays' => $this->chartSeries($barangayTotals->all()),
+            ],
             'kpis' => [
                 ['label' => 'Filtered Reports', 'value' => number_format($total), 'detail' => 'Total matching active filters'],
                 ['label' => 'Resolution Rate', 'value' => number_format($total ? ($resolved / $total) * 100 : 0, 1).'%', 'detail' => number_format($resolved).' of '.number_format($total).' resolved'],
@@ -491,11 +500,20 @@ class ActionReportController extends Controller
         $topCategory = $topCategoryKey
             ? config('concerns.categories.'.$topCategoryKey.'.label', Str::headline($topCategoryKey))
             : '-';
+        $categoryChartCounts = $categoryCounts
+            ->mapWithKeys(fn (int $count, string $categoryKey) => [
+                config('concerns.categories.'.$categoryKey.'.label', Str::headline($categoryKey)) => $count,
+            ])
+            ->all();
 
         return [
             'headers' => $detailHeaders,
             'detailHeaders' => $detailHeaders,
             'detailRows' => $detailRows,
+            'chartData' => [
+                'categories' => $this->chartSeries($categoryChartCounts),
+                'barangays' => $this->chartSeries($barangayCounts->all()),
+            ],
             'kpis' => [
                 ['label' => 'Filtered Reports', 'value' => number_format($total), 'detail' => 'Total matching active filters'],
                 ['label' => 'Resolution Rate', 'value' => number_format($total ? ($resolved / $total) * 100 : 0, 1).'%', 'detail' => number_format($resolved).' of '.number_format($total).' resolved'],
@@ -527,6 +545,19 @@ class ActionReportController extends Controller
         return $strikeByViolation;
     }
 
+    private function chartSeries(array $counts): array
+    {
+        arsort($counts);
+        $counts = array_slice($counts, 0, 8, true);
+        $maximum = max($counts ?: [0]);
+
+        return collect($counts)->map(fn (int $count, string $label) => [
+            'label' => $label,
+            'count' => $count,
+            'percentage' => $maximum > 0 ? round(($count / $maximum) * 100, 1) : 0,
+        ])->values()->all();
+    }
+
     private function filterSummary(array $filters): string
     {
         $parts = [
@@ -534,6 +565,8 @@ class ActionReportController extends Controller
             'Date Range: '.($filters['start_date'] || $filters['end_date']
                 ? ($filters['start_date'] ?: 'Beginning').' to '.($filters['end_date'] ?: 'Present')
                 : 'All Dates'),
+            'Month: '.($filters['month'] !== '' ? self::MONTHS[(int) $filters['month']] : 'All Months'),
+            'Year: '.($filters['year'] ?: 'All Years'),
         ];
         if ($filters['tab'] === 'concerns') {
             $parts[] = 'Category: '.($filters['category'] !== ''

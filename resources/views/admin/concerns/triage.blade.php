@@ -1,6 +1,6 @@
 @extends('layouts.admin')
-@section('title', 'Concern Triage')
-@section('heading', 'Concern Triage')
+@section('title', 'Concerns')
+@section('heading', 'Concerns')
 @section('lead', 'Review complete citizen tickets in FIFO order, track service deadlines, and link related reports.')
 
 @push('head')
@@ -16,27 +16,19 @@
   </div>
 @endif
 
-<section class="kpi-grid triage-kpi-grid" aria-label="Concern queue and service level summary">
-  <article class="kpi-card kpi-card--primary triage-kpi">
-    <span class="kpi-label">Pending Review (FIFO)</span>
-    <strong class="kpi-value">{{ number_format($kpis['pending']) }}</strong>
-    <span class="kpi-detail">Oldest complete submission first</span>
-  </article>
-  <article class="kpi-card triage-kpi {{ $kpis['nearing'] > 0 ? 'triage-kpi--warning' : '' }}">
-    <span class="kpi-label">Nearing 72-Hour EO No. 6 Limit</span>
-    <strong class="kpi-value">{{ number_format($kpis['nearing']) }}</strong>
-    <span class="kpi-detail">Due within the next {{ $slaHoursThreshold }} hours</span>
-  </article>
-  <article class="kpi-card triage-kpi">
-    <span class="kpi-label">Active / In Progress</span>
-    <strong class="kpi-value">{{ number_format($kpis['active']) }}</strong>
-    <span class="kpi-detail">RA 11032 resolution target assigned</span>
-  </article>
-  <article class="kpi-card triage-kpi">
-    <span class="kpi-label">Flagged Duplicate Clusters</span>
-    <strong class="kpi-value">{{ number_format($kpis['duplicate_clusters']) }}</strong>
-    <span class="kpi-detail">Master tickets with linked reports</span>
-  </article>
+<section class="row g-3 shared-kpi-grid" aria-label="Concern queue and service level summary">
+  <x-kpi-card label="Pending Review (FIFO)" :value="number_format($kpis['pending'])" detail="Oldest complete submission first" primary>
+    <x-slot:icon><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg></x-slot:icon>
+  </x-kpi-card>
+  <x-kpi-card label="Nearing 72-Hour EO No. 6 Limit" :value="number_format($kpis['nearing'])" :detail="'Due within the next '.$slaHoursThreshold.' hours'" :warning="$kpis['nearing'] > 0">
+    <x-slot:icon><svg viewBox="0 0 24 24"><path d="M12 3 2.8 19a1.2 1.2 0 0 0 1 1.8h16.4a1.2 1.2 0 0 0 1-1.8L12 3Z"/><path d="M12 9v4m0 3h.01"/></svg></x-slot:icon>
+  </x-kpi-card>
+  <x-kpi-card label="Active / In Progress" :value="number_format($kpis['active'])" detail="RA 11032 resolution target assigned">
+    <x-slot:icon><svg viewBox="0 0 24 24"><path d="M4 12h4l2-6 4 12 2-6h4"/></svg></x-slot:icon>
+  </x-kpi-card>
+  <x-kpi-card label="Flagged Duplicate Clusters" :value="number_format($kpis['duplicate_clusters'])" detail="Master tickets with linked reports">
+    <x-slot:icon><svg viewBox="0 0 24 24"><rect x="4" y="4" width="13" height="15" rx="2"/><path d="M8 8h5M8 12h5M8 16h3"/><path d="M17 8h3v12H9"/></svg></x-slot:icon>
+  </x-kpi-card>
 </section>
 
 <form class="card card-body triage-filter-bar mb-3" method="GET" action="{{ route('admin.concerns.index') }}">

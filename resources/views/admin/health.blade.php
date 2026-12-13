@@ -44,35 +44,19 @@
     <a class="btn" href="{{ route('admin.dashboard') }}">Reset</a>
   </div>
 </form>
-<div class="kpi-grid civic-kpi-grid civic-kpi-grid--four">
-  <a class="card kpi-card kpi-card--primary civic-kpi civic-kpi-primary" href="{{ route('admin.members.index') }}">
-    <div class="civic-kpi-copy">
-      <h2 class="kpi-label civic-kpi-label">Total Users</h2>
-      <div class="kpi-value civic-kpi-value">{{ $kpiMetricsAvailable ? number_format($totalUsers) : '—' }}</div>
-    </div>
-    <span class="civic-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M20 8v6m3-3h-6"/></svg></span>
-  </a>
-  <a class="card kpi-card civic-kpi civic-kpi-secondary" href="{{ route('admin.members.index', ['role' => 'citizen']) }}">
-    <div class="civic-kpi-copy">
-      <h2 class="kpi-label civic-kpi-label">Victoria Masterlist</h2>
-      <div class="kpi-value civic-kpi-value">{{ $kpiMetricsAvailable ? number_format($citizenCount) : '—' }}</div>
-    </div>
-    <span class="civic-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2"/><path d="M17 11a4 4 0 1 0 0-8m5 18v-2a4 4 0 0 0-3-3.87"/></svg></span>
-  </a>
-  <a class="card kpi-card civic-kpi civic-kpi-secondary" href="{{ route('admin.members.index', ['role' => 'sb_member']) }}">
-    <div class="civic-kpi-copy">
-      <h2 class="kpi-label civic-kpi-label">SB Members</h2>
-      <div class="kpi-value civic-kpi-value">{{ $kpiMetricsAvailable ? number_format($sbMemberCount) : '—' }}</div>
-    </div>
-    <span class="civic-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2"/><path d="M17 11a4 4 0 1 0 0-8m5 18v-2a4 4 0 0 0-3-3.87"/></svg></span>
-  </a>
-  <a class="card kpi-card civic-kpi civic-kpi-secondary" href="{{ route('staff.concerns.index') }}">
-    <div class="civic-kpi-copy">
-      <h2 class="kpi-label civic-kpi-label">Total Concerns</h2>
-      <div class="kpi-value civic-kpi-value">{{ $kpiMetricsAvailable ? number_format($totalConcerns) : '—' }}</div>
-    </div>
-    <span class="civic-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 3h8l4 4v18H5V3h2Z"/><path d="M9 9h6M9 13h6M9 17h4"/></svg></span>
-  </a>
+<div class="row g-3 shared-kpi-grid" aria-label="Administration summary">
+  <x-kpi-card label="Total Users" :value="$kpiMetricsAvailable ? number_format($totalUsers) : '—'" :href="route('admin.members.index')" primary>
+    <x-slot:icon><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M20 8v6m3-3h-6"/></svg></x-slot:icon>
+  </x-kpi-card>
+  <x-kpi-card label="Victoria Masterlist" :value="$kpiMetricsAvailable ? number_format($citizenCount) : '—'" :href="route('admin.members.index', ['role' => 'citizen'])">
+    <x-slot:icon><svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2"/><path d="M17 11a4 4 0 1 0 0-8m5 18v-2a4 4 0 0 0-3-3.87"/></svg></x-slot:icon>
+  </x-kpi-card>
+  <x-kpi-card label="SB Members" :value="$kpiMetricsAvailable ? number_format($sbMemberCount) : '—'" :href="route('admin.members.index', ['role' => 'sb_member'])">
+    <x-slot:icon><svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2"/><path d="M17 11a4 4 0 1 0 0-8m5 18v-2a4 4 0 0 0-3-3.87"/></svg></x-slot:icon>
+  </x-kpi-card>
+  <x-kpi-card label="Total Concerns" :value="$kpiMetricsAvailable ? number_format($totalConcerns) : '—'" :href="route('staff.concerns.index')">
+    <x-slot:icon><svg viewBox="0 0 24 24"><path d="M7 3h8l4 4v18H5V3h2Z"/><path d="M9 9h6M9 13h6M9 17h4"/></svg></x-slot:icon>
+  </x-kpi-card>
 </div>
 <h2 class="admin-section-heading">System Health &amp; Diagnostics</h2>
 <div class="grid-2 health-grid">

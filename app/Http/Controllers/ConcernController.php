@@ -29,9 +29,9 @@ class ConcernController extends Controller
         $stats = [
             'total'        => (clone $mine)->count(),
             'under_review' => (clone $mine)->whereNull('reviewed_at')->whereNull('resolved_at')->count(),
+            'in_progress'  => (clone $mine)->where('triage_status', 'in_progress')->whereNull('resolved_at')->count(),
             'resolved'     => (clone $mine)->whereNotNull('resolved_at')->count(),
         ];
-        $ordinanceCount = Ordinance::published()->count();
 
         // Search and filters from the page address (?q=...&category=...&status=...&barangay=...)
         $filters  = $request->only(['q', 'category', 'status', 'barangay']);
@@ -39,7 +39,7 @@ class ConcernController extends Controller
 
         $recent = (clone $mine)->filter($filters)->latest('submitted_at')->paginate(10)->withQueryString();
 
-        return view('concerns.dashboard', compact('stats', 'ordinanceCount', 'recent', 'filters', 'filtered'));
+        return view('concerns.dashboard', compact('stats', 'recent', 'filters', 'filtered'));
     }
 
     /** Step 1: the form (restored from the draft when coming back from the review page). */

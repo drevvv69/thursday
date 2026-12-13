@@ -22,10 +22,16 @@
 
   {{-- Overview --}}
   <div data-panel="ov">
-    <div class="stats">
-      <a class="stat" href="{{ route('staff.concerns.index', ['barangay' => $name, 'status' => 'Needs review']) }}"><span>Unmatched concerns</span><b>{{ $unmatched }}</b><span>Need an ordinance link</span></a>
-      <a class="stat" href="{{ route('staff.recurring', ['barangay' => $name]) }}"><span>Recurring issues</span><b>{{ $recurring }}</b><span>View recurring issues</span></a>
-      <a class="stat dark" href="{{ route('staff.concerns.index', ['barangay' => $name]) }}"><span>Total concerns</span><b>{{ $total }}</b><span>All time</span></a>
+    <div class="row g-3 shared-kpi-grid" aria-label="{{ $name }} concern summary">
+      <x-kpi-card label="Total concerns" :value="$total" :href="route('staff.concerns.index', ['barangay' => $name])" detail="All time" primary>
+        <x-slot:icon><svg viewBox="0 0 24 24"><path d="M7 3h8l4 4v14H7z"/><path d="M15 3v5h5M10 12h6M10 16h6"/></svg></x-slot:icon>
+      </x-kpi-card>
+      <x-kpi-card label="Unmatched concerns" :value="$unmatched" :href="route('staff.concerns.index', ['barangay' => $name, 'status' => 'Needs review'])" detail="Need an ordinance link">
+        <x-slot:icon><svg viewBox="0 0 24 24"><path d="M12 3v10m0 4h.01"/><circle cx="12" cy="12" r="9"/></svg></x-slot:icon>
+      </x-kpi-card>
+      <x-kpi-card label="Recurring issues" :value="$recurring" :href="route('staff.recurring', ['barangay' => $name])" detail="View recurring issues">
+        <x-slot:icon><svg viewBox="0 0 24 24"><path d="M4 17 9 12l4 3 7-8"/><path d="M15 7h5v5"/></svg></x-slot:icon>
+      </x-kpi-card>
     </div>
     <div class="grid-main mb">
       <section class="card">

@@ -14,19 +14,16 @@
     <ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
   </div>
 @endif
-<section class="kpi-grid barangay-kpi-grid" aria-label="Barangay summary">
-  <article class="card kpi-card">
-    <p class="kpi-value">{{ number_format((int) $barangayStats->total) }}</p>
-    <p class="kpi-label">Total barangays</p>
-  </article>
-  <article class="card kpi-card">
-    <p class="kpi-value">{{ number_format((int) $barangayStats->active) }}</p>
-    <p class="kpi-label">Active barangays</p>
-  </article>
-  <article class="card kpi-card">
-    <p class="kpi-value">{{ number_format((int) $barangayStats->inactive) }}</p>
-    <p class="kpi-label">Inactive barangays</p>
-  </article>
+<section class="row g-3 shared-kpi-grid" aria-label="Barangay summary">
+  <x-kpi-card label="Total barangays" :value="number_format((int) $barangayStats->total)" primary>
+    <x-slot:icon><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 10h1m4 0h1m-6 4h1m4 0h1"/></svg></x-slot:icon>
+  </x-kpi-card>
+  <x-kpi-card label="Active barangays" :value="number_format((int) $barangayStats->active)">
+    <x-slot:icon><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/></svg></x-slot:icon>
+  </x-kpi-card>
+  <x-kpi-card label="Inactive barangays" :value="number_format((int) $barangayStats->inactive)">
+    <x-slot:icon><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 8l8 8M16 8l-8 8"/></svg></x-slot:icon>
+  </x-kpi-card>
 </section>
 <x-admin.table-card
   title="Barangay register"

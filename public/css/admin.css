@@ -54,7 +54,6 @@ h3{font-size:15px;font-weight:600;margin:22px 0 2px}
 .health-grid>.card:hover{border-color:#b9c9e0;box-shadow:0 6px 16px rgba(11,42,91,.08)}
 .health-grid>.card>p.muted{margin:4px 0 0}
 .kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:16px}
-.barangay-kpi-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 .kpi-grid>.kpi-card:not(.civic-kpi){display:flex;min-width:0;min-height:108px;margin-bottom:0;padding:16px 18px;flex-direction:column;justify-content:center;border:1px solid rgba(42,90,140,.22);border-radius:12px;background:linear-gradient(135deg,#f5f9ff 0%,var(--blue-bg) 100%);box-shadow:0 3px 12px rgba(20,32,54,.04);text-decoration:none;transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease,background-color .16s ease}
 .kpi-grid>.kpi-card:hover{transform:translateY(-2px);border-color:var(--blue);background:linear-gradient(135deg,#eef5ff 0%,#dce9f8 100%);box-shadow:0 8px 18px rgba(42,90,140,.12)}
 .kpi-grid>.kpi-card:focus-visible{outline:3px solid #1d4ed8;outline-offset:3px}

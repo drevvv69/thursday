@@ -14,43 +14,22 @@
 
 @section('content')
 {{-- Key indicators --}}
-<div class="kpi-grid stats dashboard-stats civic-kpi-grid civic-kpi-grid--five">
-  <a class="kpi-card kpi-card--primary stat dashboard-stat civic-kpi civic-kpi-primary" href="{{ route('staff.concerns.index') }}" title="View all concerns">
-    <div class="dashboard-stat-copy civic-kpi-copy">
-      <span class="civic-kpi-label dashboard-kpi-label" style="display:block!important;visibility:visible!important;opacity:1!important;color:rgba(255,255,255,.85)!important;">Total concerns</span>
-      <b class="civic-kpi-value">{{ number_format($total) }}</b>
-      <span class="civic-kpi-trend">{{ number_format($todayCount) }} today</span>
-    </div>
-    <span class="civic-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 3h8l4 4v14H7z"/><path d="M15 3v5h5M4 7v14h3M10 12h6M10 16h6"/></svg></span>
-  </a>
-  <a class="kpi-card stat dashboard-stat civic-kpi civic-kpi-secondary" href="{{ route('staff.concerns.index',['status'=>'Reviewed']) }}" title="View reviewed concerns">
-    <div class="dashboard-stat-copy civic-kpi-copy">
-      <span class="civic-kpi-label dashboard-kpi-label">Matched</span>
-      <b class="civic-kpi-value">{{ number_format($matched) }}</b>
-    </div>
-    <span class="civic-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span>
-  </a>
-  <a class="kpi-card stat dashboard-stat civic-kpi civic-kpi-secondary" href="{{ route('staff.concerns.index',['status'=>'Needs review']) }}" title="View concerns needing review">
-    <div class="dashboard-stat-copy civic-kpi-copy">
-      <span class="civic-kpi-label dashboard-kpi-label">Pending</span>
-      <b class="civic-kpi-value">{{ number_format($pending) }}</b>
-    </div>
-    <span class="civic-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg></span>
-  </a>
-  <a class="kpi-card stat dashboard-stat civic-kpi civic-kpi-secondary" href="{{ route('staff.recurring') }}" title="View recurring issues">
-    <div class="dashboard-stat-copy civic-kpi-copy">
-      <span class="civic-kpi-label dashboard-kpi-label">Recurring issues</span>
-      <b class="civic-kpi-value">{{ $recurring }}</b>
-    </div>
-    <span class="civic-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 17 9 12l4 3 7-8"/><path d="M15 7h5v5"/></svg></span>
-  </a>
-  <a class="kpi-card stat dashboard-stat civic-kpi civic-kpi-secondary" href="{{ route('staff.ordinances.index') }}" title="View flagged ordinances">
-    <div class="dashboard-stat-copy civic-kpi-copy">
-      <span class="civic-kpi-label dashboard-kpi-label">Ordinances flagged</span>
-      <b class="civic-kpi-value">{{ $flagged }}</b>
-    </div>
-    <span class="civic-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v5h5M9 13h7M9 17h7"/></svg></span>
-  </a>
+<div class="row g-3 shared-kpi-grid" aria-label="Community overview">
+  <x-kpi-card label="Total concerns" :value="number_format($total)" :href="route('staff.concerns.index')" :detail="number_format($todayCount).' today'" primary>
+    <x-slot:icon><svg viewBox="0 0 24 24"><path d="M7 3h8l4 4v14H7z"/><path d="M15 3v5h5M4 7v14h3M10 12h6M10 16h6"/></svg></x-slot:icon>
+  </x-kpi-card>
+  <x-kpi-card label="Matched" :value="number_format($matched)" :href="route('staff.concerns.index', ['status' => 'Reviewed'])">
+    <x-slot:icon><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></x-slot:icon>
+  </x-kpi-card>
+  <x-kpi-card label="Pending" :value="number_format($pending)" :href="route('staff.concerns.index', ['status' => 'Needs review'])">
+    <x-slot:icon><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg></x-slot:icon>
+  </x-kpi-card>
+  <x-kpi-card label="Recurring issues" :value="$recurring" :href="route('staff.recurring')">
+    <x-slot:icon><svg viewBox="0 0 24 24"><path d="M4 17 9 12l4 3 7-8"/><path d="M15 7h5v5"/></svg></x-slot:icon>
+  </x-kpi-card>
+  <x-kpi-card label="Ordinances flagged" :value="$flagged" :href="route('staff.ordinances.index')">
+    <x-slot:icon><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v5h5M9 13h7M9 17h7"/></svg></x-slot:icon>
+  </x-kpi-card>
 </div>
 
 {{-- Filters (the page reloads with the chosen values) --}}

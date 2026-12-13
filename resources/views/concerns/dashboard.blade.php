@@ -24,31 +24,19 @@
         <h2 id="dashboard-overview-title">Report overview</h2>
       </div>
     </div>
-    <div class="kpi-grid stats civic-kpi-grid civic-kpi-grid--four">
-      <a class="kpi-card kpi-card--primary card stat civic-kpi civic-kpi-primary {{ !($filters['status'] ?? '') ? 'active-kpi' : '' }}" href="{{ route('citizen.dashboard') }}" @if(!($filters['status'] ?? '')) aria-current="page" @endif>
-        <div class="civic-kpi-copy">
-          <div class="lbl civic-kpi-label">My Concerns</div><div class="num civic-kpi-value">{{ $stats['total'] }}</div>
-        </div>
-        <span class="civic-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 3h8l4 4v18H5V3h2Z"/><path d="M9 9h6M9 13h6M9 17h4"/></svg></span>
-      </a>
-      <a class="kpi-card card stat civic-kpi civic-kpi-secondary {{ ($filters['status'] ?? '') === 'under_review' ? 'active-kpi' : '' }}" href="{{ route('citizen.dashboard', ['status' => 'under_review']) }}" @if(($filters['status'] ?? '') === 'under_review') aria-current="page" @endif>
-        <div class="civic-kpi-copy">
-          <div class="lbl civic-kpi-label">Under Review</div><div class="num civic-kpi-value">{{ $stats['under_review'] }}</div>
-        </div>
-        <span class="civic-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
-      </a>
-      <a class="kpi-card card stat civic-kpi civic-kpi-secondary" href="{{ route('concerns.ordinances') }}">
-        <div class="civic-kpi-copy">
-          <div class="lbl civic-kpi-label">Ordinances</div><div class="num civic-kpi-value">{{ $ordinanceCount }}</div>
-        </div>
-        <span class="civic-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v18H6.5A2.5 2.5 0 0 0 4 22V4.5Z"/><path d="M4 18a2.5 2.5 0 0 1 2.5-2.5H20"/></svg></span>
-      </a>
-      <a class="kpi-card card stat civic-kpi civic-kpi-secondary {{ ($filters['status'] ?? '') === 'resolved' ? 'active-kpi' : '' }}" href="{{ route('citizen.dashboard', ['status' => 'resolved']) }}" @if(($filters['status'] ?? '') === 'resolved') aria-current="page" @endif>
-        <div class="civic-kpi-copy">
-          <div class="lbl civic-kpi-label">Resolved</div><div class="num civic-kpi-value">{{ $stats['resolved'] }}</div>
-        </div>
-        <span class="civic-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/></svg></span>
-      </a>
+    <div class="row g-3 shared-kpi-grid" aria-label="Your concern summary">
+      <x-kpi-card label="My Concerns" :value="$stats['total']" :href="route('citizen.dashboard')" primary :active="!($filters['status'] ?? '')">
+        <x-slot:icon><svg viewBox="0 0 24 24"><path d="M7 3h8l4 4v18H5V3h2Z"/><path d="M9 9h6M9 13h6M9 17h4"/></svg></x-slot:icon>
+      </x-kpi-card>
+      <x-kpi-card label="Under Review" :value="$stats['under_review']" :href="route('citizen.dashboard', ['status' => 'under_review'])" :active="($filters['status'] ?? '') === 'under_review'">
+        <x-slot:icon><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></x-slot:icon>
+      </x-kpi-card>
+      <x-kpi-card label="In Progress" :value="$stats['in_progress']" :href="route('citizen.dashboard', ['status' => 'in_progress'])" :active="($filters['status'] ?? '') === 'in_progress'">
+        <x-slot:icon><svg viewBox="0 0 24 24"><path d="M4 12h4l2-6 4 12 2-6h4"/></svg></x-slot:icon>
+      </x-kpi-card>
+      <x-kpi-card label="Resolved" :value="$stats['resolved']" :href="route('citizen.dashboard', ['status' => 'resolved'])" :active="($filters['status'] ?? '') === 'resolved'">
+        <x-slot:icon><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/></svg></x-slot:icon>
+      </x-kpi-card>
     </div>
   </section>
 
@@ -80,6 +68,7 @@
             <select class="form-select" id="concern-status" name="status">
               <option value="">All statuses</option>
               <option value="under_review" @selected(($filters['status'] ?? '') === 'under_review')>Under Review</option>
+              <option value="in_progress" @selected(($filters['status'] ?? '') === 'in_progress')>In Progress</option>
               <option value="reviewed" @selected(($filters['status'] ?? '') === 'reviewed')>Reviewed</option>
               <option value="resolved" @selected(($filters['status'] ?? '') === 'resolved')>Resolved</option>
             </select>

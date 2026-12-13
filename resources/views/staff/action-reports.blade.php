@@ -24,16 +24,6 @@
   .action-report-filter-spacer{height:44px}
   .action-report-filter-actions{display:flex;height:44px;align-items:center;justify-content:flex-end;flex-wrap:nowrap;gap:10px;margin:0}
   .role-main .action-report-filter-actions .btn{display:inline-flex;width:96px;height:44px;min-height:44px;align-items:center;justify-content:center;padding:8px 14px;border-radius:9px;font-size:13px;font-weight:800}
-  .action-report-kpis{grid-template-columns:repeat(4,minmax(0,1fr))!important;margin:0 0 18px!important}
-  .action-report-kpi{min-height:148px!important;height:148px!important;margin:0;padding:18px 20px!important;border-radius:14px!important}
-  .action-report-kpi-label{margin:0;color:#64748b;font-size:12px!important;font-weight:700!important;line-height:1.25!important;white-space:normal!important}
-  .action-report-kpi-value{display:flex;min-height:54px;align-items:center;margin:4px 0 0!important;color:#112e5b;font-size:clamp(24px,2.2vw,30px)!important;font-weight:800;line-height:1.12!important;word-break:normal!important;overflow-wrap:normal!important;white-space:normal;overflow:visible;text-overflow:clip}
-  .action-report-kpi:nth-child(4) .action-report-kpi-value{max-width:100%;font-size:clamp(17px,1.45vw,21px)!important;line-height:1.28!important}
-  .action-report-kpi-detail{margin:5px 0 0!important;align-self:stretch;color:#64748b;font-size:12px!important;line-height:1.25!important}
-  .action-report-kpi.kpi-card--primary{background:#112e5b!important;border-color:#112e5b!important}
-  .action-report-kpi.kpi-card--primary .action-report-kpi-label{color:#cbd5e1!important}
-  .action-report-kpi.kpi-card--primary .action-report-kpi-value{color:#fff!important}
-  .action-report-kpi.kpi-card--primary .action-report-kpi-detail{color:#dbe4ef!important}
   .action-report-card{overflow:hidden;margin:0;padding:0}
   .action-report-card-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid #e2e8f0}
   .action-report-card-header h2{margin:0;color:#0f172a;font-size:15px}
@@ -59,7 +49,6 @@
   .action-report-pagination[hidden]{display:none}
   @media(max-width:1100px){
     .action-report-filter-form{grid-template-columns:repeat(2,minmax(0,1fr))}
-    .action-report-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}
   }
   @media(max-width:700px){
     .action-report-tabs{width:100%}
@@ -68,11 +57,9 @@
     .action-report-filter-actions{justify-content:stretch}
     .role-main .action-report-filter-actions .btn{flex:1;width:auto}
     .action-report-filter-spacer{display:none}
-    .action-report-kpis{grid-template-columns:minmax(0,1fr)!important}
     .action-report-card-header{align-items:flex-start;flex-direction:column}
     .action-report-table th,.action-report-table td{padding:8px 5px;font-size:10px}
     .action-report-table th{font-size:9px}
-    .action-report-kpi{min-height:100px;padding:12px}
   }
 </style>
 @endpush
@@ -169,13 +156,21 @@
   </form>
 </section>
 
-<section class="kpi-grid action-report-kpis" aria-label="Filtered report summary">
+<section class="row g-3 shared-kpi-grid" aria-label="Filtered report summary">
   @foreach($kpis as $kpi)
-    <article class="kpi-card action-report-kpi {{ $loop->first ? 'kpi-card--primary' : '' }}">
-      <p class="action-report-kpi-label">{{ $kpi['label'] }}</p>
-      <strong class="action-report-kpi-value" title="{{ $kpi['value'] }}">{{ $kpi['value'] }}</strong>
-      <p class="action-report-kpi-detail">{{ $kpi['detail'] }}</p>
-    </article>
+    <x-kpi-card :label="$kpi['label']" :value="$kpi['value']" :detail="$kpi['detail']" :primary="$loop->first">
+      <x-slot:icon>
+        @if($loop->index === 0)
+          <svg viewBox="0 0 24 24"><path d="M7 3h8l4 4v14H7z"/><path d="M15 3v5h5M10 12h6M10 16h6"/></svg>
+        @elseif($loop->index === 1)
+          <svg viewBox="0 0 24 24"><path d="M4 19V5m0 14h16"/><path d="m7 15 4-4 3 2 5-6"/></svg>
+        @elseif($loop->index === 2)
+          <svg viewBox="0 0 24 24"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+        @else
+          <svg viewBox="0 0 24 24"><path d="M4 19V5m0 14h16"/><path d="M8 15v-3m4 3V7m4 8v-5"/></svg>
+        @endif
+      </x-slot:icon>
+    </x-kpi-card>
   @endforeach
 </section>
 

@@ -195,9 +195,10 @@ class Concern extends Model
             $query->where('barangay', $barangay);
         }
 
-        // Status: same meaning as statusLabel()
+        // Status filters used by the citizen dashboard.
         match ($filters['status'] ?? null) {
             'under_review' => $query->whereNull('reviewed_at')->whereNull('resolved_at'),
+            'in_progress' => $query->where('triage_status', 'in_progress')->whereNull('resolved_at'),
             'reviewed'     => $query->whereNotNull('reviewed_at')->whereNull('resolved_at'),
             'resolved'     => $query->whereNotNull('resolved_at'),
             default        => null,

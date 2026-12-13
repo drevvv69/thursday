@@ -19,46 +19,7 @@ class EmailOtpService
     /** Generate and email a new six-digit code. */
     public function send(string $email, string $purpose): void
     {
-        if (! in_array($purpose, [
-            'citizen_registration',
-            'citizen_activation',
-            'masterlist_activation',
-            'staff_registration',
-            'password_reset',
-            'account_email',
-            'account_mobile',
-        ], true)) {
-            throw ValidationException::withMessages([
-                'otp' => 'The verification request is invalid. Please try again.',
-            ]);
-        }
-
-        try {
-            $this->assertMailIsSetUp();
-        } catch (ValidationException $exception) {
-            app(AdminActionableNotifications::class)->recordEmailDeliveryFailure();
-            throw $exception;
-        }
-
-        $otp = EmailOtp::firstOrNew([
-            'email' => $email,
-            'purpose' => $purpose,
-        ]);
-
-        if ($otp->exists && $otp->last_sent_at && $otp->last_sent_at->gt(now()->subSeconds(self::RESEND_SECONDS))) {
-            throw ValidationException::withMessages([
-                'otp' => 'Please wait 60 seconds before requesting another code.',
-            ]);
-        }
-
-        $code = (string) random_int(100000, 999999);
-
-        $otp->fill([
-            'code_hash' => Hash::make($code),
-            'expires_at' => now()->addMinutes(self::CODE_MINUTES),
-            'attempts' => 0,
-            'last_sent_at' => now(),
-        ])->save();
+        [$otp, $code] = $this->createCode($email, $purpose);
 
         try {
             Mail::send('emails.otp', [
@@ -72,14 +33,67 @@ class EmailOtpService
                 $message->to($email)->subject($subject);
             });
         } catch (Throwable $exception) {
-            $otp->delete();
-            report($exception);
-            app(AdminActionableNotifications::class)->recordEmailDeliveryFailure();
-
-            throw ValidationException::withMessages(['otp' => self::explain($exception)]);
+            $this->deliveryFailed($otp, $exception, 'otp');
         }
 
         app(AdminActionableNotifications::class)->clearEmailDeliveryFailure();
+    }
+
+    /** Send an account's activation code and temporary password in one provisioning email. */
+    public function sendProvisioningCredentials(
+        string $email,
+        string $name,
+        string $temporaryPassword,
+        string $role,
+    ): void {
+        [$otp, $code] = $this->createCode($email, 'masterlist_activation');
+
+        try {
+            Mail::send('emails.temporary-password', [
+                'name' => $name,
+                'email' => $email,
+                'temporaryPassword' => $temporaryPassword,
+                'role' => $role,
+                'activationCode' => $code,
+                'minutes' => self::CODE_MINUTES,
+            ], function ($message) use ($email) {
+                $message->to($email)->subject('Your Victoria account activation and temporary password');
+            });
+        } catch (Throwable $exception) {
+            $this->deliveryFailed($otp, $exception, 'email');
+        }
+
+        app(AdminActionableNotifications::class)->clearEmailDeliveryFailure();
+    }
+
+    /** Reuse a recently sent code during sign-in instead of tripping the resend throttle. */
+    public function sendIfNotRecentlySent(string $email, string $purpose): bool
+    {
+        $otp = EmailOtp::query()
+            ->where('email', $email)
+            ->where('purpose', $purpose)
+            ->first();
+
+        if ($otp?->last_sent_at?->gt(now()->subSeconds(self::RESEND_SECONDS))) {
+            return false;
+        }
+
+        try {
+            $this->send($email, $purpose);
+        } catch (ValidationException $exception) {
+            $recentOtp = EmailOtp::query()
+                ->where('email', $email)
+                ->where('purpose', $purpose)
+                ->first();
+
+            if ($recentOtp?->last_sent_at?->gt(now()->subSeconds(self::RESEND_SECONDS))) {
+                return false;
+            }
+
+            throw $exception;
+        }
+
+        return true;
     }
 
     /** Send a newly provisioned account's temporary password by email. */
@@ -128,6 +142,61 @@ class EmailOtpService
             $this->fail('Gmail is not set up yet: MAIL_USERNAME and MAIL_PASSWORD in .env are empty or still show the example values. '
                 .'Put your Gmail address and a Google App Password there, then run php artisan config:clear.');
         }
+    }
+
+    /** @return array{EmailOtp, string} */
+    private function createCode(string $email, string $purpose): array
+    {
+        if (! in_array($purpose, [
+            'citizen_registration',
+            'citizen_activation',
+            'masterlist_activation',
+            'staff_registration',
+            'password_reset',
+            'account_email',
+            'account_mobile',
+        ], true)) {
+            throw ValidationException::withMessages([
+                'otp' => 'The verification request is invalid. Please try again.',
+            ]);
+        }
+
+        try {
+            $this->assertMailIsSetUp();
+        } catch (ValidationException $exception) {
+            app(AdminActionableNotifications::class)->recordEmailDeliveryFailure();
+            throw $exception;
+        }
+
+        $otp = EmailOtp::firstOrNew([
+            'email' => $email,
+            'purpose' => $purpose,
+        ]);
+
+        if ($otp->exists && $otp->last_sent_at && $otp->last_sent_at->gt(now()->subSeconds(self::RESEND_SECONDS))) {
+            throw ValidationException::withMessages([
+                'otp' => 'Please wait 60 seconds before requesting another code.',
+            ]);
+        }
+
+        $code = (string) random_int(100000, 999999);
+        $otp->fill([
+            'code_hash' => Hash::make($code),
+            'expires_at' => now()->addMinutes(self::CODE_MINUTES),
+            'attempts' => 0,
+            'last_sent_at' => now(),
+        ])->save();
+
+        return [$otp, $code];
+    }
+
+    private function deliveryFailed(EmailOtp $otp, Throwable $exception, string $field): never
+    {
+        $otp->delete();
+        report($exception);
+        app(AdminActionableNotifications::class)->recordEmailDeliveryFailure();
+
+        throw ValidationException::withMessages([$field => self::explain($exception)]);
     }
 
     private function fail(string $debugMessage): never

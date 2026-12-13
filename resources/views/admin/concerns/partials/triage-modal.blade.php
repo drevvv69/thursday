@@ -1,14 +1,10 @@
 @php
     $currentStrikes = (int) $concern->current_strikes_count;
-    $officeOptions = collect($concern->primaryReviewers())
-        ->merge([
-            'Municipal Engineering Office',
-            'Municipal Health Office',
-            'Municipal Disaster Risk Reduction and Management Office',
-            'Barangay Captain of '.$concern->barangay,
-        ])
-        ->unique()
-        ->values();
+    $officeOptions = [
+        'MENRO',
+        'SB Committee on Environment',
+        'Barangay Captain of '.$concern->barangay,
+    ];
     $matches = $concern->matches
         ->sortByDesc('score')
         ->filter(fn ($match) => $match->ordinance?->isMatchingEligible())

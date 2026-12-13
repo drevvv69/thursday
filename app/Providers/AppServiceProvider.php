@@ -12,13 +12,13 @@ use Illuminate\Support\Facades\URL;
 use App\Models\ConcernCategory;
 use App\Models\Barangay;
 
-/** Place for app-wide setup. Nothing is needed here yet. */
+/** Registers shared application configuration and rate limits. */
 class AppServiceProvider extends ServiceProvider
 {
     /** Runs first: register services (none yet). */
     public function register(): void {}
 
-    /** Runs after everything is registered: app-wide setup (none yet). */
+    /** Configure pagination, rate limits, and environment-specific defaults. */
     public function boot(): void
     {
         Paginator::useBootstrapFive();

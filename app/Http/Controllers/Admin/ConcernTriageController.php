@@ -11,6 +11,7 @@ use App\Models\UserViolation;
 use App\Models\Violation;
 use App\Services\AuditLogger;
 use App\Services\ViolationStrikeManager;
+use App\Support\WorkingDayCalculator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -434,30 +435,16 @@ class ConcernTriageController extends Controller
 
     private function availableOffices(Concern $concern): array
     {
-        return collect($concern->primaryReviewers())
-            ->merge([
-                'Municipal Engineering Office',
-                'Municipal Health Office',
-                'Municipal Disaster Risk Reduction and Management Office',
-                'Barangay Captain of '.$concern->barangay,
-            ])
-            ->unique()
-            ->values()
-            ->all();
+        return [
+            'MENRO',
+            'SB Committee on Environment',
+            'Barangay Captain of '.$concern->barangay,
+        ];
     }
 
     private function addWorkingDays(Carbon $date, int $days): Carbon
     {
-        $holidays = config('concern_sla.philippine_holidays', []);
-        $added = 0;
-        while ($added < $days) {
-            $date->addDay();
-            if (! $date->isWeekend() && ! in_array($date->toDateString(), $holidays, true)) {
-                $added++;
-            }
-        }
-
-        return $date;
+        return WorkingDayCalculator::add($date, $days);
     }
 
     private function notifyCitizen(Concern $concern, string $title, string $message): void

@@ -52,7 +52,7 @@
       <h2>Issues recurring the longest</h2>
       <p class="muted small">Select a row to see details on the right.</p>
     </div>
-    <div class="table-wrap">
+    <div class="table-responsive table-wrap">
       <table class="table">
         <thead><tr><th>Description</th><th>Barangay</th><th>Category</th><th>First reported</th><th class="num">Times</th><th class="num">Months</th><th>Ordinance</th></tr></thead>
         <tbody>

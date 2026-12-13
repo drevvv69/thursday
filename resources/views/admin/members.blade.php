@@ -199,6 +199,15 @@
 @foreach($members as $member)
 @php
   $isEditingMember = request()->query('edit_member') == $member->id;
+  $editRole = $isEditingMember ? old('role', $member->role) : $member->role;
+  $editOffice = $isEditingMember ? old('office_or_committee', $member->office_or_committee) : $member->office_or_committee;
+  if (! filled($editOffice)) {
+    $editOffice = match ($editRole) {
+      'staff' => 'MENRO (Environment & Sanitation)',
+      'sb_member' => 'SB Committee on Environment',
+      default => null,
+    };
+  }
 @endphp
 <dialog id="edit-{{ $member->id }}" class="dialog account-edit-dialog" aria-labelledby="edit-title-{{ $member->id }}">
   <div class="account-edit-header">
@@ -223,13 +232,26 @@
       @if(! $member->isAdmin() || $member->id !== auth()->id())
       <div class="field">
         <label for="role-{{ $member->id }}">System Role *</label>
-        <select class="form-select" id="role-{{ $member->id }}" name="role" required data-original-value="{{ $member->role }}" data-confirm-role-change="Changing this system role changes account permissions. Continue?">
+        <select class="form-select" id="role-{{ $member->id }}" name="role" required data-member-role-select="{{ $member->id }}" data-original-value="{{ $member->role }}" data-confirm-role-change="Changing this system role changes account permissions. Continue?">
           <option value="citizen" @selected(($isEditingMember ? old('role', $member->role) : $member->role) === 'citizen')>Citizen</option>
-          <option value="staff" @selected(($isEditingMember ? old('role', $member->role) : $member->role) === 'staff')>Staff</option>
+          <option value="staff" @selected(($isEditingMember ? old('role', $member->role) : $member->role) === 'staff')>Municipal Staff</option>
           <option value="sb_member" @selected(($isEditingMember ? old('role', $member->role) : $member->role) === 'sb_member')>SB Member</option>
           <option value="admin" @selected(($isEditingMember ? old('role', $member->role) : $member->role) === 'admin')>Administrator</option>
         </select>
         @if($isEditingMember)@error('role', 'editMember')<div class="error" role="alert">{{ $message }}</div>@enderror @endif
+      </div>
+      <div class="field" id="office-field-{{ $member->id }}" @if(! in_array($editRole, ['staff', 'sb_member'], true)) hidden @endif>
+        <label for="office-{{ $member->id }}">Office / committee (for Staff or SB Member)</label>
+        <input class="form-control" id="office-{{ $member->id }}" name="office_or_committee" list="office-options-{{ $member->id }}" value="{{ $editOffice }}" maxlength="100" placeholder="Choose a preset or enter a custom office">
+        <datalist id="office-options-{{ $member->id }}">
+          @if($editRole === 'staff')
+            <option value="MENRO (Environment &amp; Sanitation)"></option>
+          @elseif($editRole === 'sb_member')
+            <option value="SB Committee on Environment"></option>
+          @endif
+        </datalist>
+        <small class="account-edit-help">Choose a preset or type a custom office/committee. Saved for Staff and SB Member accounts.</small>
+        @if($isEditingMember)@error('office_or_committee', 'editMember')<div class="error" role="alert">{{ $message }}</div>@enderror @endif
       </div>
       @endif
       @unless($member->isAdmin())
@@ -346,9 +368,29 @@
 @endforeach
 
 <dialog id="addAccount" class="dialog account-editor-dialog">
+  @php
+    $addAccountRole = old('role', 'citizen');
+    $addAccountOffice = old('office_or_committee');
+    if (! filled($addAccountOffice)) {
+      $addAccountOffice = match ($addAccountRole) {
+        'staff' => 'MENRO (Environment & Sanitation)',
+        'sb_member' => 'SB Committee on Environment',
+        default => null,
+      };
+    }
+  @endphp
   <form method="POST" action="{{ route('admin.members.store') }}" class="stack account-editor-form">@csrf
     <h2>+ Add Account</h2>
-    <p class="muted small">Provision a citizen account. A random temporary password and 6-digit email activation code are sent to the registered address; the person must verify the code and change the password.</p>
+    <p class="muted small">Provision a user account. A random temporary password and 6-digit email activation code are sent to the registered address; the person must verify the code and change the password.</p>
+    <div class="field">
+      <label for="new-account-role">Role *</label>
+      <select class="form-select" id="new-account-role" name="role" required>
+        <option value="citizen" @selected(old('role', 'citizen') === 'citizen')>Citizen</option>
+        <option value="staff" @selected(old('role') === 'staff')>Municipal Staff</option>
+        <option value="sb_member" @selected(old('role') === 'sb_member')>SB Member</option>
+      </select>
+      @error('role')<div class="error">{{ $message }}</div>@enderror
+    </div>
     <div class="field">
       <label for="new-account-id">ID number *</label>
       <input id="new-account-id" name="id_number" value="{{ old('id_number') }}" maxlength="60" required>
@@ -378,6 +420,18 @@
         @endforeach
       </select>
       @error('barangay')<div class="error">{{ $message }}</div>@enderror
+    </div>
+    <div class="field" id="new-account-office-field" @if(! in_array($addAccountRole, ['staff', 'sb_member'], true)) hidden @endif>
+      <label for="new-account-office">Office / Committee</label>
+      <input class="form-control" id="new-account-office" name="office_or_committee" list="new-account-office-options" value="{{ $addAccountOffice }}" maxlength="100" placeholder="Choose a preset or enter a custom office">
+      <datalist id="new-account-office-options">
+        @if($addAccountRole === 'staff')
+          <option value="MENRO (Environment &amp; Sanitation)"></option>
+        @elseif($addAccountRole === 'sb_member')
+          <option value="SB Committee on Environment"></option>
+        @endif
+      </datalist>
+      @error('office_or_committee')<div class="error">{{ $message }}</div>@enderror
     </div>
     <div class="actions">
       <button type="button" class="btn" onclick="this.closest('dialog').close()">Cancel</button>
@@ -486,12 +540,56 @@ document.querySelectorAll('[data-import-mode-option]').forEach(button=>{
 });
 const accountBarangaySelect=document.querySelector('[data-account-barangay]');
 const accountBarangayLabel=document.querySelector('[data-account-barangay-label]');
-const syncAccountBarangayRequirement=()=>{
-  if(!accountBarangaySelect||!accountBarangayLabel)return;
-  accountBarangaySelect.required=true;
-  accountBarangayLabel.textContent='*';
+const accountRoleSelect=document.getElementById('new-account-role');
+const accountOfficeField=document.getElementById('new-account-office-field');
+const accountOfficeInput=document.getElementById('new-account-office');
+const officePresets={
+  staff:['MENRO (Environment & Sanitation)'],
+  sb_member:['SB Committee on Environment']
 };
-syncAccountBarangayRequirement();
+const syncOfficeField=(roleSelect,officeField,officeInput,datalist,roleChanged=false)=>{
+  const role=roleSelect.value;
+  const presets=officePresets[role];
+  officeField.hidden=!presets;
+  if(!presets){
+    officeInput.value='';
+    datalist.replaceChildren();
+    return;
+  }
+  datalist.replaceChildren(...presets.map(value=>{
+    const option=document.createElement('option');
+    option.value=value;
+    return option;
+  }));
+  const office=officeInput.value.trim().replace(/\s+/g,' ').toLocaleLowerCase();
+  const incompatible=(role==='staff'&&office==='sb committee on environment')
+    ||(role==='sb_member'&&['menro','menro (environment & sanitation)'].includes(office));
+  if(roleChanged||!office||incompatible)officeInput.value=presets[0];
+};
+const syncAccountRoleFields=(roleChanged=false)=>{
+  if(!accountBarangaySelect||!accountBarangayLabel||!accountRoleSelect)return;
+  const isCitizen=accountRoleSelect.value==='citizen';
+  accountBarangaySelect.required=isCitizen;
+  accountBarangayLabel.textContent=isCitizen?'*':'';
+  syncOfficeField(
+    accountRoleSelect,
+    accountOfficeField,
+    accountOfficeInput,
+    document.getElementById('new-account-office-options'),
+    roleChanged,
+  );
+};
+accountRoleSelect?.addEventListener('change',()=>syncAccountRoleFields(true));
+syncAccountRoleFields();
+document.querySelectorAll('[data-member-role-select]').forEach(roleSelect=>{
+  const memberId=roleSelect.dataset.memberRoleSelect;
+  const officeField=document.getElementById(`office-field-${memberId}`);
+  const officeInput=document.getElementById(`office-${memberId}`);
+  const datalist=document.getElementById(`office-options-${memberId}`);
+  if(!officeField||!officeInput||!datalist)return;
+  roleSelect.addEventListener('change',()=>syncOfficeField(roleSelect,officeField,officeInput,datalist,true));
+  syncOfficeField(roleSelect,officeField,officeInput,datalist);
+});
 @if($errors->has('personnel_import_file') || $errors->has('account_import'))
 document.addEventListener('DOMContentLoaded',()=>{
   document.getElementById('importAccounts')?.showModal();
@@ -504,7 +602,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   document.querySelector('[data-import-mode="rbi"]')?.click();
 });
 @endif
-@if($errors->hasAny(['role','id_number','full_name','email','birthdate','barangay']))
+@if($errors->hasAny(['role','id_number','full_name','email','birthdate','barangay','office_or_committee']))
 document.addEventListener('DOMContentLoaded',()=>document.getElementById('addAccount')?.showModal());
 @endif
 @foreach($members as $member)

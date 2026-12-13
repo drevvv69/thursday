@@ -53,7 +53,7 @@
     </div>
     <section class="card flush">
       <div style="padding:16px 18px 6px"><h2>Concerns linked to {{ $name }}</h2><p class="muted small">Newest first.</p></div>
-      <div class="table-wrap"><table class="table concern-list-table">
+      <div class="table-responsive table-wrap"><table class="table concern-list-table">
         <colgroup><col style="width:20%"><col style="width:43%"><col style="width:22%"><col style="width:15%"></colgroup>
         <thead><tr><th>REFERENCE &amp; DATE</th><th>CONCERN &amp; CATEGORY</th><th>LOCATION</th><th>FISCAL YEAR</th></tr></thead>
         <tbody>
@@ -84,7 +84,7 @@
       <div class="btns"><button class="btn primary" type="submit">Filter</button><a class="btn" href="{{ route('staff.barangays.show', [$name, 'tab' => 'co']) }}">Reset</a></div>
     </form>
     <section class="card flush">
-      <div class="table-wrap"><table class="table concern-list-table">
+      <div class="table-responsive table-wrap"><table class="table concern-list-table">
         <colgroup><col style="width:20%"><col style="width:43%"><col style="width:22%"><col style="width:15%"></colgroup>
         <thead><tr><th>REFERENCE &amp; DATE</th><th>CONCERN &amp; CATEGORY</th><th>LOCATION</th><th>FISCAL YEAR</th></tr></thead>
         <tbody>
@@ -108,7 +108,7 @@
   <div data-panel="or" hidden>
     <section class="card flush">
       <div style="padding:16px 18px 6px"><h2>Ordinances matched here</h2><p class="muted small">Each concern is counted once, under its best ordinance.</p></div>
-      <div class="table-wrap"><table class="table">
+      <div class="table-responsive table-wrap"><table class="table">
         <thead><tr><th>Ordinance</th><th>Category</th><th class="num">Concerns</th><th></th></tr></thead>
         <tbody>
         @forelse($counts as $id => $n)

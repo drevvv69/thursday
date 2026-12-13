@@ -22,6 +22,10 @@
     <select class="form-select" id="fb" name="barangay"><option value="">All barangays</option>
       @foreach(config('concerns.barangays') as $b)<option value="{{ $b }}" @selected(($filters['barangay'] ?? '') === $b)>{{ $b }}</option>@endforeach
     </select></div>
+  <div class="office-queue-toggle">
+    <input class="office-queue-checkbox" type="checkbox" id="my-office-queue" name="my_office" value="1" @checked($filters['my_office'] ?? false)>
+    <label for="my-office-queue">My Office Queue</label>
+  </div>
   <div class="btns"><button class="btn primary" type="submit">Filter</button><a class="btn" href="{{ route('staff.concerns.index') }}">Reset</a></div>
 </form>
 
@@ -34,7 +38,7 @@
       :pdf-url="route('staff.concerns.export-pdf', request()->query())"
     />
   </div>
-  <div class="assigned-concerns-table-container">
+  <div class="table-responsive assigned-concerns-table-container">
     <table class="table victoria-table concern-list-table assigned-concerns-table assigned-concerns-compact-table">
       <caption>Community concerns</caption>
       <colgroup><col style="width:16%"><col style="width:22%"><col style="width:32%"><col style="width:18%"><col style="width:12%"></colgroup>

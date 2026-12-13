@@ -36,17 +36,19 @@
         @if($actionableAdminNotifications)
             @forelse($notifications as $notification)
                 <article class="notification-page-item {{ $notification['read_at'] ? '' : 'is-unread' }}">
-                    <div class="notification-page-copy">
+                    <div class="notification-page-copy min-w-0 flex-grow-1">
                         <div class="notification-page-item-heading">
                             <h2>{{ $notification['title'] }}</h2>
                             <span class="notification-page-badge {{ $notification['read_at'] ? '' : 'is-unread' }}">{{ $notification['read_at'] ? 'Resolved' : 'Action needed' }}</span>
                         </div>
-                        <p>{{ $notification['message'] }}</p>
+                        <p>{{ \App\Models\Notification::formatWaitingDays($notification['message'] ?? null) }}</p>
                         @if($notification['created_at'])
                             <time datetime="{{ $notification['created_at']->toISOString() }}">{{ $notification['created_at']->diffForHumans() }}</time>
                         @endif
                     </div>
-                    <a class="notification-page-button notification-page-button-secondary" href="{{ !empty($notification['id']) ? route('notifications.open', $notification['id']) : $notification['link'] }}">{{ $notification['action_label'] }}</a>
+                    <div class="notification-page-actions flex-shrink-0">
+                        <a class="notification-page-button notification-page-button-secondary" href="{{ !empty($notification['id']) ? route('notifications.open', $notification['id']) : $notification['link'] }}">{{ $notification['action_label'] }}</a>
+                    </div>
                 </article>
             @empty
                 <p class="notification-page-empty">No action is currently required.</p>
@@ -57,7 +59,7 @@
                 $strikeSeverity = \App\Models\Notification::strikeSeverityFor($notification->type);
             @endphp
             <article class="notification-page-item {{ $notification->read_at ? '' : 'is-unread' }}{{ $strikeSeverity ? ' notification-page-item--'.$strikeSeverity['class'] : '' }}">
-                <div class="notification-page-copy">
+                <div class="notification-page-copy min-w-0 flex-grow-1">
                     <div class="notification-page-item-heading">
                         <h2>{{ $notification->title }}</h2>
                         @if($strikeSeverity)
@@ -69,19 +71,23 @@
                             <span class="notification-page-badge">Read</span>
                         @endif
                     </div>
-                    <p>{{ $notification->message }}</p>
+                    <p>{{ \App\Models\Notification::formatWaitingDays($notification->message) }}</p>
                     @if($notification->created_at)
                         <time datetime="{{ $notification->created_at->toISOString() }}">{{ $notification->created_at->diffForHumans() }}</time>
                     @endif
                 </div>
-                @if($notification->link)
-                    <a class="notification-page-button notification-page-button-secondary" href="{{ route('notifications.open', $notification) }}">Open</a>
-                @endif
-                @if(! $notification->read_at)
-                    <form method="POST" action="{{ route('notifications.read', $notification) }}">
-                        @csrf
-                        <button class="notification-page-button notification-page-button-secondary" type="submit">Mark as read</button>
-                    </form>
+                @if($notification->link || ! $notification->read_at)
+                    <div class="notification-page-actions flex-shrink-0">
+                        @if($notification->link)
+                            <a class="notification-page-button notification-page-button-secondary" href="{{ route('notifications.open', $notification) }}">Open</a>
+                        @endif
+                        @if(! $notification->read_at)
+                            <form method="POST" action="{{ route('notifications.read', $notification) }}">
+                                @csrf
+                                <button class="notification-page-button notification-page-button-secondary" type="submit">Mark as read</button>
+                            </form>
+                        @endif
+                    </div>
                 @endif
             </article>
         @empty

@@ -31,7 +31,7 @@
 
     <section class="card flush">
       <div style="padding:16px 18px 6px"><h2>Victoria barangays</h2><p class="muted small">Showing {{ $rows->count() }} of {{ $all->count() }} barangays</p></div>
-      <div class="scroll" style="max-height:520px">
+      <div class="scroll table-responsive" style="max-height:520px">
         <table class="table">
           <thead><tr><th>Barangay</th><th class="num">Total concerns</th><th class="num">Matched</th><th class="num">Unmatched</th><th></th></tr></thead>
           <tbody>
@@ -51,7 +51,7 @@
   <div data-panel="off" hidden>
     <section class="card flush">
       <div style="padding:16px 18px 6px"><h2>Barangay officials</h2><p class="muted small">No official records are loaded yet. Add names and contact details here once the data is ready.</p></div>
-      <div class="scroll" style="max-height:520px">
+      <div class="scroll table-responsive" style="max-height:520px">
         <table class="table">
           <thead><tr><th>Barangay</th><th>Punong Barangay</th><th>Contact</th><th>Last updated</th></tr></thead>
           <tbody>

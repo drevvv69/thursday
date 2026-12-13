@@ -90,7 +90,6 @@ return [
     ],
     'personnel_offices' => [
         'MENRO',
-        'Municipal Engineering',
         'Sanitation Inspectorate',
         'Committee on Finance, Budget, and Appropriations',
         'Committee on Ways and Means',

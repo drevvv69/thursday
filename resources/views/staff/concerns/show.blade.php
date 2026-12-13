@@ -15,8 +15,16 @@
     $hits = $selected['hits'];
     $decided = in_array($concern->decision, ['confirmed', 'rejected'], true);
     $isEnvironmentConcern = $concern->isEnvironmentRelated();
-    $isEnvironmentCommitteeMember = auth()->user()->isEnvironmentCommitteeMember();
-    $canDecide = ! $isEnvironmentConcern || $isEnvironmentCommitteeMember;
+    $currentUser = auth()->user();
+    $hasStaffOffice = ! $currentUser->isStaff() || filled($currentUser->office_or_committee);
+    $isEnvironmentCommitteeMember = $currentUser->isEnvironmentCommitteeMember();
+    $canDecide = $hasStaffOffice && (! $isEnvironmentConcern || $isEnvironmentCommitteeMember || $currentUser->isStaff());
+    $defaultAssignedOffice = in_array($concern->assigned_to, $endorsementOffices, true)
+        ? $concern->assigned_to
+        : ($endorsementOffices[0] ?? '');
+    $defaultSlaTier = in_array((int) $concern->sla_tier_days, [3, 7, 20], true)
+        ? (int) $concern->sla_tier_days
+        : 7;
 @endphp
 <div class="staff-concern-detail-layout">
   <div class="staff-concern-main-column">
@@ -80,8 +88,29 @@
             <form method="POST" action="{{ route('staff.concerns.decide', $concern) }}">
               @csrf
               <input type="hidden" name="ordinance_id" value="{{ $sel->ordinance_id }}">
+              <div class="decision-routing-grid">
+                <div>
+                  <label for="decision-assigned-to">Target office *</label>
+                  <select class="form-select" id="decision-assigned-to" name="assigned_to" required>
+                    @foreach($endorsementOffices as $office)
+                      <option value="{{ $office }}" @selected(old('assigned_to', $defaultAssignedOffice) === $office)>{{ $office }}</option>
+                    @endforeach
+                  </select>
+                  @error('assigned_to')<div class="error" role="alert">{{ $message }}</div>@enderror
+                </div>
+                <div>
+                  <label for="decision-sla-tier">Resolution target *</label>
+                  <select class="form-select" id="decision-sla-tier" name="sla_tier_days" required>
+                    @foreach([3, 7, 20] as $days)
+                      <option value="{{ $days }}" @selected((int) old('sla_tier_days', $defaultSlaTier) === $days)>{{ $days }} working days</option>
+                    @endforeach
+                  </select>
+                  @error('sla_tier_days')<div class="error" role="alert">{{ $message }}</div>@enderror
+                </div>
+              </div>
               <label for="note">Message *</label>
               <textarea id="note" name="note" maxlength="500" required placeholder="Add a message for the activity log">{{ old('note') }}</textarea>
+              @error('decision')<div class="error" role="alert">{{ $message }}</div>@enderror
               <div class="staff-detail-actions">
                 <button class="btn primary" type="submit" name="action" value="confirm" {{ $concern->decision==='confirmed'?'disabled':'' }}>{{ $concern->decision==='confirmed' ? ($isEnvironmentConcern ? 'Concern approved' : 'Match confirmed').' on '.($concern->match_confirmed_at?->format('d M Y') ?: 'a previous date') : ($isEnvironmentConcern ? 'Approve concern' : 'Confirm match') }}</button>
                 <button class="btn danger" type="button" data-open="disapproveConcern" {{ $decided ? 'disabled' : '' }}>Disapprove concern</button>

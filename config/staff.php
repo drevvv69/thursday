@@ -4,11 +4,8 @@
 return [
     // Offices a concern can be reassigned to (the barangay captain of the concern's barangay is added automatically)
     'offices' => [
-        'Municipal Planning and Development Office',
-        'Municipal Environment and Natural Resources Office',
-        'Municipal Engineering Office',
-        'Municipal Health Office',
-        'Sangguniang Bayan Secretariat',
+        'MENRO',
+        'SB Committee on Environment',
     ],
 
     // Where the pins go on the dashboard map. Only these barangays have a pin for now.

@@ -17,16 +17,7 @@
         : ($concern->eo6_deadline_at->isPast()
             ? 'overdue'
             : ($concern->eo6_deadline_at->lte(now()->addHours(24)) ? 'nearing' : 'on-track'));
-    $quickOffice = collect($concern->primaryReviewers())
-        ->merge([
-            'Municipal Engineering Office',
-            'Municipal Health Office',
-            'Municipal Disaster Risk Reduction and Management Office',
-            'Barangay Captain of '.$concern->barangay,
-        ])
-        ->unique()
-        ->values()
-        ->first() ?: 'Municipal Engineering Office';
+    $quickOffice = 'MENRO';
 @endphp
 <tr class="triage-row triage-row--{{ $eo6Urgency }}">
   <td class="triage-ticket-cell">

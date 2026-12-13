@@ -17,8 +17,9 @@
                     ['label' => 'Track a concern', 'route' => 'concerns.status', 'pattern' => 'concerns.status*', 'icon' => 'concerns', 'section' => 'Explore'],
                 ];
                 break;
+            case 'staff':
             case 'sb_member':
-                if ($user->isEnvironmentCommitteeMember()) {
+                if ($user->role === 'sb_member' && $user->isEnvironmentCommitteeMember()) {
                     $menuItems = [
                         ['label' => 'Dashboard', 'route' => 'staff.dashboard', 'pattern' => 'staff.dashboard', 'icon' => 'dashboard', 'section' => 'Workspace'],
                         ['label' => 'Concerns', 'route' => 'staff.concerns.index', 'pattern' => 'staff.concerns.*', 'icon' => 'concerns', 'section' => 'Workspace'],
@@ -38,10 +39,10 @@
             case 'admin':
                 $menuItems = [
                     ['label' => 'Dashboard', 'route' => 'admin.dashboard', 'pattern' => 'admin.dashboard', 'icon' => 'dashboard', 'section' => 'Overview'],
-                    ['label' => 'Concerns', 'route' => 'admin.concerns.index', 'pattern' => 'admin.concerns.*', 'icon' => 'concerns', 'section' => 'Management'],
                     ['label' => 'Audit trail & history', 'route' => 'admin.audit.index', 'pattern' => 'admin.audit.*', 'icon' => 'audit', 'section' => 'Management'],
                     ['label' => 'Accounts', 'route' => 'admin.members.index', 'pattern' => 'admin.members.*', 'icon' => 'users', 'section' => 'Management'],
                     ['label' => 'Barangay', 'route' => 'admin.barangays.index', 'pattern' => 'admin.barangays.*', 'icon' => 'barangay', 'section' => 'Management'],
+                    ['label' => 'Ordinances', 'route' => 'concerns.ordinances', 'pattern' => 'concerns.ordinances', 'icon' => 'ordinances', 'section' => 'Management'],
                     ['label' => 'Violations Archive', 'route' => 'admin.violations.index', 'pattern' => 'admin.violations.*', 'icon' => 'archive', 'section' => 'Management'],
                 ];
                 break;
@@ -49,7 +50,7 @@
     }
 @endphp
 
-<aside class="role-sidebar" id="roleSidebar" aria-label="Main sidebar">
+<aside class="role-sidebar{{ $user && in_array($user->role, ['staff', 'sb_member'], true) ? ' has-role-profile' : '' }}" id="roleSidebar" aria-label="Main sidebar">
     <a class="role-sidebar-brand" href="{{ route($user?->homeRoute() ?? 'home') }}" aria-label="Municipality of Victoria home">
         @include('partials.seal')
         <span class="role-sidebar-brand-copy">
@@ -57,6 +58,14 @@
             <span class="role-sidebar-brand-subtitle">{{ $user ? 'ORIENTAL MINDORO, PHILIPPINES' : 'CITIZEN PORTAL · ORIENTAL MINDORO' }}</span>
         </span>
     </a>
+
+    @if($user && in_array($user->role, ['staff', 'sb_member'], true))
+      <section class="role-sidebar-profile" aria-label="Staff profile">
+        <strong class="role-sidebar-profile-name">{{ $user->name }}</strong>
+        <span class="role-sidebar-profile-role">{{ $user->isStaff() ? 'Municipal Staff' : $user->roleLabel() }}</span>
+        <span class="role-sidebar-office-badge">{{ $user->office_or_committee ?: 'Office not assigned' }}</span>
+      </section>
+    @endif
 
     <button class="role-sidebar-collapse" id="roleSidebarCollapse" type="button" aria-label="Collapse sidebar" aria-expanded="true" aria-controls="roleSidebar">
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m14.5 5-7 7 7 7"/></svg>

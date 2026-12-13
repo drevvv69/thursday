@@ -24,6 +24,7 @@
   .action-report-filter-spacer{height:44px}
   .action-report-filter-actions{display:flex;height:44px;align-items:center;justify-content:flex-end;flex-wrap:nowrap;gap:10px;margin:0}
   .role-main .action-report-filter-actions .btn{display:inline-flex;width:96px;height:44px;min-height:44px;align-items:center;justify-content:center;padding:8px 14px;border-radius:9px;font-size:13px;font-weight:800}
+  .action-report-kpi-value-text{font-size:1.15rem;line-height:1.15}
   .action-report-charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:0 0 18px}
   .action-report-chart-card{min-width:0;margin:0;padding:16px 18px;border:1px solid #e2e8f0;border-radius:14px;background:#fff}
   .action-report-chart-card h2{margin:0;color:#0f172a;font-size:14px;font-weight:800}
@@ -39,8 +40,8 @@
   .action-report-card-header h2{margin:0;color:#0f172a;font-size:15px}
   .action-report-card-header>div:first-child{min-width:0}
   .action-report-card-header .muted{display:block;margin-top:3px;font-size:11px}
-  .action-report-table-wrap{width:100%;max-width:100%;overflow:hidden}
-  .action-report-table{width:100%;min-width:0;margin:0;border-collapse:collapse;table-layout:fixed}
+  .action-report-table-wrap{width:100%;max-width:100%;overflow-x:auto;overflow-y:hidden}
+  .action-report-table{width:100%;min-width:720px;margin:0;border-collapse:collapse;table-layout:fixed}
   .action-report-table th,.action-report-table td{min-width:0;padding:11px 10px;border-bottom:1px solid #f1f5f9;text-align:left;vertical-align:middle;font-size:12px;white-space:normal;overflow-wrap:anywhere}
   .action-report-table th{background:#f8fafc;color:#64748b;font-size:10px;font-weight:700;letter-spacing:.04em}
   .action-report-table td{color:#334155}
@@ -178,16 +179,16 @@
       <input id="report-end-date" type="date" name="end_date" value="{{ $filters['end_date'] }}" aria-label="Date To">
     </div>
     <div class="action-report-filter-spacer" aria-hidden="true"></div>
-    <div class="action-report-filter-actions">
-      <button class="btn primary" type="submit">Filter</button>
+    <div class="action-report-filter-actions justify-content-end">
       <a class="btn outline" href="{{ route('staff.reports', ['tab' => $tab]) }}">Reset</a>
+      <button class="btn primary" type="submit">Filter</button>
     </div>
   </form>
 </section>
 
-<section class="row g-3 shared-kpi-grid" aria-label="Filtered report summary">
+<section class="row g-3 shared-kpi-grid align-items-stretch" aria-label="Filtered report summary">
   @foreach($kpis as $kpi)
-    <x-kpi-card :label="$kpi['label']" :value="$kpi['value']" :detail="$kpi['detail']" :primary="$loop->first">
+    <x-kpi-card :label="$kpi['label']" :value="$kpi['value']" :detail="$kpi['detail']" :primary="$loop->first" card-class="h-100" :value-class="$loop->last ? 'action-report-kpi-value-text' : ''">
       <x-slot:icon>
         @if($loop->index === 0)
           <svg viewBox="0 0 24 24"><path d="M7 3h8l4 4v14H7z"/><path d="M15 3v5h5M10 12h6M10 16h6"/></svg>
@@ -235,7 +236,7 @@
       :pdf-url="route('staff.reports.export', array_merge($exportParams, ['format' => 'pdf']))"
     />
   </header>
-  <div class="action-report-table-wrap">
+  <div class="table-responsive action-report-table-wrap">
     <table class="table victoria-table action-report-table" id="community-report-table">
       <caption class="visually-hidden">{{ $tab === 'concerns' ? 'Filtered community concerns' : 'Filtered ordinance violations' }}</caption>
       @if($tab === 'concerns')

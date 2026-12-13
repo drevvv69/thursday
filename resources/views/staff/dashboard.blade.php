@@ -58,7 +58,7 @@
     <div class="heat-wrap">
       <div class="map-tools map-toolbar">
         <div class="map-toggles" aria-label="Map layers">
-          <label><input id="toggleHeatmap" type="checkbox" checked> Show heatmap</label>
+          <label><input id="toggle-heatmap" type="checkbox" checked> Show heatmap</label>
           <label><input id="toggleRecurring" type="checkbox" checked> Show recurring issue markers</label>
         </div>
         <div class="map-legend" aria-label="Map legend">

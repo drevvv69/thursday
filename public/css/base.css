@@ -101,14 +101,17 @@ body.split-auth-body :focus-visible{outline-color:#113065}
 .notification-list{min-height:0;flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain}
 .notification-item{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:12px 16px;border-bottom:1px solid #e6e8ee}
 .notification-item.unread{background:#f7f9fc}
-.notification-item-copy{min-width:0}
+.notification-item-copy{min-width:0;flex:1 1 0%}
+.notification-item-copy.min-w-0,.notification-page-copy.min-w-0{min-width:0}
+.notification-item-copy.flex-grow-1,.notification-page-copy.flex-grow-1{flex-grow:1}
+.notification-item-action.flex-shrink-0,.notification-page-actions.flex-shrink-0{flex-shrink:0}
 .notification-unread-indicator{display:inline-flex;align-items:center;gap:5px;margin:0 0 4px;color:#526174;font-size:10px;font-weight:600}
 .notification-unread-indicator>span{width:6px;height:6px;border-radius:50%;background:#2563eb}
-.notification-item strong{display:block;font-size:13px;line-height:1.4}
+.notification-item strong{display:block;font-size:13px;line-height:1.4;overflow-wrap:anywhere}
 .notification-item p{margin:3px 0;color:#526174;font-size:12px;line-height:1.4}
 .notification-item .line-clamp-3{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3}
 .notification-item time{display:block;margin-top:5px;color:#778395;font-size:11px}
-.notification-item>a{flex:none;padding-top:2px;color:#0f172a;font-size:11px;font-weight:600;white-space:nowrap}
+.notification-item>a{flex:none;padding-top:2px;color:#0f172a;font-size:11px;font-weight:600;white-space:normal;overflow-wrap:anywhere}
 .notification-strike-badge,.notification-page-strike-badge{display:inline-flex;align-items:center;width:max-content;margin-bottom:4px;padding:3px 8px;border:1px solid transparent;border-radius:999px;font-size:10px;font-weight:700;line-height:1.2}
 .notification-strike-badge--warning,.notification-page-strike-badge--warning{border-color:#FCD34D;background:#FEF3C7;color:#92400E}
 .notification-strike-badge--suspension,.notification-page-strike-badge--suspension{border-color:#FDBA74;background:#FFEDD5;color:#9A3412}
@@ -144,18 +147,29 @@ body.split-auth-body :focus-visible{outline-color:#113065}
 .notification-page-list{border-top:1px solid var(--line,#e6e8ee)}
 .notification-page-item{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding:18px 4px;border-bottom:1px solid var(--line,#e6e8ee)}
 .notification-page-item.is-unread{padding-left:12px;border-left:3px solid #c9a227;background:#f8fafc}
-.notification-page-copy{min-width:0;flex:1}
+.notification-page-copy{min-width:0;flex:1 1 0%}
 .notification-page-item-heading{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
-.notification-page-item-heading h2{margin:0;color:var(--ink,#1d2130);font-size:15px;font-weight:700}
+.notification-page-item-heading h2{min-width:0;margin:0;color:var(--ink,#1d2130);font-size:15px;font-weight:700;overflow-wrap:anywhere}
 .notification-page-copy p{margin:6px 0 0;color:var(--muted,#6b7280);font-size:13px;overflow-wrap:anywhere}
 .notification-page-copy time{display:block;margin-top:8px;color:var(--muted,#6b7280);font-size:12px}
 .notification-page-badge{display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;background:#eef0f4;color:#596273;font-size:11px;font-weight:600}
 .notification-page-badge.is-unread{background:#e8eef8;color:#113065}
 .notification-page-item form{flex:none}
+.notification-page-actions{display:flex;max-width:100%;flex:0 0 auto;align-items:flex-start;flex-wrap:wrap;gap:8px}
+.notification-page-actions form{max-width:100%}
+.notification-page-actions .notification-page-button{max-width:100%}
 .notification-page-empty{margin:0;padding:40px 16px;text-align:center;color:var(--muted,#6b7280)}
 .notification-page-pagination{margin-top:20px}
-.notification-page-pagination svg{width:1rem;height:1rem}
-.pagination svg{width:1rem;height:1rem;flex:none}
+.notification-page-pagination nav{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.notification-page-pagination nav>.d-flex.flex-fill.d-sm-none{display:none!important}
+.notification-page-pagination nav>.d-none.flex-sm-fill.d-sm-flex{display:flex!important;flex:1;align-items:center;justify-content:space-between;gap:12px}
+.pagination{display:flex;flex-wrap:wrap;gap:4px;margin:0;padding:0;list-style:none}
+.pagination .page-item{display:flex}
+.pagination .page-link{display:inline-flex;min-width:36px;min-height:36px;align-items:center;justify-content:center;padding:6px 10px;border:1px solid var(--line,#d9dce3);border-radius:8px;background:var(--card,#fff);color:var(--ink,#1d2130);text-decoration:none}
+.pagination .page-link:hover{background:var(--bg,#f8f9fb)}
+.pagination .page-item.active .page-link{border-color:var(--brand-navy);background:var(--brand-navy);color:#fff}
+.pagination .page-item.disabled .page-link{background:var(--bg,#f8f9fb);color:var(--muted,#6b7280);pointer-events:none}
+.pagination svg{width:1rem;height:1rem;max-width:1rem;max-height:1rem;flex:none}
 
 .role-topbar{background:var(--brand-navy);border-bottom:0}
 .site-footer{border-top:0;background:var(--brand-navy-hover)}
@@ -247,6 +261,10 @@ input[type=password]:focus,input[type=search]:focus,input[type=url]:focus,select
   color:var(--blue)
 }
 .table-wrap{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+.role-main .table-responsive{width:100%;min-width:0;max-width:100%;overflow-x:auto;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.role-main .table-responsive>table{display:table;width:100%;min-width:100%;max-width:none;overflow:visible;white-space:normal}
+.role-main .table-responsive>table th,
+.role-main .table-responsive>table td{white-space:normal;overflow-wrap:anywhere}
 .table,.dtable{border-collapse:collapse;border-color:var(--line)}
 .table th,.dtable th{
   background:var(--bg);
@@ -1245,7 +1263,11 @@ html[data-theme="dark"] .site-footer{background:var(--brand-navy-hover);color:#a
   .notification-page-filters{grid-template-columns:1fr}
   .notification-page-filters .notification-page-button{justify-self:start}
   .notification-page-item{flex-direction:column}
-  .notification-page-item form{align-self:flex-start}
+  .notification-page-actions{align-self:flex-start}
+}
+@media(max-width:575.98px){
+  .notification-page-pagination nav>.d-flex.flex-fill.d-sm-none{display:flex!important;flex:1;justify-content:space-between}
+  .notification-page-pagination nav>.d-none.flex-sm-fill.d-sm-flex{display:none!important}
 }
 
 @media (min-width: 768px) and (max-width: 1023.98px) {

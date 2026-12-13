@@ -20,7 +20,7 @@ class User extends Authenticatable
     protected $fillable = [
         'name', 'first_name', 'middle_name', 'last_name', 'suffix', 'username', 'employee_id', 'office_or_committee', 'id_number', 'birthdate', 'barangay_id',
         'email', 'mobile', 'password', 'must_change_password', 'is_victoria_masterlist', 'is_active', 'is_activated', 'status',
-        'password_changed_at', 'verified_at', 'terms_accepted_at', 'last_login_at', 'committees', 'residency_proof_path',
+        'password_changed_at', 'verified_at', 'terms_accepted_at', 'last_login_at', 'committees', 'assigned_categories', 'residency_proof_path',
         'role',
     ];
 
@@ -44,12 +44,18 @@ class User extends Authenticatable
             'verification_sent_at' => 'datetime',
             'submission_suspended_until' => 'datetime',
             'committees'            => 'array',
+            'assigned_categories'   => 'array',
         ];
     }
 
     public function isAdmin(): bool
     {
         return $this->role === 'admin';
+    }
+
+    public function isStaff(): bool
+    {
+        return $this->role === 'staff';
     }
 
     public function isVerifiedCitizen(): bool
@@ -101,6 +107,12 @@ class User extends Authenticatable
 
     public function roleLabel(): string
     {
+        if ($this->isStaff()) {
+            $office = trim((string) $this->office_or_committee);
+
+            return $office !== '' ? 'Municipal Staff ('.$office.')' : 'Municipal Staff';
+        }
+
         return config("admin.roles.{$this->role}.label", ucfirst($this->role));
     }
 

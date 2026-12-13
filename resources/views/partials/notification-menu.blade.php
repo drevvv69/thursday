@@ -38,16 +38,16 @@
       @forelse($recentNotifications as $notification)
         @php($strikeSeverity = \App\Models\Notification::strikeSeverityFor($notification['type'] ?? null))
         <article class="notification-item {{ $notification['read_at'] ? '' : 'unread' }}{{ $strikeSeverity ? ' notification-item--'.$strikeSeverity['class'] : '' }}">
-          <div class="notification-item-copy">
+          <div class="notification-item-copy min-w-0 flex-grow-1">
             @if($strikeSeverity)<span class="notification-strike-badge notification-strike-badge--{{ $strikeSeverity['class'] }}">{{ $strikeSeverity['label'] }}</span>@endif
             @if(! $notification['read_at'])
               <span class="notification-unread-indicator"><span aria-hidden="true"></span>{{ $notificationUser->isAdmin() ? 'Action needed' : 'Unread' }}</span>
             @endif
             <strong>{{ $notification['title'] }}</strong>
-            @if($notification['message'])<p class="line-clamp-3">{{ $notification['message'] }}</p>@endif
+            @if($notification['message'])<p class="line-clamp-3">{{ \App\Models\Notification::formatWaitingDays($notification['message']) }}</p>@endif
             <time datetime="{{ $notification['created_at']->toISOString() }}">{{ $notification['created_at']->diffForHumans() }}</time>
           </div>
-          <a href="{{ !empty($notification['id']) ? route('notifications.open', $notification['id']) : ($notification['link'] ?: route('notifications.index')) }}">{{ $notification['action_label'] }}</a>
+          <a class="notification-item-action flex-shrink-0" href="{{ !empty($notification['id']) ? route('notifications.open', $notification['id']) : ($notification['link'] ?: route('notifications.index')) }}">{{ $notification['action_label'] }}</a>
         </article>
       @empty
         <p class="notification-empty">{{ $notificationUser->isAdmin() ? 'No actions or critical issues right now.' : 'No notifications yet.' }}</p>

@@ -161,7 +161,7 @@
     var heatAvailable = false;
     var mapStatusBase = "";
     var reportCount = 0;
-    var heatToggle = document.getElementById("toggleHeatmap");
+    var heatToggle = document.getElementById("toggle-heatmap");
     var recurringToggle = document.getElementById("toggleRecurring");
     var updateLayerStatus = function () {
       if (!mapStatusBase) return;

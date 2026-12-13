@@ -277,7 +277,8 @@ class AuthController extends Controller
 
         if ($requiresActivation && ! $offlineProvisioned) {
             try {
-                app(EmailOtpService::class)->send($user->email, 'masterlist_activation');
+                $activationCodeSent = app(EmailOtpService::class)
+                    ->sendIfNotRecentlySent($user->email, 'masterlist_activation');
             } catch (ValidationException $exception) {
                 return back()
                     ->withInput($request->only('identifier', 'remember'))
@@ -303,7 +304,9 @@ class AuthController extends Controller
             ]);
 
             return redirect()->route('activation.show')
-                ->with('status', 'A 6-digit activation code has been sent to your registered email address.');
+                ->with('status', $activationCodeSent
+                    ? 'A 6-digit activation code has been sent to your registered email address.'
+                    : 'An activation code was sent recently. Check your email, then enter the code below.');
         }
 
         if ($alreadyActivated) {

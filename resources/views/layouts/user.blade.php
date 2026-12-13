@@ -20,7 +20,6 @@
     </span>
   </a>
   <nav class="nav">
-    <a href="#">How it works</a>
     <a href="{{ route('concerns.status') }}">Track a concern</a>
   </nav>
 </div></header>

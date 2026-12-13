@@ -90,19 +90,19 @@
         <input id="violation-search" type="search" name="q" value="{{ $filters['q'] }}" placeholder="Reference or description">
       </label>
       <label class="admin-filter-field" for="violation-barangay">Barangay
-        <select id="violation-barangay" name="barangay">
+        <select class="form-select" id="violation-barangay" name="barangay">
           <option value="">All barangays</option>
           @foreach($barangays as $barangay)<option value="{{ $barangay }}" @selected($filters['barangay'] === $barangay)>{{ $barangay }}</option>@endforeach
         </select>
       </label>
       <label class="admin-filter-field" for="violation-status">Status
-        <select id="violation-status" name="status">
+        <select class="form-select" id="violation-status" name="status">
           <option value="">All statuses</option>
           @foreach($statuses as $status)<option value="{{ $status }}" @selected($filters['status'] === $status)>{{ ucfirst($status) }}</option>@endforeach
         </select>
       </label>
       <label class="admin-filter-field" for="violation-range">Time range
-        <select id="violation-range" name="range">
+        <select class="form-select" id="violation-range" name="range">
           <option value="all" @selected($filters['range'] === 'all')>All time</option>
           <option value="today" @selected($filters['range'] === 'today')>Today</option>
           <option value="7d" @selected($filters['range'] === '7d')>Last 7 days</option>
@@ -168,7 +168,7 @@
             @endif
           </td>
           <td data-label="BARANGAY">{{ $violation->barangay }}</td>
-          <td class="violation-date" data-label="DATE">{{ $violation->occurred_at->format('M j, Y') }}</td>
+          <td class="violation-date" data-label="DATE">{{ $violation->occurred_at->format('d M Y') }}</td>
           <td class="violation-status" data-label="STATUS"><span class="pill {{ $violation->status === 'resolved' ? 'green' : ($violation->status === 'dismissed' ? 'grey' : 'warning') }}">{{ ucfirst($violation->status) }}</span></td>
           <td class="violation-action" data-label="ACTIONS"><button class="btn small-btn" type="button" data-open="editViolation{{ $violation->id }}">Edit</button></td>
         </tr>
@@ -208,13 +208,13 @@
     @csrf
     <input type="hidden" name="violation_form" value="create">
     <div><label for="new-violation-barangay">Barangay</label>
-      <select id="new-violation-barangay" name="barangay" required>
+      <select class="form-select" id="new-violation-barangay" name="barangay" required>
         <option value="">Select barangay</option>
         @foreach($barangays as $barangay)<option value="{{ $barangay }}" @selected(old('barangay') === $barangay)>{{ $barangay }}</option>@endforeach
       </select>
     </div>
     <div><label for="new-violation-category">Violation type</label>
-      <select id="new-violation-category" name="category" required>
+      <select class="form-select" id="new-violation-category" name="category" required>
         <option value="">Select type</option>
         @foreach($categories as $key => $category)
           @if(($category['selectable'] ?? true) || $key === 'other')<option value="{{ $key }}" @selected(old('category') === $key)>{{ $category['label'] }}</option>@endif
@@ -222,7 +222,7 @@
       </select>
     </div>
     <div><label for="new-violation-ordinance">Ordinance (optional)</label>
-      <select id="new-violation-ordinance" name="ordinance_id">
+      <select class="form-select" id="new-violation-ordinance" name="ordinance_id">
         <option value="">Not linked to an ordinance</option>
         @foreach($ordinances as $ordinance)
           <option value="{{ $ordinance->id }}" @selected((string) old('ordinance_id') === (string) $ordinance->id)>{{ $ordinance->number }} · {{ \Illuminate\Support\Str::limit($ordinance->title, 75) }}</option>
@@ -230,7 +230,7 @@
       </select>
     </div>
     <div><label for="new-violation-cited-user">Cited citizen (optional)</label>
-      <select id="new-violation-cited-user" name="cited_user_id">
+      <select class="form-select" id="new-violation-cited-user" name="cited_user_id">
         <option value="">No citizen linked</option>
         @foreach($citedUsers as $citedUser)
           <option value="{{ $citedUser->id }}" @selected((string) old('cited_user_id') === (string) $citedUser->id)>{{ $citedUser->name }} · {{ $citedUser->username }}</option>
@@ -239,7 +239,7 @@
     </div>
     <div><label for="new-violation-date">Occurrence date</label><input id="new-violation-date" type="date" name="occurred_at" value="{{ old('occurred_at', now()->toDateString()) }}" required></div>
     <div><label for="new-violation-status">Status</label>
-      <select id="new-violation-status" name="status" required>
+      <select class="form-select" id="new-violation-status" name="status" required>
         @foreach($statuses as $status)<option value="{{ $status }}" @selected(old('status', 'open') === $status)>{{ ucfirst($status) }}</option>@endforeach
       </select>
     </div>
@@ -266,7 +266,7 @@
     @method('PUT')
     <input type="hidden" name="violation_form" value="edit-{{ $violation->id }}">
     <div><label for="barangay-{{ $violation->id }}">Barangay</label>
-      <select id="barangay-{{ $violation->id }}" name="barangay" required>
+      <select class="form-select" id="barangay-{{ $violation->id }}" name="barangay" required>
         @foreach($barangays as $barangay)<option value="{{ $barangay }}" @selected(old('barangay', $violation->barangay) === $barangay)>{{ $barangay }}</option>@endforeach
       </select>
     </div>
@@ -278,7 +278,7 @@
         }
       @endphp
       <div class="wide"><label for="reasons-{{ $violation->id }}">Violation categories</label>
-        <select id="reasons-{{ $violation->id }}" name="reasons[]" multiple required aria-describedby="reasons-help-{{ $violation->id }}">
+        <select class="form-select" id="reasons-{{ $violation->id }}" name="reasons[]" multiple required aria-describedby="reasons-help-{{ $violation->id }}">
           @foreach($userViolationReasons as $reason)
             <option value="{{ $reason }}" @selected(in_array($reason, $selectedReasons, true))>{{ $userViolationLabels[$reason] }}</option>
           @endforeach
@@ -287,7 +287,7 @@
       </div>
     @else
       <div><label for="category-{{ $violation->id }}">Violation type</label>
-        <select id="category-{{ $violation->id }}" name="category" required>
+        <select class="form-select" id="category-{{ $violation->id }}" name="category" required>
           @if($violation->category === 'user_violation')<option value="user_violation" @selected(old('category', $violation->category) === 'user_violation')>User violation</option>@endif
           @foreach($categories as $key => $category)
             @if(($category['selectable'] ?? true) || $key === 'other')<option value="{{ $key }}" @selected(old('category', $violation->category) === $key)>{{ $category['label'] }}</option>@endif
@@ -295,7 +295,7 @@
         </select>
       </div>
       <div><label for="ordinance-{{ $violation->id }}">Ordinance (optional)</label>
-        <select id="ordinance-{{ $violation->id }}" name="ordinance_id">
+        <select class="form-select" id="ordinance-{{ $violation->id }}" name="ordinance_id">
           <option value="">Not linked to an ordinance</option>
           @foreach($ordinances as $ordinance)
             <option value="{{ $ordinance->id }}" @selected((string) old('ordinance_id', $violation->ordinance_id) === (string) $ordinance->id)>{{ $ordinance->number }} · {{ \Illuminate\Support\Str::limit($ordinance->title, 75) }}</option>
@@ -303,7 +303,7 @@
         </select>
       </div>
       <div><label for="cited-user-{{ $violation->id }}">Cited citizen (optional)</label>
-        <select id="cited-user-{{ $violation->id }}" name="cited_user_id">
+        <select class="form-select" id="cited-user-{{ $violation->id }}" name="cited_user_id">
           <option value="">No citizen linked</option>
           @foreach($citedUsers as $citedUser)
             <option value="{{ $citedUser->id }}" @selected((string) old('cited_user_id', $violation->cited_user_id) === (string) $citedUser->id)>{{ $citedUser->name }} · {{ $citedUser->username }}</option>
@@ -313,7 +313,7 @@
     @endif
     <div><label for="date-{{ $violation->id }}">Occurrence date</label><input id="date-{{ $violation->id }}" type="date" name="occurred_at" value="{{ old('occurred_at', $violation->occurred_at->toDateString()) }}" required></div>
     <div><label for="status-{{ $violation->id }}">Status</label>
-      <select id="status-{{ $violation->id }}" name="status" data-violation-status data-original-status="{{ $violation->status }}" required>
+      <select class="form-select" id="status-{{ $violation->id }}" name="status" data-violation-status data-original-status="{{ $violation->status }}" required>
         @foreach($statuses as $status)<option value="{{ $status }}" @selected(old('status', $violation->status) === $status)>{{ ucfirst($status) }}</option>@endforeach
       </select>
     </div>

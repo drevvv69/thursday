@@ -74,11 +74,39 @@ class ReviewAttention
     private function createReminderNotifications(User $user, Collection $reminders): void
     {
         foreach ($reminders as $concern) {
-            $age = $concern->submitted_at->diffInDays(now());
+            $interval = $concern->submitted_at->diff(now());
+            $age = (int) $interval->format('%a');
             $level = $age >= 30 ? 'critical' : ($age >= 7 ? 'overdue' : 'due soon');
+
+            if ($level === 'overdue') {
+                $days = (int) $interval->format('%a');
+                $hours = (int) $interval->format('%h');
+                $duration = ($days > 0 ? $days.' '.($days === 1 ? 'day' : 'days').' ' : '')
+                    .$hours.' '.($hours === 1 ? 'hr' : 'hrs');
+                $recentlyNotified = Notification::query()
+                    ->where('user_id', $user->id)
+                    ->where('concern_id', $concern->id)
+                    ->where('type', 'overdue')
+                    ->where('created_at', '>=', now()->subHour())
+                    ->exists();
+
+                if (! $recentlyNotified) {
+                    Notification::create([
+                        'user_id' => $user->id,
+                        'concern_id' => $concern->id,
+                        'title' => 'Concern review reminder',
+                        'message' => $concern->reference.' is overdue by '.$duration.'.',
+                        'type' => 'overdue',
+                        'link' => route('staff.concerns.show', $concern),
+                    ]);
+                }
+
+                continue;
+            }
 
             Notification::firstOrCreate([
                 'user_id' => $user->id,
+                'concern_id' => $concern->id,
                 'title' => 'Concern review reminder',
                 'message' => $concern->reference.' is '.$level.' ('.$age.' days waiting).',
                 'type' => 'reminder',

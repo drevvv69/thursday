@@ -11,6 +11,6 @@
 @endphp
 <ul class="timeline">
     @foreach($events as $e)
-        <li data-event-kind="{{ $e['kind'] }}"><b>{{ $e['text'] }}</b><span>{{ $e['t']->format('j M Y, h:i A') }}</span></li>
+        <li data-event-kind="{{ $e['kind'] }}"><b>{{ $e['text'] }}</b><span>{{ $e['t']->format('d M Y, h:i A') }}</span></li>
     @endforeach
 </ul>

@@ -69,7 +69,7 @@
             <input id="concern-search" type="search" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Reference, barangay or keywords">
           </label>
           <label for="concern-category">Category
-            <select id="concern-category" name="category">
+            <select class="form-select" id="concern-category" name="category">
               <option value="">All categories</option>
               @foreach($cats as $key => $c)
                 @if($c['selectable'] ?? true)<option value="{{ $key }}" @selected(($filters['category'] ?? '') === $key)>{{ $c['label'] }}</option>@endif
@@ -77,7 +77,7 @@
             </select>
           </label>
           <label for="concern-status">Status
-            <select id="concern-status" name="status">
+            <select class="form-select" id="concern-status" name="status">
               <option value="">All statuses</option>
               <option value="under_review" @selected(($filters['status'] ?? '') === 'under_review')>Under Review</option>
               <option value="reviewed" @selected(($filters['status'] ?? '') === 'reviewed')>Reviewed</option>
@@ -85,7 +85,7 @@
             </select>
           </label>
           <label for="concern-barangay">Barangay
-            <select id="concern-barangay" name="barangay">
+            <select class="form-select" id="concern-barangay" name="barangay">
               <option value="">All barangays</option>
               @foreach(config('concerns.barangays') as $b)
                 <option value="{{ $b }}" @selected(($filters['barangay'] ?? '') === $b)>{{ $b }}</option>
@@ -128,7 +128,7 @@
             <tr class="clickable" data-href="{{ route('concerns.status', ['ref' => $c->reference]) }}">
               <td data-label="REFERENCE &amp; DATE" data-sort="{{ $c->reference }}">
                 <a class="ref-link concern-list-reference" href="{{ route('concerns.status', ['ref' => $c->reference]) }}">{{ $c->reference }}</a>
-                <span class="concern-list-date">{{ $c->submitted_at->format('j M Y') }}</span>
+                <span class="concern-list-date">{{ $c->submitted_at->format('d M Y') }}</span>
               </td>
               <td data-label="CONCERN &amp; CATEGORY" data-sort="{{ $c->description }}">
                 <span class="concern-list-description">{{ \Illuminate\Support\Str::limit($c->description, 180) }}</span>
@@ -168,7 +168,7 @@
             <span class="concern-category-tag" title="{{ $categoryLabels }}">{{ $categoryLabels }}</span>
             <div class="mobile-record-card-meta">
               <span>{{ $c->barangay }}</span>
-              <span>{{ $c->submitted_at->format('j M Y') }}</span>
+              <span>{{ $c->submitted_at->format('d M Y') }}</span>
             </div>
             <span class="concern-list-reporter">Reporter: {{ $c->registered_barangay ?: ($c->user?->barangay?->name ?: 'Not recorded') }}</span>
           </a>

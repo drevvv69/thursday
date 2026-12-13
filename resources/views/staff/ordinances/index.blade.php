@@ -30,19 +30,19 @@
     <form class="filters sb-filter-bar card ordinance-standard-filters" method="GET" action="{{ route('staff.ordinances.index') }}">
       <div><label for="fq">Search</label><input type="search" id="fq" name="q" value="{{ $filters['q'] }}" placeholder="Number or title"></div>
       <div><label for="fy">Fiscal year</label>
-        <select id="fy" name="fiscal_year"><option value="">All fiscal years</option>
+        <select class="form-select" id="fy" name="fiscal_year"><option value="">All fiscal years</option>
           @foreach($fiscalYears as $year)<option value="{{ $year }}" @selected($filters['fiscal_year'] === (string) $year)>{{ $year }}</option>@endforeach
         </select></div>
       <div><label for="fp">SB member</label>
-        <select id="fp" name="published_by"><option value="">All SB members</option>
+        <select class="form-select" id="fp" name="published_by"><option value="">All SB members</option>
           @foreach($publishers as $name)<option value="{{ $name }}" @selected($filters['published_by'] === $name)>{{ $name }}</option>@endforeach
         </select></div>
       <div><label for="fc">Category</label>
-        <select id="fc" name="category"><option value="">All categories</option>
+        <select class="form-select" id="fc" name="category"><option value="">All categories</option>
           @foreach($cats as $k => $c)@if(($c['selectable'] ?? true) || $k === 'other')<option value="{{ $k }}" @selected($filters['category'] === $k)>{{ $c['label'] }}</option>@endif @endforeach
         </select></div>
       <div><label for="fs">Status</label>
-        <select id="fs" name="status"><option value="">All statuses</option>
+        <select class="form-select" id="fs" name="status"><option value="">All statuses</option>
           @foreach(\App\Models\Ordinance::STATUSES as $s)<option @selected($filters['status'] === $s)>{{ $s }}</option>@endforeach
         </select></div>
       <div class="btns"><button class="btn primary" type="submit">Filter</button><a class="btn" href="{{ route('staff.ordinances.index') }}">Reset</a></div>
@@ -62,7 +62,7 @@
           <h2>{{ strtoupper($o->number) }}</h2>
           <div class="staff-ordinance-card-date">
             <span>Date Approved</span>
-            <strong class="victoria-date">{{ $o->enacted_on?->format('j F Y') ?? 'Not recorded' }}</strong>
+            <strong class="victoria-date">{{ $o->enacted_on?->format('d M Y') ?? 'Not recorded' }}</strong>
           </div>
         </div>
         <div class="staff-ordinance-card-badges">
@@ -137,7 +137,7 @@
 
     <div class="ordinance-form-field">
       <label for="nCat">Category</label>
-      <select id="nCat" name="category" class="{{ $errors->has('category') ? 'invalid' : '' }}" @if($errors->has('category')) aria-invalid="true" aria-describedby="nCatError" @endif>@foreach($cats as $k => $c)@if($c['selectable'] ?? true)<option value="{{ $k }}" @selected(old('category') === $k)>{{ $c['label'] }}</option>@endif @endforeach</select>
+      <select id="nCat" name="category" class="form-select {{ $errors->has('category') ? 'invalid' : '' }}" @if($errors->has('category')) aria-invalid="true" aria-describedby="nCatError" @endif>@foreach($cats as $k => $c)@if($c['selectable'] ?? true)<option value="{{ $k }}" @selected(old('category') === $k)>{{ $c['label'] }}</option>@endif @endforeach</select>
       @error('category')<div class="error show" id="nCatError" role="alert">{{ $message }}</div>@enderror
     </div>
     <div class="ordinance-form-field ordinance-form-span-two">

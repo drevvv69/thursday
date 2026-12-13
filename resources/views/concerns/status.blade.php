@@ -111,7 +111,7 @@
               <h4>{{ $stage['name'] }}</h4>
               <p>{{ $done ? $stage['done'] : $stage['wait'] }}</p>
               @if($showStepDate)
-                <time datetime="{{ $stepDate->toDateString() }}">{{ $stepDate->format('M j') }}</time>
+                <time datetime="{{ $stepDate->toDateString() }}">{{ $stepDate->format('d M Y') }}</time>
               @endif
             </div>
           @endforeach
@@ -133,10 +133,10 @@
             <small>{{ $concern->reports_count }} residents also reported this concern.</small>
           @endif
           @if($concern->eo6_deadline_at && $concern->triage_status === 'pending_review')
-            <small><strong>Initial triage target:</strong> {{ $concern->eo6_deadline_at->timezone('Asia/Manila')->format('j M Y, h:i A') }} PHT</small>
+            <small><strong>Initial triage target:</strong> {{ $concern->eo6_deadline_at->timezone('Asia/Manila')->format('d M Y, h:i A') }} PHT</small>
           @endif
           @if($concern->ra11032_deadline_at)
-            <small><strong>Resolution target:</strong> {{ $concern->ra11032_deadline_at->timezone('Asia/Manila')->format('j M Y') }} PHT ({{ $concern->sla_tier_days }} working days)</small>
+            <small><strong>Resolution target:</strong> {{ $concern->ra11032_deadline_at->timezone('Asia/Manila')->format('d M Y') }} PHT ({{ $concern->sla_tier_days }} working days)</small>
           @endif
         </div>
         <p class="status-footnote">Note: Ordinance matches are automated suggestions pending staff review.</p>
@@ -145,7 +145,7 @@
       <aside class="card status-summary-card" aria-labelledby="submitted-concern-title">
         <div class="status-summary-heading">
           <h2 id="submitted-concern-title">Submitted concern</h2>
-          <p>Submitted: {{ $submittedAt->format('M j, Y') }} • {{ $submittedAt->format('g:i A') }}</p>
+          <p>Submitted: {{ $submittedAt->format('d M Y, h:i A') }}</p>
         </div>
         <h3 class="status-summary-title">{{ $concern->title ?: 'Concern report' }}</h3>
         <p class="status-summary-description">{{ $concern->description }}</p>
@@ -198,7 +198,7 @@
         <a class="row recent-concern-row" href="{{ route('concerns.status', ['ref' => $recentConcern->reference]) }}">
           <span class="recent-concern-main"><b>{{ $recentConcern->reference }}</b><span class="muted">{{ $recentConcern->barangay }}</span></span>
           <span class="badge {{ $recentStatus[1] }}">{{ $recentStatus[0] }}</span>
-          <span class="muted recent-concern-date">{{ $recentConcern->submitted_at->format('j M Y') }}</span>
+          <span class="muted recent-concern-date">{{ $recentConcern->submitted_at->format('d M Y') }}</span>
           <span class="recent-concern-view">View <span aria-hidden="true">→</span></span>
         </a>
       @endforeach

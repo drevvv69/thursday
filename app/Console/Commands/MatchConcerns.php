@@ -9,15 +9,17 @@ use Illuminate\Console\Command;
 /** Command that runs the ordinance matching on submitted concerns. */
 class MatchConcerns extends Command
 {
-    protected $signature = 'concerns:match {--all : Run again for every concern that is not reviewed yet}';
+    protected $signature = 'concerns:match
+        {--all : Run again for every open concern (legacy alias for --force)}
+        {--force : Re-evaluate every open concern, replacing existing matches}';
 
     protected $description = 'Run the rule-based ordinance matching on submitted concerns';
 
-    /** By default only concerns that were never analyzed; --all re-runs open triage tickets. */
+    /** By default only concerns that were never analyzed; --force re-runs open triage tickets. */
     public function handle(OrdinanceMatcher $matcher): int
     {
         $query = Concern::query();
-        $forceOpen = (bool) $this->option('all');
+        $forceOpen = (bool) ($this->option('all') || $this->option('force'));
         if ($forceOpen) {
             $query->whereIn('triage_status', ['pending_review', 'in_progress']);
         } else {

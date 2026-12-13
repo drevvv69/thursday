@@ -97,7 +97,7 @@ class ViolationController extends Controller
             $violation->citedUser?->name ?: ($violation->user?->name ?: '—'),
             $violation->ordinance?->number ?: '—',
             $violation->barangay,
-            $violation->occurred_at?->format('Y-m-d') ?: '—',
+            $violation->occurred_at?->format('d M Y') ?: '—',
             ucfirst($violation->status),
         ])->all();
         $pdf = SimpleReportPdf::render('Violations archive', [
@@ -110,7 +110,7 @@ class ViolationController extends Controller
             ['label' => 'Occurred', 'width' => 90],
             ['label' => 'Status', 'width' => 80],
         ], $rows, [
-            'Generated: '.now()->format('Y-m-d H:i:s'),
+            'Generated: '.now()->format('d M Y, h:i A'),
             'Applied filters: '.json_encode($filters, JSON_UNESCAPED_SLASHES),
             'Range: '.$this->rangeLabel($filters),
         ]);

@@ -13,6 +13,6 @@
 <tr>
   <td data-label="CONCERN TYPE">{{ $categoryLabels }}</td>
   <td data-label="BARANGAY">{{ $concern->barangay }}</td>
-  <td class="guest-public-date" data-label="REPORTED">{{ $concern->submitted_at?->format('M j, Y') ?? 'Not recorded' }}</td>
+  <td class="guest-public-date" data-label="REPORTED">{{ $concern->submitted_at?->format('d M Y') ?? 'Not recorded' }}</td>
   <td data-label="STATUS"><span class="badge {{ $publicStatusClass }}">{{ $publicStatus }}</span></td>
 </tr>

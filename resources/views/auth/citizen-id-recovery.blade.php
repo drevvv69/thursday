@@ -44,7 +44,7 @@
         </div>
         <div class="split-field">
             <label for="barangay">Registered Barangay *</label>
-            <select id="barangay" name="barangay" required>
+            <select class="form-select" id="barangay" name="barangay" required>
                 <option value="">Select barangay</option>
                 @foreach($barangays as $barangay)
                     <option value="{{ $barangay }}" @selected(old('barangay') === $barangay)>{{ $barangay }}</option>

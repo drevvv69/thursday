@@ -11,15 +11,15 @@
 <form class="filters sb-filter-bar card" method="GET" action="{{ route('staff.concerns.index') }}">
   <div><label for="fq">Search</label><input type="search" id="fq" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Reference, keyword or barangay"></div>
   <div><label for="fc">Category</label>
-    <select id="fc" name="category"><option value="">All categories</option>
+    <select class="form-select" id="fc" name="category"><option value="">All categories</option>
       @foreach($cats as $k => $c)@if(($c['selectable'] ?? true) || $k === 'other')<option value="{{ $k }}" @selected(($filters['category'] ?? '') === $k)>{{ $c['label'] }}</option>@endif @endforeach
     </select></div>
   <div><label for="fs">Status</label>
-    <select id="fs" name="status"><option value="">All statuses</option>
+    <select class="form-select" id="fs" name="status"><option value="">All statuses</option>
       @foreach(['Needs review', 'Reviewed', 'Disapproved', 'Unmatched', 'No ordinance found'] as $s)<option @selected(($filters['status'] ?? '') === $s)>{{ $s }}</option>@endforeach
     </select></div>
   <div><label for="fb">Barangay</label>
-    <select id="fb" name="barangay"><option value="">All barangays</option>
+    <select class="form-select" id="fb" name="barangay"><option value="">All barangays</option>
       @foreach(config('concerns.barangays') as $b)<option value="{{ $b }}" @selected(($filters['barangay'] ?? '') === $b)>{{ $b }}</option>@endforeach
     </select></div>
   <div class="btns"><button class="btn primary" type="submit">Filter</button><a class="btn" href="{{ route('staff.concerns.index') }}">Reset</a></div>
@@ -50,7 +50,7 @@
         <tr>
           <td data-label="Reference &amp; Date">
             <strong class="concern-compact-reference victoria-reference">{{ $c->reference }}</strong>
-            <span class="concern-compact-subtext victoria-date">{{ $c->submitted_at?->format('j M Y') ?? '—' }}</span>
+            <span class="concern-compact-subtext victoria-date">{{ $c->submitted_at?->format('d M Y') ?? '—' }}</span>
           </td>
           <td data-label="Complainant &amp; Barangay">
             <span class="concern-compact-name" title="{{ $c->user?->name ?: 'Unknown complainant' }}">{{ $c->user?->name ?: '—' }}</span>
@@ -98,7 +98,7 @@
     </div>
     <div class="concern-quick-view-body victoria-table">
       <dl>
-        <div><dt>Date Submitted</dt><dd class="victoria-date">{{ $c->submitted_at?->format('j F Y, g:i A') ?? '—' }}</dd></div>
+        <div><dt>Date Submitted</dt><dd class="victoria-date">{{ $c->submitted_at?->format('d M Y, h:i A') ?? '—' }}</dd></div>
         <div><dt>Complainant</dt><dd>{{ $c->user?->name ?: '—' }}</dd></div>
         <div><dt>Barangay</dt><dd>{{ $c->barangay ?: '—' }}</dd></div>
         <div><dt>Category</dt><dd>{{ $categoryLabel }}</dd></div>
@@ -107,7 +107,7 @@
         <div><dt>Assigned Office</dt><dd class="victoria-assigned-office">{{ $c->assigned_to ?: 'Not assigned' }}</dd></div>
         <div><dt>Matched Ordinance</dt><dd>{{ $matchedOrdinance }}</dd></div>
         <div><dt>Strike Count</dt><dd class="victoria-number">{{ $strikeCount }}</dd></div>
-        <div><dt>Date Resolved</dt><dd>{{ $c->resolved_at?->format('j F Y') ?? 'Not resolved' }}</dd></div>
+        <div><dt>Date Resolved</dt><dd>{{ $c->resolved_at?->format('d M Y') ?? 'Not resolved' }}</dd></div>
         <div class="concern-quick-view-description"><dt>Description</dt><dd class="victoria-description">{{ $c->description }}</dd></div>
       </dl>
     </div>

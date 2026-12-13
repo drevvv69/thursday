@@ -26,7 +26,7 @@
     </div>
     <div>
       <label for="environment-category-status">Status</label>
-      <select id="environment-category-status" name="status">
+      <select class="form-select" id="environment-category-status" name="status">
         <option value="">All statuses</option>
         <option value="active" @selected($status === 'active')>Active</option>
         <option value="inactive" @selected($status === 'inactive')>Inactive</option>

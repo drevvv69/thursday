@@ -5,7 +5,7 @@
 @section('lead', 'Community overview: see where concerns are coming from and how many have an ordinance match.')
 @section('crumb', 'Dashboard')
 @section('heading-actions')
-  <span class="muted small">Last updated: {{ now()->format('j M Y, h:i A') }}</span>
+  <span class="muted small">Last updated: {{ now()->format('d M Y') }}</span>
 @endsection
 
 @push('head')
@@ -56,15 +56,15 @@
 {{-- Filters (the page reloads with the chosen values) --}}
 <form class="filters sb-filter-bar card" id="filters" method="GET" action="{{ route('staff.dashboard') }}">
   <div><label for="fb">Barangay</label>
-    <select id="fb" name="barangay"><option value="">All barangays</option>
+    <select class="form-select" id="fb" name="barangay"><option value="">All barangays</option>
       @foreach(collect(config('concerns.barangays'))->sort() as $b)<option value="{{ $b }}" @selected($barangay === $b)>{{ $b }}</option>@endforeach
     </select></div>
   <div><label for="fc">Category</label>
-    <select id="fc" name="category"><option value="">All categories</option>
+    <select class="form-select" id="fc" name="category"><option value="">All categories</option>
       @foreach(config('concerns.categories') as $k => $c)@if(($c['selectable'] ?? true) || $k === 'other')<option value="{{ $k }}" @selected($category === $k)>{{ $c['label'] }}</option>@endif @endforeach
     </select></div>
   <div><label for="fd">Date range</label>
-    <select id="fd" name="period">
+    <select class="form-select" id="fd" name="period">
       <option value="today" @selected($period==='today')>Today</option>
       <option value="week" @selected($period==='week')>This week</option>
       <option value="month" @selected($period==='month')>This month</option>

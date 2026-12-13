@@ -152,7 +152,7 @@ class AuditController extends Controller
             default => 'All time',
         };
         $metadata = [
-            'Generated: '.now()->format('Y-m-d H:i:s'),
+            'Generated: '.now()->format('d M Y, h:i A'),
             'Period: '.$period,
         ];
         if ($search !== '') $metadata[] = 'Search: '.substr($search, 0, 120).(strlen($search) > 120 ? '...' : '');
@@ -171,7 +171,7 @@ class AuditController extends Controller
                 (string) $row->event,
                 (string) $row->actor_name,
                 (string) ($row->detail ?: '-'),
-                $row->created_at->format('Y-m-d H:i:s'),
+                $row->created_at->format('d M Y, h:i A'),
                 (string) ($row->ip_address ?: '-'),
             ];
         }

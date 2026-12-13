@@ -21,7 +21,7 @@
     <form class="filters card" method="GET" action="{{ route('staff.barangays.index') }}">
       <div><label for="fq">Search barangay</label><input type="search" id="fq" name="q" value="{{ $q }}" placeholder="Type a barangay name"></div>
       <div><label for="fs">Show</label>
-        <select id="fs" name="show">
+        <select class="form-select" id="fs" name="show">
           <option value="">All barangays</option>
           <option value="un" @selected($show === 'un')>With unmatched concerns (5 or more)</option>
           <option value="top" @selected($show === 'top')>Top 10 by concerns</option>

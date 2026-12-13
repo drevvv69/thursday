@@ -116,7 +116,7 @@
           @error('latitude')<div class="error show" role="alert">{{ $message }}</div>@enderror
           <div class="concern-form-field barangay-field">
             <label class="field" for="barangay">Select Barangay *</label>
-            <select id="barangay" name="incident_barangay_id" class="{{ $errors->has('incident_barangay_id') ? 'invalid' : '' }}" required>
+            <select id="barangay" name="incident_barangay_id" class="form-select {{ $errors->has('incident_barangay_id') ? 'invalid' : '' }}" required>
               <option value="">Choose Barangay...</option>
               @foreach($barangays as $b)
                 <option value="{{ $b->id }}" data-name="{{ $b->name }}" @selected((string) $v('incident_barangay_id') === (string) $b->id)>{{ $b->name }}</option>

@@ -12,6 +12,7 @@ use Dompdf\Dompdf;
 use Dompdf\Options;
 use Illuminate\Http\Request;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Str;
@@ -68,13 +69,13 @@ class ActionReportController extends Controller
             return [
                 'cells' => [
                     $cells[0],
-                    $cells[1],
+                    $cells[1] !== '-' ? Carbon::createFromFormat('Y-m-d', $cells[1])->format('d M Y') : '-',
                     $cells[2],
                     $cells[3]."\n".$cells[4],
                     $cells[5]."\n".$cells[6],
                     $cells[7],
                     $statusAndOffice,
-                    $cells[12],
+                    $cells[12] !== '-' ? Carbon::createFromFormat('Y-m-d', $cells[12])->format('d M Y') : '-',
                 ],
             ];
         }, $data['detailRows'] ?? $data['tableRows']);
@@ -147,7 +148,7 @@ class ActionReportController extends Controller
             'tab' => $filters['tab'],
             'reportTitle' => $this->reportTitle($filters['tab']),
             'filterSummary' => $this->filterSummary($filters),
-            'generatedAt' => now()->format('Y-m-d H:i:s'),
+            'generatedAt' => now()->format('d M Y, h:i A'),
             'exportParams' => [
                 'tab' => $filters['tab'],
                 'barangay' => $filters['barangay'],

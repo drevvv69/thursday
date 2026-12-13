@@ -31,7 +31,7 @@
 
   <h2 class="staff-detail-title">{{ $detailTitle }}</h2>
   <div class="staff-detail-metadata">
-    <p>Submitted on {{ $concern->submitted_at->format('M j, Y') }} <span aria-hidden="true">•</span> Concern Barangay: {{ $concern->barangay }}</p>
+    <p>Submitted on {{ $concern->submitted_at->format('d M Y') }} <span aria-hidden="true">•</span> Concern Barangay: {{ $concern->barangay }}</p>
     <p>Submitted by: {{ $concern->user?->name ?: 'Account unavailable' }} <span aria-hidden="true">•</span> Registered barangay: {{ $concern->registered_barangay ?: ($concern->user?->barangay?->name ?: 'Not recorded') }}</p>
   </div>
   @if($concern->assigned_to)

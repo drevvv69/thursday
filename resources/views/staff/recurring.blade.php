@@ -34,15 +34,15 @@
 
 <form class="filters card recurring-filters" method="GET" action="{{ route('staff.recurring') }}">
   <div><label for="fb">Barangay</label>
-    <select id="fb" name="barangay"><option value="">All barangays</option>
+    <select class="form-select" id="fb" name="barangay"><option value="">All barangays</option>
       @foreach(collect(config('concerns.barangays'))->sort() as $b)<option value="{{ $b }}" @selected($barangay === $b)>{{ $b }}</option>@endforeach
     </select></div>
   <div><label for="fc">Category</label>
-    <select id="fc" name="category"><option value="">All categories</option>
+    <select class="form-select" id="fc" name="category"><option value="">All categories</option>
       @foreach($cats as $k => $c)@if(($c['selectable'] ?? true) || $k === 'other')<option value="{{ $k }}" @selected($category === $k)>{{ $c['label'] }}</option>@endif @endforeach
     </select></div>
   <div><label for="fd">Date range</label>
-    <select id="fd" name="months"><option value="6" @selected($months === 6)>Last 6 months</option><option value="3" @selected($months === 3)>Last 3 months</option></select></div>
+    <select class="form-select" id="fd" name="months"><option value="6" @selected($months === 6)>Last 6 months</option><option value="3" @selected($months === 3)>Last 3 months</option></select></div>
   <div class="btns"><button class="btn primary" type="submit">Apply</button></div>
 </form>
 
@@ -64,7 +64,7 @@
             <td><b>{{ $cats[$r['category']]['label'] }} concerns</b></td>
             <td>{{ $r['barangay'] }}</td>
             <td><div class="chips"><span class="chip {{ $cats[$r['category']]['cls'] }}">{{ $cats[$r['category']]['label'] }}</span></div></td>
-            <td>{{ $r['first']->format('j M Y') }}</td>
+            <td>{{ $r['first']->format('d M Y') }}</td>
             <td class="num">{{ $r['times'] }}</td><td class="num">{{ $r['span'] }}</td>
             <td>@if($ro)<a href="{{ route('staff.ordinances.show', $ro) }}">{{ $ro->number }}</a>@else<span class="muted">—</span>@endif</td>
           </tr>
@@ -84,8 +84,8 @@
       <div class="mt">
         <div class="kv"><span>Barangay</span><b>{{ $selected['barangay'] }}</b></div>
         <div class="kv"><span>Category</span><b>{{ $cats[$selected['category']]['label'] }}</b></div>
-        <div class="kv"><span>First reported</span><b>{{ $selected['first']->format('j M Y') }}</b></div>
-        <div class="kv"><span>Last reported</span><b>{{ $selected['last']->format('j M Y') }}</b></div>
+        <div class="kv"><span>First reported</span><b>{{ $selected['first']->format('d M Y') }}</b></div>
+        <div class="kv"><span>Last reported</span><b>{{ $selected['last']->format('d M Y') }}</b></div>
         <div class="kv"><span>Times reported</span><b>{{ $selected['times'] }}</b></div>
         <div class="kv"><span>Months recurring</span><b>{{ $selected['span'] }}</b></div>
         <div class="kv"><span>Linked ordinance</span><b>{{ $o ? $o->title : 'Not provided' }}</b></div>
@@ -97,7 +97,7 @@
           <b>An ordinance exists, but the issue persists.</b>
           Check whether {{ $o->number }} is being enforced or needs review.
           @if($flags->has('review'))
-            <p class="small mt">Flagged for review on {{ $flags['review']->updated_at->format('j M Y') }}{{ $flags['review']->user ? ' by '.$flags['review']->user->name : '' }}.</p>
+            <p class="small mt">Flagged for review on {{ $flags['review']->updated_at->format('d M Y') }}{{ $flags['review']->user ? ' by '.$flags['review']->user->name : '' }}.</p>
           @endif
         </div>
         <div class="row gap recurring-actions">
@@ -115,7 +115,7 @@
           <b>No ordinance covers this issue.</b>
           It has been reported in {{ $selected['span'] }} months with no matching ordinance on file.
           @if($flags->has('new_ordinance'))
-            <p class="small mt">Noted as a possible new ordinance on {{ $flags['new_ordinance']->updated_at->format('j M Y') }}{{ $flags['new_ordinance']->user ? ' by '.$flags['new_ordinance']->user->name : '' }}.</p>
+            <p class="small mt">Noted as a possible new ordinance on {{ $flags['new_ordinance']->updated_at->format('d M Y') }}{{ $flags['new_ordinance']->user ? ' by '.$flags['new_ordinance']->user->name : '' }}.</p>
           @endif
         </div>
         <form class="recurring-actions" method="POST" action="{{ route('staff.recurring.flag') }}">@csrf
@@ -149,8 +149,13 @@
       <section class="attention-detail" id="review-reminders">
         <h3>Review queue by age</h3>
         @forelse($reminders as $reminder)
-          @php($age=$reminder->submitted_at->diffInDays(now()))
-          <div class="kv"><span><b>{{ $reminder->reference }}</b><br>{{ $age }} days waiting</span>@unless($reminder->isEnvironmentRelated())<form method="POST" action="{{ route('staff.concerns.snooze',$reminder) }}">@csrf<button class="btn" type="submit">Snooze 1 day</button></form>@endunless</div>
+          @php
+            $elapsedHours = (int) floor($reminder->submitted_at->diffInHours(now()));
+            $ageDays = intdiv($elapsedHours, 24);
+            $ageHours = $elapsedHours % 24;
+            $ageText = ($ageDays > 0 ? $ageDays.' '.($ageDays === 1 ? 'day' : 'days').' ' : '').$ageHours.' '.($ageHours === 1 ? 'hr' : 'hrs');
+          @endphp
+          <div class="kv"><span><b>{{ $reminder->reference }}</b><br>{{ $ageText }} waiting</span>@unless($reminder->isEnvironmentRelated())<form method="POST" action="{{ route('staff.concerns.snooze',$reminder) }}">@csrf<button class="btn" type="submit">Snooze 1 day</button></form>@endunless</div>
         @empty
           <p class="muted small mt">No review reminders right now.</p>
         @endforelse

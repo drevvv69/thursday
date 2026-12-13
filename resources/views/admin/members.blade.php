@@ -100,7 +100,7 @@
         <input id="account-search" type="search" name="q" value="{{ $filters['q'] }}" placeholder="Name, username, email or ID number">
       </label>
       <label class="admin-filter-field" for="account-role">Role
-        <select id="account-role" name="role">
+        <select class="form-select" id="account-role" name="role">
           <option value="">All roles</option>
           <option value="citizen" @selected($filters['role']==='citizen')>Citizen</option>
           <option value="staff" @selected($filters['role']==='staff')>Staff</option>
@@ -109,7 +109,7 @@
         </select>
       </label>
       <label class="admin-filter-field" for="account-status">Status
-        <select id="account-status" name="status">
+        <select class="form-select" id="account-status" name="status">
           <option value="">All statuses</option>
           <option value="active" @selected($filters['status']==='active')>Active</option>
           <option value="pending" @selected($filters['status']==='pending')>Pending Activation</option>
@@ -193,7 +193,7 @@
   </x-slot:footer>
 </x-admin.table-card>
 <section class="card"><h2>Activity summary</h2><p class="muted small">Latest 10 account actions.</p>
-@forelse($activity as $log)<div class="top-rule act"><b>{{ $log->event }}</b><div class="muted small">{{ $log->actor_name }} · {{ $log->detail }}</div><div class="muted small">{{ $log->created_at->format('j M Y, h:i A') }}</div></div>@empty<p class="muted">No activity recorded yet.</p>@endforelse
+@forelse($activity as $log)<div class="top-rule act"><b>{{ $log->event }}</b><div class="muted small">{{ $log->actor_name }} · {{ $log->detail }}</div><div class="muted small">{{ $log->created_at->format('d M Y, h:i A') }}</div></div>@empty<p class="muted">No activity recorded yet.</p>@endforelse
 </section>
 
 @foreach($members as $member)
@@ -223,7 +223,7 @@
       @if(! $member->isAdmin() || $member->id !== auth()->id())
       <div class="field">
         <label for="role-{{ $member->id }}">System Role *</label>
-        <select id="role-{{ $member->id }}" name="role" required data-original-value="{{ $member->role }}" data-confirm-role-change="Changing this system role changes account permissions. Continue?">
+        <select class="form-select" id="role-{{ $member->id }}" name="role" required data-original-value="{{ $member->role }}" data-confirm-role-change="Changing this system role changes account permissions. Continue?">
           <option value="citizen" @selected(($isEditingMember ? old('role', $member->role) : $member->role) === 'citizen')>Citizen</option>
           <option value="staff" @selected(($isEditingMember ? old('role', $member->role) : $member->role) === 'staff')>Staff</option>
           <option value="sb_member" @selected(($isEditingMember ? old('role', $member->role) : $member->role) === 'sb_member')>SB Member</option>
@@ -235,7 +235,7 @@
       @unless($member->isAdmin())
         <div class="field">
           <label for="barangay-{{ $member->id }}">Registered Barangay @if($member->role === 'citizen')*@else(optional)@endif</label>
-          <select id="barangay-{{ $member->id }}" name="barangay" @required($member->role === 'citizen')>
+          <select class="form-select" id="barangay-{{ $member->id }}" name="barangay" @required($member->role === 'citizen')>
             <option value="">Choose barangay...</option>
             @foreach($barangays as $barangay)
               <option value="{{ $barangay->name }}" @selected(($isEditingMember ? old('barangay', $member->barangay?->name) : $member->barangay?->name) === $barangay->name)>{{ $barangay->name }}{{ $barangay->is_active ? '' : ' (inactive)' }}</option>
@@ -371,7 +371,7 @@
     </div>
     <div class="field">
       <label for="new-account-barangay">Registered Barangay <span data-account-barangay-label>*</span></label>
-      <select id="new-account-barangay" name="barangay" data-account-barangay>
+      <select class="form-select" id="new-account-barangay" name="barangay" data-account-barangay>
         <option value="">Choose barangay...</option>
         @foreach($barangays->where('is_active', true) as $barangay)
           <option value="{{ $barangay->name }}" @selected(old('barangay') === $barangay->name)>{{ $barangay->name }}</option>

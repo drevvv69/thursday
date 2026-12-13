@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class Notification extends Model
 {
-    protected $fillable = ['user_id', 'title', 'message', 'type', 'link', 'read_at'];
+    protected $fillable = ['user_id', 'concern_id', 'title', 'message', 'type', 'link', 'read_at'];
 
     public static function strikeSeverityFor(?string $type): ?array
     {

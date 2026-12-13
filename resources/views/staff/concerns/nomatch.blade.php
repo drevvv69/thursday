@@ -36,7 +36,7 @@
           <h2>Concern decision</h2>
           @if($concern->reviewed_at)
             <div class="callout {{ in_array($concern->decision, ['unmatched', 'rejected'], true) ? 'red' : 'green' }} mt"><b>{{ $concern->decision === 'unmatched' ? 'Marked as unmatched' : ($concern->decision === 'rejected' ? 'Concern disapproved' : 'Ordinance linked manually') }}</b>
-              {{ $concern->matchedOrdinance ? $concern->matchedOrdinance->title.' • ' : '' }}{{ $concern->reviewed_at->format('j M Y, h:i A') }}
+              {{ $concern->matchedOrdinance ? $concern->matchedOrdinance->title.' • ' : '' }}{{ $concern->reviewed_at->format('d M Y, h:i A') }}
               @if($concern->rejection_reason)<br><b>Reason:</b> {{ $concern->rejection_reason }}@endif
             </div>
           @endif
@@ -78,7 +78,7 @@
       <div class="modal-head"><h2 id="lTitle">{{ $isEnvironmentConcern ? 'Approve concern' : 'Manually link ordinance' }}</h2><button type="button" data-close aria-label="Close">×</button></div>
       <p class="muted">Pick the ordinance that staff believe applies to this concern.</p>
       <label for="lOrd">Ordinance</label>
-      <select id="lOrd" name="ordinance_id" required @disabled($ordinances->isEmpty())>
+      <select class="form-select" id="lOrd" name="ordinance_id" required @disabled($ordinances->isEmpty())>
         <option value="">Select an active ordinance</option>
         @foreach($ordinances as $o)
           <option value="{{ $o->id }}" @selected(old('ordinance_id') == $o->id)>{{ $o->title }}</option>

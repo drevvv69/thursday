@@ -15,7 +15,7 @@
   <div class="health-controls">
     <span class="health-checked-at">
       <span class="health-checked-label">Last checked</span>
-      <time datetime="{{ $lastChecked->timezone('Asia/Manila')->toIso8601String() }}">{{ $lastChecked->timezone('Asia/Manila')->format('j M Y, h:i:s A') }}</time>
+      <time datetime="{{ $lastChecked->timezone('Asia/Manila')->toIso8601String() }}">{{ $lastChecked->timezone('Asia/Manila')->format('d M Y, h:i A') }}</time>
     </span>
     <a href="{{ request()->fullUrl() }}" class="btn health-refresh">Refresh status</a>
   </div>
@@ -23,7 +23,7 @@
 <form class="health-kpi-filters" method="GET" action="{{ route('admin.dashboard') }}">
   <label for="kpi-period">
     Time period
-    <select id="kpi-period" name="period">
+    <select class="form-select" id="kpi-period" name="period">
       <option value="">All time</option>
       @foreach($timeRanges as $value => $label)
         <option value="{{ $value }}" @selected($selectedPeriod === $value)>{{ $label }}</option>
@@ -32,7 +32,7 @@
   </label>
   <label for="kpi-user-status">
     Account status
-    <select id="kpi-user-status" name="user_status">
+    <select class="form-select" id="kpi-user-status" name="user_status">
       <option value="">All statuses</option>
       @foreach(['active' => 'Active', 'pending' => 'Pending Activation', 'inactive' => 'Inactive'] as $status => $label)
         <option value="{{ $status }}" @selected($selectedUserStatus === $status)>{{ $label }}</option>
@@ -110,7 +110,7 @@
     <p class="muted small">Live database connection check.</p>
     <div class="act">
       <div><b>Response time:</b> {{ number_format($dbMs,1) }} ms</div>
-      <div class="muted small">Checked at {{ $lastChecked->timezone('Asia/Manila')->format('h:i:s A') }}</div>
+      <div class="muted small">Checked at {{ $lastChecked->timezone('Asia/Manila')->format('h:i A') }}</div>
     </div>
   </section>
   <section class="card">

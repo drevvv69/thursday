@@ -23,7 +23,7 @@
         </div>
         <div>
           <label for="{{ $fieldPrefix }}-type-{{ $index }}">Word type *</label>
-          <select id="{{ $fieldPrefix }}-type-{{ $index }}" name="keywords[{{ $index }}][word_type]" required>
+          <select class="form-select" id="{{ $fieldPrefix }}-type-{{ $index }}" name="keywords[{{ $index }}][word_type]" required>
             <option value="" disabled @selected(empty($keywordRow['word_type']))>Choose a word type</option>
             @foreach(config('ordinance_matching.word_type_labels') as $type => $label)
               <option value="{{ $type }}" @selected(($keywordRow['word_type'] ?? '') === $type)>{{ $label }}</option>
@@ -42,7 +42,7 @@
       </div>
       <div>
         <label for="{{ $fieldPrefix }}-type-__INDEX__">Word type *</label>
-        <select id="{{ $fieldPrefix }}-type-__INDEX__" name="keywords[__INDEX__][word_type]" required>
+        <select class="form-select" id="{{ $fieldPrefix }}-type-__INDEX__" name="keywords[__INDEX__][word_type]" required>
           <option value="" selected disabled>Choose a word type</option>
           @foreach(config('ordinance_matching.word_type_labels') as $type => $label)
             <option value="{{ $type }}">{{ $label }}</option>

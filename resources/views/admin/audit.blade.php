@@ -38,7 +38,7 @@
                 <input id="audit-user" type="search" name="user" value="{{ $filters['user'] }}" placeholder="Filter by user">
             </label>
             <label class="admin-filter-field" for="audit-range">Time range
-                <select id="audit-range" name="range">
+                <select class="form-select" id="audit-range" name="range">
                     <option value="all" @selected($filters['range'] === 'all')>All time</option>
                     <option value="today" @selected($filters['range'] === 'today')>Today</option>
                     <option value="7d" @selected($filters['range'] === '7d')>Last 7 days</option>

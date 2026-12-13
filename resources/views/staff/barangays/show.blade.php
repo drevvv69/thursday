@@ -54,7 +54,7 @@
         @forelse($overview as $c)
           @php($categoryLabels = collect($c->categoryKeys())->map(fn ($key) => $cats[$key]['label'] ?? ucfirst($key))->implode(' · '))
           <tr class="clickable" data-href="{{ route('staff.concerns.show', $c) }}">
-            <td><span class="concern-list-reference">{{ $c->reference }}</span><span class="concern-list-date">{{ $c->submitted_at->format('j M Y') }}</span></td>
+            <td><span class="concern-list-reference">{{ $c->reference }}</span><span class="concern-list-date">{{ $c->submitted_at->format('d M Y') }}</span></td>
             <td><span class="concern-list-description">{{ \Illuminate\Support\Str::limit($c->description, 180) }}</span><span class="concern-category-tag" title="{{ $categoryLabels }}">{{ $categoryLabels }}</span></td>
             <td><span class="concern-list-location">{{ $c->barangay }}</span><span class="concern-list-reporter">Reporter: {{ $c->registered_barangay ?: ($c->user?->barangay?->name ?: 'Not recorded') }}</span></td>
             <td>{{ $c->matchedOrdinance?->enacted_on?->format('Y') ?? '—' }}</td>
@@ -72,7 +72,7 @@
     <form class="filters card" method="GET" action="{{ route('staff.barangays.show', $name) }}">
       <input type="hidden" name="tab" value="co">
       <div><label for="cs">Status</label>
-        <select id="cs" name="status"><option value="">All statuses</option>
+        <select class="form-select" id="cs" name="status"><option value="">All statuses</option>
           @foreach(['Needs review', 'Reviewed', 'Disapproved', 'Unmatched', 'No ordinance found'] as $s)<option @selected($status === $s)>{{ $s }}</option>@endforeach
         </select></div>
       <div class="btns"><button class="btn primary" type="submit">Filter</button><a class="btn" href="{{ route('staff.barangays.show', [$name, 'tab' => 'co']) }}">Reset</a></div>
@@ -85,7 +85,7 @@
         @forelse($concerns as $c)
           @php($categoryLabels = collect($c->categoryKeys())->map(fn ($key) => $cats[$key]['label'] ?? ucfirst($key))->implode(' · '))
           <tr class="clickable" data-href="{{ route('staff.concerns.show', $c) }}">
-            <td><span class="concern-list-reference">{{ $c->reference }}</span><span class="concern-list-date">{{ $c->submitted_at->format('j M Y') }}</span></td>
+            <td><span class="concern-list-reference">{{ $c->reference }}</span><span class="concern-list-date">{{ $c->submitted_at->format('d M Y') }}</span></td>
             <td><span class="concern-list-description">{{ \Illuminate\Support\Str::limit($c->description, 180) }}</span><span class="concern-category-tag" title="{{ $categoryLabels }}">{{ $categoryLabels }}</span></td>
             <td><span class="concern-list-location">{{ $c->barangay }}</span><span class="concern-list-reporter">Reporter: {{ $c->registered_barangay ?: ($c->user?->barangay?->name ?: 'Not recorded') }}</span></td>
             <td>{{ $c->matchedOrdinance?->enacted_on?->format('Y') ?? '—' }}</td>

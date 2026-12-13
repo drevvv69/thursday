@@ -6,6 +6,12 @@
     $matchedOrdinance = $concern->matchedOrdinance?->isMatchingEligible()
         ? $concern->matchedOrdinance
         : ($bestMatch?->ordinance?->isMatchingEligible() ? $bestMatch->ordinance : null);
+    $confidenceClass = match ($bestMatch?->confidence) {
+        'high' => 'triage-confidence--high',
+        'medium' => 'triage-confidence--moderate',
+        'low' => 'triage-confidence--low',
+        default => null,
+    };
     $eo6Urgency = $concern->eo6_deadline_at === null
         ? 'unknown'
         : ($concern->eo6_deadline_at->isPast()
@@ -57,18 +63,17 @@
     </span>
   </td>
   <td class="triage-ordinance-cell">
-    @if($matchedOrdinance)
-      <span class="triage-title">{{ $matchedOrdinance->displayLabel() }}</span>
-      @if($bestMatch)
-        @php
-          $confidenceClass = $bestMatch->percent >= 75
-            ? 'triage-confidence--high'
-            : ($bestMatch->percent >= 50 ? 'triage-confidence--moderate' : 'triage-confidence--low');
-        @endphp
-        <span class="triage-confidence {{ $confidenceClass }}">WSM {{ $bestMatch->percent }}%</span>
+    @if($bestMatch)
+      <span class="triage-title">{{ $bestMatch->ordinance->displayLabel() }}</span>
+      <span class="triage-confidence {{ $confidenceClass }}">WSM {{ $bestMatch->percent }}% · {{ ucfirst($bestMatch->confidence) }}</span>
+      @if($matchedOrdinance && $matchedOrdinance->id !== $bestMatch->ordinance_id)
+        <span class="triage-subtext">Staff-selected: {{ $matchedOrdinance->displayLabel() }}</span>
       @endif
+    @elseif($matchedOrdinance)
+      <span class="triage-title">{{ $matchedOrdinance->displayLabel() }}</span>
+      <span class="triage-subtext">Staff-selected · no WSM suggestion</span>
     @else
-      <span class="triage-pending-match">Pending WSM match</span>
+      <span class="triage-pending-match">{{ $concern->analyzed_at ? 'No qualifying WSM match' : 'Pending WSM match' }}</span>
     @endif
   </td>
   <td class="triage-status-cell">

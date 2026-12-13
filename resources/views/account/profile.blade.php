@@ -32,7 +32,7 @@
     @unless($user->isAdmin())
       <div>
         <dt>Birthdate</dt>
-        <dd>{{ $user->birthdate ? \Carbon\Carbon::parse($user->birthdate)->format('F d, Y') : 'Not provided' }}</dd>
+        <dd>{{ $user->birthdate ? \Carbon\Carbon::parse($user->birthdate)->format('d M Y') : 'Not provided' }}</dd>
       </div>
       <div>
         <dt>Registered Barangay</dt>

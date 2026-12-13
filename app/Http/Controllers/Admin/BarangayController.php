@@ -61,7 +61,7 @@ class BarangayController extends Controller
             ['label' => 'Longitude', 'width' => 130],
             ['label' => 'Status', 'width' => 100],
         ], $rows, [
-            'Generated: '.now()->format('Y-m-d H:i:s'),
+            'Generated: '.now()->format('d M Y, h:i A'),
             'Applied filters: '.json_encode($request->query(), JSON_UNESCAPED_SLASHES),
             'Records: '.$barangays->count(),
         ]);

@@ -100,7 +100,7 @@
             </div>
             <div class="split-field">
                 <label for="activate-suffix">Suffix</label>
-                <select id="activate-suffix" name="suffix">
+                <select class="form-select" id="activate-suffix" name="suffix">
                     <option value="" @selected(old('suffix') === '')>None</option>
                     @foreach(['Jr.', 'Sr.', 'II', 'III', 'IV'] as $suffix)
                         <option value="{{ $suffix }}" @selected(old('suffix') === $suffix)>{{ $suffix }}</option>
@@ -112,7 +112,7 @@
         <div class="register-grid register-grid--two register-section">
             <div class="split-field">
                 <label for="activate-barangay">Registered barangay *</label>
-                <select id="activate-barangay" name="barangay_id" required>
+                <select class="form-select" id="activate-barangay" name="barangay_id" required>
                     <option value="">Select your barangay</option>
                     @foreach($barangays as $barangay)<option value="{{ $barangay->id }}" @selected((string)old('barangay_id') === (string)$barangay->id)>{{ $barangay->name }}</option>@endforeach
                 </select>
@@ -176,7 +176,7 @@
             </div>
             <div class="split-field">
                 <label for="new-suffix">Suffix</label>
-                <select id="new-suffix" name="suffix">
+                <select class="form-select" id="new-suffix" name="suffix">
                     <option value="" @selected(old('suffix') === '')>None</option>
                     @foreach(['Jr.', 'Sr.', 'II', 'III', 'IV'] as $suffix)
                         <option value="{{ $suffix }}" @selected(old('suffix') === $suffix)>{{ $suffix }}</option>
@@ -188,7 +188,7 @@
         <div class="register-grid register-grid--two register-section">
             <div class="split-field">
                 <label for="new-barangay">Registered barangay *</label>
-                <select id="new-barangay" name="barangay_id" required>
+                <select class="form-select" id="new-barangay" name="barangay_id" required>
                     <option value="">Select your barangay</option>
                     @foreach($barangays as $barangay)<option value="{{ $barangay->id }}" @selected((string)old('barangay_id') === (string)$barangay->id)>{{ $barangay->name }}</option>@endforeach
                 </select>

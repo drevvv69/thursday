@@ -50,7 +50,7 @@ class OrdinanceMatcher
                 $categoryMatch,
             );
 
-            if ($r['score'] < $rules['thresholds']['minimum']) {
+            if (! self::meetsMinimumThreshold($r['score'], $rules)) {
                 continue;
             }
 
@@ -183,5 +183,10 @@ class OrdinanceMatcher
         }
 
         return 'low';
+    }
+
+    public static function meetsMinimumThreshold(int $score, array $rules): bool
+    {
+        return $score >= $rules['thresholds']['minimum'];
     }
 }

@@ -20,7 +20,7 @@
             <input id="notification-search" class="notification-page-control" type="search" name="q" value="{{ $filters['q'] }}" placeholder="Search notifications">
         </label>
         <label for="notification-status">Status
-            <select id="notification-status" class="notification-page-control" name="status">
+            <select id="notification-status" class="form-select notification-page-control" name="status">
                 <option value="">All notifications</option>
                 <option value="unread" @selected($filters['status'] === 'unread')>Unread</option>
                 <option value="read" @selected($filters['status'] === 'read')>Read</option>

@@ -222,10 +222,12 @@
     document.querySelectorAll(".eo6-countdown[data-deadline]").forEach((node) => {
       const seconds = Math.floor((new Date(node.dataset.deadline).getTime() - Date.now()) / 1000);
       const absolute = Math.abs(seconds);
+      const days = Math.floor(absolute / 86400);
       const hours = Math.floor(absolute / 3600);
+      const remainingHours = Math.floor((absolute % 86400) / 3600);
       const minutes = Math.floor((absolute % 3600) / 60);
       node.textContent = seconds < 0
-        ? "Overdue by " + hours + "h " + minutes + "m"
+        ? "Overdue by " + (days > 0 ? days + (days === 1 ? " day " : " days ") : "") + remainingHours + (remainingHours === 1 ? " hr" : " hrs")
         : hours + "h " + minutes + "m remaining";
       node.classList.toggle("text-danger", seconds < 0);
       node.classList.toggle("text-warning-emphasis", seconds >= 0 && seconds <= 86400);

@@ -23,7 +23,7 @@
     <h1>{{ $ordinance->number }}</h1>
     <div class="ordinance-record-meta">
       <span>Date enacted</span>
-      <strong>{{ $ordinance->enacted_on?->format('j F Y') ?? 'Not recorded' }}</strong>
+      <strong>{{ $ordinance->enacted_on?->format('d M Y') ?? 'Not recorded' }}</strong>
     </div>
   </header>
 

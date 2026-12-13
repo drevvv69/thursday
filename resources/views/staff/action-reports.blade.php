@@ -93,14 +93,14 @@
     @if($tab === 'concerns')
       <div>
         <label for="report-barangay">Barangay</label>
-        <select id="report-barangay" name="barangay">
+        <select class="form-select" id="report-barangay" name="barangay">
           <option value="">All Barangays</option>
           @foreach($barangays as $barangay)<option value="{{ $barangay }}" @selected($filters['barangay'] === $barangay)>{{ $barangay }}</option>@endforeach
         </select>
       </div>
       <div>
         <label for="report-category">Category</label>
-        <select id="report-category" name="category">
+        <select class="form-select" id="report-category" name="category">
           <option value="">All Categories</option>
           @foreach($categories as $key => $category)
             @if($key !== 'other' || ($category['selectable'] ?? true))
@@ -111,14 +111,14 @@
       </div>
       <div>
         <label for="report-subcategory">Subcategory / Issue</label>
-        <select id="report-subcategory" name="subcategory">
+        <select class="form-select" id="report-subcategory" name="subcategory">
           <option value="">All Issues</option>
           <option value="drainage_of_waterways" @selected($filters['subcategory'] === 'drainage_of_waterways')>Drainage of Waterways</option>
         </select>
       </div>
       <div>
         <label for="report-status">Status</label>
-        <select id="report-status" name="status">
+        <select class="form-select" id="report-status" name="status">
           <option value="all" @selected($filters['status'] === 'all')>All</option>
           <option value="confirmed" @selected($filters['status'] === 'confirmed')>Confirmed / Approved</option>
           <option value="pending" @selected($filters['status'] === 'pending')>Pending</option>
@@ -128,7 +128,7 @@
     @else
       <div>
         <label for="report-ordinance">Ordinance</label>
-        <select id="report-ordinance" name="ordinance">
+        <select class="form-select" id="report-ordinance" name="ordinance">
           <option value="">All Ordinances</option>
           @foreach($ordinances as $ordinance)
             <option value="{{ $ordinance->id }}" @selected($filters['ordinance'] === (string) $ordinance->id)>{{ $ordinance->number }} · {{ \Illuminate\Support\Str::limit($ordinance->title, 70) }}</option>
@@ -137,14 +137,14 @@
       </div>
       <div>
         <label for="report-violation-barangay">Barangay</label>
-        <select id="report-violation-barangay" name="barangay">
+        <select class="form-select" id="report-violation-barangay" name="barangay">
           <option value="">All Barangays</option>
           @foreach($barangays as $barangay)<option value="{{ $barangay }}" @selected($filters['barangay'] === $barangay)>{{ $barangay }}</option>@endforeach
         </select>
       </div>
       <div>
         <label for="report-strike-level">Strike Level</label>
-        <select id="report-strike-level" name="strike_level">
+        <select class="form-select" id="report-strike-level" name="strike_level">
           <option value="all" @selected($filters['strike_level'] === 'all')>All Offenses</option>
           <option value="1" @selected($filters['strike_level'] === '1')>1st Offense</option>
           <option value="2" @selected($filters['strike_level'] === '2')>2nd Offense</option>
@@ -216,8 +216,12 @@
       @endif
       <tbody>
         @forelse($detailRows as $row)
+          @php
+            $submittedDate = $row['cells'][1] !== '-' ? \Illuminate\Support\Carbon::createFromFormat('Y-m-d', $row['cells'][1])->format('d M Y') : '-';
+            $resolvedDate = $row['cells'][12] !== '-' ? \Illuminate\Support\Carbon::createFromFormat('Y-m-d', $row['cells'][12])->format('d M Y') : '-';
+          @endphp
           <tr>
-            <td class="action-report-date">{{ $row['cells'][1] }}</td>
+            <td class="action-report-date">{{ $submittedDate }}</td>
             <td>{{ $row['cells'][3] }}</td>
             <td class="action-report-category" title="{{ $row['cells'][5] }}{{ $row['cells'][6] !== '—' ? ' · '.$row['cells'][6] : '' }}">
               <strong>{{ $row['cells'][5] }}</strong>
@@ -234,7 +238,7 @@
                 default => '',
               } }}">{{ $row['cells'][9] }}</span>
             </td>
-            <td class="action-report-date">{{ $row['cells'][12] }}</td>
+            <td class="action-report-date">{{ $resolvedDate }}</td>
           </tr>
         @empty
           <tr><td class="action-report-empty" colspan="{{ $tab === 'concerns' ? 5 : 6 }}">No records match the selected filters.</td></tr>

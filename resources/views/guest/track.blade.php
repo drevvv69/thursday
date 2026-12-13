@@ -67,7 +67,7 @@
         </div>
         <div>
           <dt>Date submitted</dt>
-          <dd>{{ $trackedConcern->submitted_at?->timezone('Asia/Manila')->format('M j, Y g:i A') ?? 'Not available' }}</dd>
+          <dd>{{ $trackedConcern->submitted_at?->timezone('Asia/Manila')->format('d M Y, h:i A') ?? 'Not available' }}</dd>
         </div>
       </dl>
       @if($trackedConcern->matchedOrdinance)
@@ -90,7 +90,7 @@
                 <div>
                   <strong>{{ $event['label'] }}</strong>
                   <p>{{ $event['note'] }}</p>
-                  <time datetime="{{ $event['at']->toIso8601String() }}">{{ $event['at']->timezone('Asia/Manila')->format('M j, Y g:i A') }}</time>
+                  <time datetime="{{ $event['at']->toIso8601String() }}">{{ $event['at']->timezone('Asia/Manila')->format('d M Y, h:i A') }}</time>
                 </div>
               </li>
             @endforeach

@@ -30,7 +30,7 @@
   <header class="ordinance-record-head">
     <div class="ordinance-record-meta">
       <span>Date enacted</span>
-      <strong class="victoria-date">{{ $ordinance->enacted_on?->format('j F Y') ?? 'Not provided' }}</strong>
+      <strong class="victoria-date">{{ $ordinance->enacted_on?->format('d M Y') ?? 'Not provided' }}</strong>
     </div>
     <button class="btn primary" type="button" id="editOrdinanceBtn" aria-expanded="{{ $editing ? 'true' : 'false' }}" aria-controls="ordinanceEditPanel">{{ $editing ? 'Editing record' : 'Edit ordinance' }}</button>
   </header>
@@ -138,7 +138,7 @@
 
       <div class="ordinance-form-field">
         <label for="eCat">Category *</label>
-        <select id="eCat" name="category" class="{{ $errors->has('category') ? 'invalid' : '' }}" @if($errors->has('category')) aria-invalid="true" aria-describedby="eCatError" @endif>
+        <select id="eCat" name="category" class="form-select {{ $errors->has('category') ? 'invalid' : '' }}" @if($errors->has('category')) aria-invalid="true" aria-describedby="eCatError" @endif>
           @foreach($cats as $k => $c)
             @if(($c['selectable'] ?? true) || $k === $ordinance->category)
               <option value="{{ $k }}" @selected($selectedCategory === $k)>{{ $c['label'] }}</option>
@@ -149,7 +149,7 @@
       </div>
       <div class="ordinance-form-field">
         <label for="eStatus">Status *</label>
-        <select id="eStatus" name="status" class="{{ $errors->has('status') ? 'invalid' : '' }}" @if($errors->has('status')) aria-invalid="true" aria-describedby="eStatusError" @endif>
+        <select id="eStatus" name="status" class="form-select {{ $errors->has('status') ? 'invalid' : '' }}" @if($errors->has('status')) aria-invalid="true" aria-describedby="eStatusError" @endif>
           @foreach(\App\Models\Ordinance::STATUSES as $s)
             <option value="{{ $s }}" @selected($selectedStatus === $s)>{{ $s }}</option>
           @endforeach

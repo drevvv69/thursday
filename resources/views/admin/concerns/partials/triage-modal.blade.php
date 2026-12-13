@@ -59,12 +59,12 @@
           @if($topMatch)
             <div class="triage-top-match">
               <span>Top WSM Ordinance Match</span>
-              <strong>{{ $topMatch->ordinance->displayLabel() }} · {{ $topMatch->percent }}%</strong>
+              <strong>{{ $topMatch->ordinance->displayLabel() }} · {{ $topMatch->percent }}% · {{ ucfirst($topMatch->confidence) }} confidence</strong>
             </div>
           @else
             <div class="triage-top-match triage-top-match--pending">
               <span>Top WSM Ordinance Match</span>
-              <strong>Pending WSM match</strong>
+              <strong>{{ $concern->analyzed_at ? 'No qualifying WSM match' : 'Pending WSM match' }}</strong>
             </div>
           @endif
 

@@ -45,7 +45,7 @@
         <input id="barangay-search" type="search" name="q" value="{{ $q }}" placeholder="Search barangay name">
       </label>
       <label class="admin-filter-field" for="barangay-status">Status
-        <select id="barangay-status" name="status">
+        <select class="form-select" id="barangay-status" name="status">
           <option value="">All statuses</option>
           <option value="active" @selected($status==='active')>Active</option>
           <option value="inactive" @selected($status==='inactive')>Inactive</option>

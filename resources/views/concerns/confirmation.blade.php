@@ -30,10 +30,10 @@
     <div class="tick">✓</div>
     <div><div class="ref-label">Your reference number</div><div class="ref-num">{{ $concern->reference }}</div></div>
   </div>
-  <span class="stamp">Received • {{ $concern->submitted_at->timezone('Asia/Manila')->format('j M Y, h:i A') }} Philippine time</span>
+  <span class="stamp">Received • {{ $concern->submitted_at->timezone('Asia/Manila')->format('d M Y, h:i A') }} Philippine time</span>
   <p class="notice">Ticket status: <strong>Pending admin review</strong>. Your submission is recorded immediately; keep the reference number to track updates.</p>
   @if($concern->eo6_deadline_at)
-    <p class="hint">Initial triage target: {{ $concern->eo6_deadline_at->timezone('Asia/Manila')->format('j M Y, h:i A') }} Philippine time.</p>
+    <p class="hint">Initial triage target: {{ $concern->eo6_deadline_at->timezone('Asia/Manila')->format('d M Y, h:i A') }} Philippine time.</p>
   @endif
   @php
       // Steps up to the latest completed stage are shown as done (green)
@@ -43,7 +43,7 @@
   <div class="steps">
     @foreach($steps as $i => [$name, $at])
       <div class="step {{ $i <= $last ? 'active' : '' }}"><b>{{ $i <= $last ? '●' : '○' }} {{ $name }}{{ $i < 3 ? ' →' : '' }}</b>
-        <small>{{ $i <= $last ? ($i === $last ? 'Active • ' : 'Done • ') . $at->format('j M, h:i A') : 'Pending' }}</small></div>
+        <small>{{ $i <= $last ? ($i === $last ? 'Active • ' : 'Done • ') . $at->format('d M Y, h:i A') : 'Pending' }}</small></div>
     @endforeach
   </div>
   <p class="hint" style="margin-top:12px">

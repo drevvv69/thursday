@@ -992,7 +992,9 @@
             try {
               const formData = new FormData(form);
               if (form === confirmForm) formData.set("action", "confirm");
-              const response = await fetch(form.action, {
+              const actionUrl = form.getAttribute("action");
+              if (!actionUrl) throw new Error("The decision form has no submission URL.");
+              const response = await fetch(actionUrl, {
                 method: "POST",
                 body: formData,
                 headers: {

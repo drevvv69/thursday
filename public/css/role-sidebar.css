@@ -78,24 +78,7 @@ body::before{
 }
 .role-sidebar-profile-name{overflow:hidden;color:#0f294a;font-size:12px;line-height:1.35;text-overflow:ellipsis;white-space:nowrap}
 .role-sidebar-profile-role{color:#64748b;font-size:11px;line-height:1.3}
-.role-sidebar-office-badge{
-  display:inline-flex;
-  width:fit-content;
-  max-width:100%;
-  align-items:center;
-  padding:4px 8px;
-  overflow:hidden;
-  border:1px solid #bfdbfe;
-  border-radius:999px;
-  background:#eff6ff;
-  color:#1e40af;
-  font-size:10px;
-  font-weight:700;
-  line-height:1.2;
-  text-overflow:ellipsis;
-  white-space:nowrap;
-}
-.role-sidebar.has-role-profile .role-sidebar-collapse{top:124px}
+.role-sidebar.has-role-profile .role-sidebar-collapse{top:100px}
 .role-sidebar-collapse{
   position:absolute;
   top:60px;

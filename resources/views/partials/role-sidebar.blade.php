@@ -63,7 +63,6 @@
       <section class="role-sidebar-profile" aria-label="Staff profile">
         <strong class="role-sidebar-profile-name">{{ $user->name }}</strong>
         <span class="role-sidebar-profile-role">{{ $user->isStaff() ? 'Municipal Staff' : $user->roleLabel() }}</span>
-        <span class="role-sidebar-office-badge">{{ $user->office_or_committee ?: 'Office not assigned' }}</span>
       </section>
     @endif
 

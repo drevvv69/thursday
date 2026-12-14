@@ -61,6 +61,13 @@
       </div>
       <div>
         <label for="disapproveRemarks">Reason / Remarks for disapproval *</label>
+        <div class="quick-fill-presets" role="group" aria-label="Quick-fill presets">
+          <button type="button" class="btn outline" data-disapprove-preset-category="duplicate" data-disapprove-preset-remarks="Duplicate submission of an already active report for the same location and incident.">Duplicate Report</button>
+          <button type="button" class="btn outline" data-disapprove-preset-category="incomplete" data-disapprove-preset-remarks="Submitted photo or location details are too blurry or incomplete to verify the concern.">Incomplete / Blurry Evidence</button>
+          <button type="button" class="btn outline" data-disapprove-preset-category="outside_jurisdiction" data-disapprove-preset-remarks="Reported concern falls outside the jurisdiction and environmental mandate of MENRO Victoria.">Outside Jurisdiction</button>
+          <button type="button" class="btn outline" data-disapprove-preset-category="troll_spam" data-disapprove-preset-remarks="Verified false, nuisance, or spam submission violating community reporting guidelines.">Spam / False Report (Strike)</button>
+        </div>
+        <div class="hint" id="disapprovePresetError" role="alert" hidden>Remove a category before using this preset; no more than three categories can be selected.</div>
         <textarea id="disapproveRemarks" name="remarks" minlength="20" maxlength="2000" required placeholder="Explain the decision and what needs to be corrected.">{{ old('remarks') }}</textarea>
         <div class="hint"><span id="disapproveCharacterCount" aria-live="polite">0</span> characters · at least 20 required</div>
         @error('remarks')<div class="error show" role="alert">{{ $message }}</div>@enderror
@@ -77,11 +84,13 @@
   const violationWarning = document.getElementById("violationWarning");
   const remarks = document.getElementById("disapproveRemarks");
   const characterCount = document.getElementById("disapproveCharacterCount");
+  const presetError = document.getElementById("disapprovePresetError");
   const violationCategories = ["sexual_harassment", "troll_spam", "misinformation"];
   const updateCategories = () => {
     const selected = categoryOptions.filter((option) => option.checked);
     const selectedViolation = selected.some((option) => violationCategories.includes(option.value));
     if (violationWarning) violationWarning.hidden = !selectedViolation;
+    if (presetError && selected.length < 3) presetError.hidden = true;
     categoryOptions.forEach((option) => {
       option.disabled = selected.length >= 3 && !option.checked;
     });
@@ -97,6 +106,23 @@
   };
   categoryOptions.forEach((option) => option.addEventListener("change", updateCategories));
   remarks?.addEventListener("input", updateCharacterCount);
+  document.querySelectorAll("[data-disapprove-preset-category]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const category = categoryOptions.find((option) => option.value === button.dataset.disapprovePresetCategory);
+      const selectedCount = categoryOptions.filter((option) => option.checked).length;
+      if (!category || (!category.checked && selectedCount >= 3)) {
+        if (presetError) presetError.hidden = false;
+        return;
+      }
+
+      if (presetError) presetError.hidden = true;
+      if (!category.checked) category.checked = true;
+      category.dispatchEvent(new Event("change", { bubbles: true }));
+      remarks.value = button.dataset.disapprovePresetRemarks || "";
+      remarks.dispatchEvent(new Event("input", { bubbles: true }));
+      remarks.focus();
+    });
+  });
   updateCategories();
   updateCharacterCount();
 })();

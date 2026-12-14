@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\EmailOtp;
+use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
@@ -24,6 +25,7 @@ class EmailOtpService
         try {
             Mail::send('emails.otp', [
                 'code' => $code,
+                'email' => $email,
                 'minutes' => self::CODE_MINUTES,
                 'purpose' => $purpose,
             ], function ($message) use ($email, $purpose) {
@@ -39,31 +41,16 @@ class EmailOtpService
         app(AdminActionableNotifications::class)->clearEmailDeliveryFailure();
     }
 
-    /** Send an account's activation code and temporary password in one provisioning email. */
+    /** Send provisioning credentials, retaining OTP verification only for citizens. */
     public function sendProvisioningCredentials(
-        string $email,
-        string $name,
+        User $user,
         string $temporaryPassword,
-        string $role,
     ): void {
-        [$otp, $code] = $this->createCode($email, 'masterlist_activation');
-
-        try {
-            Mail::send('emails.temporary-password', [
-                'name' => $name,
-                'email' => $email,
-                'temporaryPassword' => $temporaryPassword,
-                'role' => $role,
-                'activationCode' => $code,
-                'minutes' => self::CODE_MINUTES,
-            ], function ($message) use ($email) {
-                $message->to($email)->subject('Your Victoria account activation and temporary password');
-            });
-        } catch (Throwable $exception) {
-            $this->deliveryFailed($otp, $exception, 'email');
+        if ($user->role === 'citizen') {
+            $this->send($user->email, 'masterlist_activation');
         }
 
-        app(AdminActionableNotifications::class)->clearEmailDeliveryFailure();
+        $this->sendTemporaryPassword($user, $temporaryPassword);
     }
 
     /** Reuse a recently sent code during sign-in instead of tripping the resend throttle. */
@@ -97,7 +84,7 @@ class EmailOtpService
     }
 
     /** Send a newly provisioned account's temporary password by email. */
-    public function sendTemporaryPassword(string $email, string $name, string $temporaryPassword): void
+    public function sendTemporaryPassword(User $user, string $temporaryPassword): void
     {
         try {
             $this->assertMailIsSetUp();
@@ -108,11 +95,12 @@ class EmailOtpService
 
         try {
             Mail::send('emails.temporary-password', [
-                'name' => $name,
-                'email' => $email,
+                'user' => $user,
+                'email' => $user->email,
                 'temporaryPassword' => $temporaryPassword,
-            ], function ($message) use ($email) {
-                $message->to($email)->subject('Your Victoria Citizen Account Temporary Sign-In Code');
+                'loginUrl' => route('login'),
+            ], function ($message) use ($user) {
+                $message->to($user->email)->subject('Your Victoria account temporary password');
             });
         } catch (Throwable $exception) {
             report($exception);

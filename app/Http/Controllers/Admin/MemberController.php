@@ -389,10 +389,7 @@ class MemberController extends Controller
                     $user->save();
                     $inserted++;
                     $credentials[] = [
-                        'name' => $name,
-                        'username' => $username,
-                        'email' => $email,
-                        'role' => $role,
+                        'user' => $user,
                         'temporary_password' => $temporaryPassword,
                     ];
                 });
@@ -405,10 +402,8 @@ class MemberController extends Controller
         $emailFailures = 0;
         foreach ($credentials as $credential) {
             try {
-                $otpService->send($credential['email'], 'masterlist_activation');
                 $otpService->sendTemporaryPassword(
-                    $credential['email'],
-                    $credential['name'],
+                    $credential['user'],
                     $credential['temporary_password'],
                 );
             } catch (Throwable $exception) {
@@ -425,6 +420,7 @@ class MemberController extends Controller
             'inserted' => $inserted,
             'skipped' => $skipped,
             'failed' => $failed,
+            'email_failures' => $emailFailures,
         ]);
 
         return back();
@@ -550,7 +546,7 @@ class MemberController extends Controller
                 return back()->withErrors(['account_import' => "CSV row {$line}: barangay is required for citizen accounts."]);
             }
             if ($importRole !== 'citizen' && $email === null) {
-                return back()->withErrors(['account_import' => "CSV row {$line}: an email address is required for {$importRole} accounts so activation codes and credentials can be delivered."]);
+                return back()->withErrors(['account_import' => "CSV row {$line}: an email address is required for {$importRole} accounts so temporary credentials can be delivered."]);
             }
 
             $idKey = strtolower($idNumber);
@@ -681,11 +677,12 @@ class MemberController extends Controller
                         'last_name' => $account['last_name'],
                         'barangay_id' => $account['barangay_id'],
                     ];
+                    $isOfficialRole = in_array($account['role'], ['staff', 'sb_member', 'admin'], true);
                     $alreadyActivated = $user->status === User::STATUS_ACTIVE
                         || $user->is_activated
                         || $user->email_verified_at !== null;
                     if (! in_array($user->status, [User::STATUS_INACTIVE, User::STATUS_SUSPENDED], true)) {
-                        if ($alreadyActivated) {
+                        if ($alreadyActivated && ! $isOfficialRole) {
                             $profile += [
                                 'is_active' => true,
                                 'is_activated' => true,
@@ -707,10 +704,7 @@ class MemberController extends Controller
                                 'password_changed_at' => null,
                             ];
                             $credentials[] = [
-                                'name' => $account['name'],
-                                'username' => $user->username,
-                                'email' => $account['email'],
-                                'role' => $account['role'],
+                                'user' => $user,
                                 'temporary_password' => $account['initial_password'],
                             ];
                         }
@@ -779,10 +773,7 @@ class MemberController extends Controller
                 $user->save();
                 AuditLogger::security('System account imported', $username.' · '.$account['role']);
                 $credentials[] = [
-                    'name' => $account['name'],
-                    'username' => $username,
-                    'email' => $account['email'],
-                    'role' => $account['role'],
+                    'user' => $user,
                     'temporary_password' => $account['initial_password'],
                 ];
                 $added++;
@@ -793,14 +784,15 @@ class MemberController extends Controller
 
         $emailFailures = 0;
         foreach ($result['credentials'] as $credential) {
-            if (! filled($credential['email'])) {
+            if (! filled($credential['user']->email)) {
                 continue;
             }
             try {
-                $otpService->send($credential['email'], 'masterlist_activation');
+                if ($credential['user']->role === 'citizen') {
+                    $otpService->send($credential['user']->email, 'masterlist_activation');
+                }
                 $otpService->sendTemporaryPassword(
-                    $credential['email'],
-                    $credential['name'],
+                    $credential['user'],
                     $credential['temporary_password'],
                 );
             } catch (Throwable $exception) {
@@ -808,7 +800,10 @@ class MemberController extends Controller
                 $emailFailures++;
             }
         }
-        $status = $result['added'].' account(s) added and '.$result['updated'].' matching account(s) updated. Sign in with the temporary password, verify the email code, then set a new password.';
+        $activationInstructions = $importRole === 'citizen'
+            ? ' Sign in with the temporary password, verify the email code, then set a new password.'
+            : ' Sign in with the temporary password, then set a new password.';
+        $status = $result['added'].' account(s) added and '.$result['updated'].' matching account(s) updated.'.$activationInstructions;
         if ($emailFailures > 0) {
             $status .= " Welcome email failed for {$emailFailures} account(s); download and distribute those credentials manually.";
         }
@@ -950,14 +945,18 @@ class MemberController extends Controller
         );
 
         try {
-            $otpService->sendProvisioningCredentials($user->email, $user->name, $temporaryPassword, $role);
+            $otpService->sendProvisioningCredentials($user, $temporaryPassword);
         } catch (ValidationException $exception) {
             report($exception);
 
-            return back()->with('status', 'Account created, but the activation email containing the temporary password and 6-digit code could not be delivered. The account is saved; check mail settings, then use Change password to issue new credentials.');
+            return back()->with('status', $role === 'citizen'
+                ? 'Account created, but the verification or temporary password email could not be delivered. The account is saved; check mail settings, then issue new credentials.'
+                : 'Account created, but the temporary password email could not be delivered. The account is saved; check mail settings, then issue new credentials.');
         }
 
-        return back()->with('status', 'Account created. The temporary password and 6-digit activation code were emailed; the user must verify the code and change the password.');
+        return back()->with('status', $role === 'citizen'
+            ? 'Account created. The temporary password and email verification code were sent; the user must verify the code and set a new password.'
+            : 'Account created. The temporary password was emailed; the user must sign in and set a new password.');
     }
 
     private function normalizePhilippineName(string $value): string
@@ -1203,17 +1202,21 @@ class MemberController extends Controller
         );
         if ($credentialsReset && $temporaryPassword !== null) {
             try {
-                $otpService->send($member->email, 'masterlist_activation');
-                $otpService->sendTemporaryPassword($member->email, $member->name, $temporaryPassword);
+                if ($targetRole === 'citizen') {
+                    $otpService->send($member->email, 'masterlist_activation');
+                }
+                $otpService->sendTemporaryPassword($member, $temporaryPassword);
             } catch (ValidationException $exception) {
                 report($exception);
 
-                return back()->with('status', 'Account updated, but its activation email could not be delivered. Verify mail settings and issue new credentials before the user signs in.');
+                return back()->with('status', 'Account updated, but its temporary password email could not be delivered. Verify mail settings and issue new credentials before the user signs in.');
             }
         }
 
         return back()->with('status', $credentialsReset
-            ? 'Account updated and placed into email activation with a random temporary password.'
+            ? ($targetRole === 'citizen'
+                ? 'Account updated and placed into email activation with a random temporary password.'
+                : 'Account updated with a random temporary password. The user must sign in and set a new password.')
             : 'Account updated.');
     }
 
@@ -1314,7 +1317,9 @@ class MemberController extends Controller
             return back()->withErrors(['members'=>'You cannot deactivate or reactivate your own administrator account.']);
         }
         if ($member->status === User::STATUS_PENDING && $member->must_change_password && $member->email_verified_at === null) {
-            return back()->withErrors(['members' => 'This provisioned account must verify its emailed activation code. Ask the account holder to sign in with the temporary password.']);
+            return back()->withErrors(['members' => $member->role === 'citizen'
+                ? 'This provisioned account must verify its emailed activation code first.'
+                : 'This provisioned account must sign in with its temporary password and set a permanent password first.']);
         }
         if ($member->role === 'citizen' && $strikeManager->activeCount($member) >= 3) {
             $strikeManager->reconcile($member);

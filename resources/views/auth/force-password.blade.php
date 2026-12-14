@@ -18,7 +18,7 @@
     Complete this step to finish activating your account and access its features.
 </div>
 
-<form method="POST" action="{{ route('password.force.update') }}" novalidate data-server-validation>
+<form method="POST" action="{{ route('password.force.legacy.update') }}" novalidate data-server-validation>
     @csrf
     <div class="split-field">
         <label for="password">New password *</label>

@@ -1,15 +1,16 @@
 <?php
 
 return [
-    'category_weight' => 50,
+    'category_weight' => 40,
+    'regulatory_scope_weight' => 20,
     'category_aliases' => [
         'dumping' => ['litter'],
     ],
     'word_type_weights' => [
-        'verb' => 20,
-        'location' => 15,
-        'modifier' => 10,
-        'noun' => 5,
+        'verb' => 16,
+        'location' => 12,
+        'modifier' => 8,
+        'noun' => 4,
     ],
     'word_type_labels' => [
         'verb' => 'Action Word / Verb',
@@ -17,14 +18,8 @@ return [
         'modifier' => 'Time / Severity Modifier',
         'noun' => 'Core Noun',
     ],
-    'word_type_breakdown_labels' => [
-        'verb' => 'Action',
-        'location' => 'Location',
-        'modifier' => 'Modifier',
-        'noun' => 'Core noun',
-    ],
     'thresholds' => [
-        'minimum' => 30,
+        'minimum' => 60,
         'medium' => 55,
         'high' => 80,
     ],

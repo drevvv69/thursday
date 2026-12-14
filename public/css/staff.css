@@ -510,6 +510,8 @@ html[data-theme="dark"] .ordinance-register-table tbody tr:hover td:first-child{
 .modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
 .modal-head button{border:0;background:none;font-size:20px;cursor:pointer;color:var(--muted)}
 .modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
+.quick-fill-presets{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}
+.quick-fill-presets .btn{font-size:11px;padding:6px 9px}
 .toast{position:fixed;right:20px;bottom:20px;background:var(--navy);color:#fff;padding:11px 16px;border-radius:8px;font-size:12px;box-shadow:0 6px 20px rgba(0,0,0,.25);z-index:200;opacity:0;transform:translateY(10px);pointer-events:none;transition:.25s;max-width:340px}
 .toast.show{opacity:1;transform:none}
 

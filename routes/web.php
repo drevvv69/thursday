@@ -78,9 +78,14 @@ Route::get('/find-citizen-id/verify/{user}', [AuthController::class, 'showCitize
 
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 
+Route::middleware(['auth', 'auth.session', 'session.timeout'])->group(function () {
+    Route::get('/force-password-change', [AuthController::class, 'showForcePasswordChange'])->name('password.force.form');
+    Route::post('/force-password-change', [AuthController::class, 'updateForcePasswordChange'])->name('password.force.update');
+});
+
 Route::middleware(['auth', 'auth.session', 'active', 'session.timeout'])->group(function () {
     Route::get('/change-password', [AuthController::class, 'showForcePasswordChange'])->name('password.force');
-    Route::post('/change-password', [AuthController::class, 'updateForcePasswordChange'])->name('password.force.update');
+    Route::post('/change-password', [AuthController::class, 'updateForcePasswordChange'])->name('password.force.legacy.update');
     Route::redirect('/account/set-password', '/change-password');
     Route::get('/account/profile', [AccountController::class, 'profile'])->name('account.profile');
     Route::get('/account/settings', [AccountController::class, 'settings'])->name('account.settings');

@@ -68,9 +68,16 @@
       <div class="notice review-reference-notice">Keep your reference number after submission. Your report is not yet submitted.</div>
       @error('eligibility')<div class="error show" role="alert">{{ $message }}</div>@enderror
       @error('duplicate')<div class="error show" role="alert">{{ $message }}</div>@enderror
+      @error('rate_limit')<div class="error show" role="alert">{{ $message }}</div>@enderror
+      @if($cooldownSeconds > 0 || $errors->has('rate_limit'))
+        <div class="notice" id="reviewCooldownBanner" role="status" data-cooldown-seconds="{{ $cooldownSeconds }}">
+          {{ $rateLimitMessage ?: $errors->first('rate_limit') }}
+          <span>Next submission available in <strong id="reviewCooldownTimer">00:00</strong>.</span>
+        </div>
+      @endif
       <label class="check"><input type="checkbox" id="agree" name="agree" value="1" required> <span>I have checked these details and understand they will be shared with authorized municipal staff.</span></label>
       @error('agree')<div class="error show">{{ $message }}</div>@enderror
-      <button class="btn primary block" id="submit" type="submit" disabled>Submit concern</button>
+      <button class="btn primary block" id="submit" type="submit" {{ $cooldownSeconds > 0 ? 'disabled' : '' }}>Submit concern</button>
     </form>
     <p class="fine">Only include the information needed to understand your concern. Do not submit passwords, identity numbers or private medical records.</p>
   </aside>
@@ -80,7 +87,23 @@
 @push('scripts')
 <script>
 const agree = document.getElementById("agree"), submit = document.getElementById("submit");
-agree.onchange = () => submit.disabled = !agree.checked;
-submit.disabled = !agree.checked;
+let cooldownSeconds = Number(document.getElementById("reviewCooldownBanner")?.dataset.cooldownSeconds || 0);
+const updateSubmitState = () => submit.disabled = !agree.checked || cooldownSeconds > 0;
+agree.onchange = updateSubmitState;
+const updateCooldown = () => {
+  const timer = document.getElementById("reviewCooldownTimer");
+  if(!timer) return;
+  timer.textContent = String(Math.floor(cooldownSeconds / 60)).padStart(2, "0") + ":" + String(cooldownSeconds % 60).padStart(2, "0");
+};
+updateCooldown();
+updateSubmitState();
+if(cooldownSeconds > 0){
+  const cooldownInterval = setInterval(() => {
+    cooldownSeconds = Math.max(0, cooldownSeconds - 1);
+    updateCooldown();
+    updateSubmitState();
+    if(cooldownSeconds <= 0) clearInterval(cooldownInterval);
+  }, 1000);
+}
 </script>
 @endpush

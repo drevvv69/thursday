@@ -15,10 +15,6 @@
     $hits = $selected['hits'];
     $decided = in_array($concern->decision, ['confirmed', 'rejected'], true);
     $isEnvironmentConcern = $concern->isEnvironmentRelated();
-    $currentUser = auth()->user();
-    $hasStaffOffice = ! $currentUser->isStaff() || filled($currentUser->office_or_committee);
-    $isEnvironmentCommitteeMember = $currentUser->isEnvironmentCommitteeMember();
-    $canDecide = $hasStaffOffice && (! $isEnvironmentConcern || $isEnvironmentCommitteeMember || $currentUser->isStaff());
     $defaultAssignedOffice = in_array($concern->assigned_to, $endorsementOffices, true)
         ? $concern->assigned_to
         : ($endorsementOffices[0] ?? '');
@@ -137,7 +133,7 @@
   @include('staff.concerns.partials.disapprove-modal', ['concern' => $concern])
 @endif
 {{-- Reassign pop-up --}}
-@unless($isEnvironmentConcern)
+@if($canDecide && ! $isEnvironmentConcern)
 <div class="modal-back {{ $errors->hasAny(['assigned_to', 'reason']) ? 'open' : '' }}" id="reassign" role="dialog" aria-modal="true" aria-labelledby="rTitle">
   <form class="modal" method="POST" action="{{ route('staff.concerns.reassign', $concern) }}">
     @csrf
@@ -157,5 +153,5 @@
     </div>
   </form>
 </div>
-@endunless
+@endif
 @endpush

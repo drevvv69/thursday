@@ -19,6 +19,11 @@
             @endif
         </p>
         <div style="margin:22px 0;padding:18px;background:#eef3fa;border:1px solid #d5e0f0;border-radius:10px;text-align:center;font-size:32px;font-weight:bold;letter-spacing:8px;color:#0b2a5b">{{ $code }}</div>
+        @if(($purpose ?? '') === 'masterlist_activation')
+            <p style="margin:22px 0;text-align:center">
+                <a href="{{ route('activation.show', ['email' => $email]) }}" style="display:inline-block;padding:14px 22px;border-radius:8px;background:#0b2a5b;color:#fff;font-weight:bold;text-decoration:none">Activate Account &amp; Set Password</a>
+            </p>
+        @endif
         <p style="line-height:1.6;margin:0 0 10px">This code expires in <strong>{{ $minutes }} minutes</strong> and can only be used once.</p>
         <p style="color:#637087;font-size:13px;line-height:1.6;margin:0">If you did not request this code, you can safely ignore this message. Never share your code with anyone.</p>
     </div>

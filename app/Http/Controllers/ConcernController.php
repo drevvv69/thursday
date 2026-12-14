@@ -48,6 +48,8 @@ class ConcernController extends Controller
         $user = $request->user();
         $violationCount = app(ViolationStrikeManager::class)->activeCount($user);
         $accountSuspended = $user->status === User::STATUS_SUSPENDED || $violationCount >= 3;
+        $block = $this->submissionBlock($user);
+        $rateLimitBlock = ($block['key'] ?? null) === 'rate_limit' ? $block : null;
         $barangays = Barangay::where('is_active', true)->orderBy('name')->get(['id', 'name']);
         return view('concerns.create', [
             'draft' => session(self::DRAFT, []),
@@ -58,6 +60,8 @@ class ConcernController extends Controller
             'permanentlyBlocked' => $accountSuspended && $violationCount >= 3,
             'submissionLocked' => $accountSuspended,
             'submissionsBlocked' => $accountSuspended,
+            'rateLimitMessage' => $rateLimitBlock['message'] ?? null,
+            'cooldownSeconds' => $rateLimitBlock['retry_after_seconds'] ?? 0,
         ]);
     }
 
@@ -187,13 +191,23 @@ class ConcernController extends Controller
     }
 
     /** Step 2: review before sending. */
-    public function review()
+    public function review(Request $request)
     {
         $draft = session(self::DRAFT);
 
         if (! $draft) return redirect()->route('concerns.create');
 
-        return view('concerns.review', ['draft' => $draft]);
+        $block = $this->submissionBlock($request->user());
+        if ($block && $block['key'] !== 'rate_limit') {
+            return redirect()->route('concerns.create')->withErrors([$block['key'] => $block['message']]);
+        }
+        $rateLimitBlock = ($block['key'] ?? null) === 'rate_limit' ? $block : null;
+
+        return view('concerns.review', [
+            'draft' => $draft,
+            'rateLimitMessage' => $rateLimitBlock['message'] ?? null,
+            'cooldownSeconds' => $rateLimitBlock['retry_after_seconds'] ?? 0,
+        ]);
     }
 
     /** Serve the uploaded photo from the current draft only to the signed-in citizen. */
@@ -300,8 +314,14 @@ class ConcernController extends Controller
             session(['duplicate_concern_id' => $duplicate->id]);
             return view('concerns.duplicate', ['concern' => $duplicate, 'draft' => $draft]);
         }
-        if ($request->boolean('duplicate_confirmed') && $request->filled('duplicate_concern_id')) {
-            $canonical = $duplicates->firstWhere('id', (int) $request->input('duplicate_concern_id'));
+        if (
+            $request->boolean('duplicate_confirmed')
+            && ($request->filled('duplicate_concern_id') || $request->filled('duplicate_concern_reference'))
+        ) {
+            $duplicateReference = $request->input('duplicate_concern_reference');
+            $canonical = is_string($duplicateReference) && $duplicateReference !== ''
+                ? $duplicates->firstWhere('reference', $duplicateReference)
+                : $duplicates->firstWhere('id', (int) $request->input('duplicate_concern_id'));
             if (! $canonical) {
                 return redirect()->route('concerns.create')->withErrors([
                     'duplicate' => 'That report is no longer an active matching ticket. Review your details and submit only if this is a different concern.',
@@ -447,12 +467,21 @@ class ConcernController extends Controller
             'matches' => $matches
                 ->reject(fn (Concern $candidate) => $selfDuplicate?->is($candidate))
                 ->take(3)
-                ->map(fn (Concern $candidate) => [
-                    'reference' => $candidate->reference,
-                    'title' => $candidate->title ?: 'Community concern',
-                    'barangay' => $candidate->barangay,
-                    'submitted_at' => $candidate->submitted_at?->diffForHumans(),
-                ])
+                ->map(function (Concern $candidate) {
+                    $reportedAt = $candidate->submitted_at ?? $candidate->created_at;
+                    $primaryCategoryKey = $candidate->categoryKeys()[0] ?? 'other';
+                    $primaryCategory = config('concerns.categories.'.$primaryCategoryKey.'.label', 'Concern report');
+
+                    return [
+                        'reference' => $candidate->reference,
+                        'primary_category' => $primaryCategory,
+                        'status' => $candidate->statusLabel(),
+                        'reported_date' => $reportedAt?->timezone('Asia/Manila')->format('M j, Y'),
+                        'location' => $candidate->location ?: 'Not specified',
+                        // The stored counter includes the master report itself.
+                        'linked_report_count' => max(0, (int) $candidate->reports_count - 1),
+                    ];
+                })
                 ->values(),
         ]);
     }
@@ -750,7 +779,60 @@ class ConcernController extends Controller
             return ['key' => 'eligibility', 'message' => 'Only verified, active citizen accounts with a completed password setup can submit concerns.'];
         }
 
+        return $this->rateLimitStatus($user);
+    }
+
+    /** Return a database-backed burst or rolling-hour submission limit. */
+    private function rateLimitStatus(User $user): ?array
+    {
+        $now = now();
+        $latestConcern = Concern::where('user_id', $user->id)
+            ->orderByDesc('submitted_at')
+            ->first(['submitted_at', 'created_at']);
+        $latestSubmittedAt = $latestConcern?->submitted_at ?? $latestConcern?->created_at;
+
+        if ($latestSubmittedAt && $latestSubmittedAt->gt($now->copy()->subMinutes(5))) {
+            $retryAt = $latestSubmittedAt->copy()->addMinutes(5);
+            $remainingSeconds = max(0, (int) $now->diffInSeconds($retryAt, false));
+
+            return [
+                'key' => 'rate_limit',
+                'message' => 'Please wait '.$this->formatWait($remainingSeconds).' before submitting another concern (5-minute cooldown between reports).',
+                'retry_after_seconds' => $remainingSeconds,
+            ];
+        }
+
+        $hourAgo = $now->copy()->subHour();
+        $hourWindow = Concern::where('user_id', $user->id)
+            ->where(function ($query) use ($hourAgo) {
+                $query->where('submitted_at', '>=', $hourAgo)
+                    ->orWhere(function ($query) use ($hourAgo) {
+                        $query->whereNull('submitted_at')
+                            ->where('created_at', '>=', $hourAgo);
+                    });
+            });
+
+        if ((clone $hourWindow)->count() >= 5) {
+            $oldestInWindow = (clone $hourWindow)
+                ->orderByRaw('COALESCE(submitted_at, created_at) ASC')
+                ->firstOrFail(['submitted_at', 'created_at']);
+            $oldestSubmittedAt = $oldestInWindow->submitted_at ?? $oldestInWindow->created_at;
+            $retryAt = $oldestSubmittedAt->copy()->addHour();
+            $remainingSeconds = max(0, (int) $now->diffInSeconds($retryAt, false));
+
+            return [
+                'key' => 'rate_limit',
+                'message' => 'You have reached the limit of 5 concern submissions per hour. Please wait '.$this->formatWait($remainingSeconds).' before submitting again.',
+                'retry_after_seconds' => $remainingSeconds,
+            ];
+        }
+
         return null;
+    }
+
+    private function formatWait(int $seconds): string
+    {
+        return sprintf('%02d:%02d', intdiv($seconds, 60), $seconds % 60);
     }
 
     /**

@@ -12,8 +12,7 @@
 @section('content')
 @php
     $isEnvironmentConcern = $concern->isEnvironmentRelated();
-    $isEnvironmentCommitteeMember = auth()->user()->isEnvironmentCommitteeMember();
-    $canDecide = ! $isEnvironmentConcern || $isEnvironmentCommitteeMember;
+    $canSuggestNew = $canSuggestNew ?? (auth()->user()->isSbMember() || $canDecide);
     $decided = in_array($concern->decision, ['confirmed', 'rejected'], true);
 @endphp
 <div class="staff-concern-detail-layout">
@@ -44,16 +43,16 @@
             <div class="callout mt"><b>Suggested for a new ordinance</b>This concern is flagged for the Sangguniang Bayan.</div>
           @endif
 
+          @if($canSuggestNew && ! $decided && (! $isEnvironmentConcern || auth()->user()->isSbMember()))
+            <form class="inline-form" method="POST" action="{{ route('staff.concerns.suggest', $concern) }}">@csrf<button class="btn primary" type="submit">Suggest new ordinance</button></form>
+          @endif
           @if($canDecide && ! $decided)
             <div class="staff-detail-actions">
-              @unless($isEnvironmentConcern)
-                <form class="inline-form" method="POST" action="{{ route('staff.concerns.suggest', $concern) }}">@csrf<button class="btn primary" type="submit">Suggest new ordinance</button></form>
-              @endunless
               <button class="btn {{ $isEnvironmentConcern ? 'primary' : 'outline' }}" type="button" data-open="link">{{ $isEnvironmentConcern ? 'Approve concern' : 'Manually link ordinance' }}</button>
               <button class="btn staff-detail-disapprove" type="button" data-open="{{ $isEnvironmentConcern ? 'disapproveConcern' : 'unmatchedConcern' }}">{{ $isEnvironmentConcern ? 'Disapprove concern' : 'Mark as unmatched' }}</button>
             </div>
           @elseif(! $canDecide)
-            <p class="muted mt">This concern can be viewed but not edited from your account.</p>
+            <p class="muted mt">SB Members may review concerns and draft legislative suggestions, but operational triage actions are reserved for MENRO Staff.</p>
           @else
             <p class="muted mt">This concern has already been reviewed.</p>
           @endif
@@ -104,6 +103,10 @@
         @csrf
         <div class="modal-head"><h2 id="unmatchedTitle">Mark as unmatched</h2><button type="button" data-close aria-label="Close">×</button></div>
         <label for="unmatchedReason">Reason *</label>
+        <div class="quick-fill-presets" role="group" aria-label="Quick-fill presets">
+          <button type="button" class="btn outline" data-unmatched-preset="This submission describes a routine operational service request rather than an environmental concern within the ordinance review process, so it should be referred to the appropriate municipal office.">Operational Service Request (No Violation)</button>
+          <button type="button" class="btn outline" data-unmatched-preset="The issue described does not fall within MENRO's environmental mandate or the municipality's environmental enforcement authority, and should be directed to the agency or office responsible.">Outside MENRO Mandate</button>
+        </div>
         <textarea id="unmatchedReason" name="rejection_reason" data-min-words="21" maxlength="1000" required placeholder="Explain your decision in at least 21 words.">{{ old('rejection_reason') }}</textarea>
         <div class="hint"><span id="unmatchedReasonCount">0</span> words · more than 20 required</div>
         @error('rejection_reason')<div class="error show">{{ $message }}</div>@enderror
@@ -129,6 +132,13 @@
           unmatchedReason.setCustomValidity(words>20?"Please provide a reason with more than 20 words.":"");
         };
         unmatchedReason.addEventListener("input",update);update();
+        document.querySelectorAll("[data-unmatched-preset]").forEach(button=>{
+          button.addEventListener("click",()=>{
+            unmatchedReason.value=button.dataset.unmatchedPreset;
+            unmatchedReason.dispatchEvent(new Event("input",{bubbles:true}));
+            unmatchedReason.focus();
+          });
+        });
       }
     </script>
   @endpush

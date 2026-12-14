@@ -54,21 +54,29 @@
     $failedCount = count($importSummary['failed'] ?? []);
     $insertedCount = (int) ($importSummary['inserted'] ?? 0);
     $skippedCount = (int) ($importSummary['skipped'] ?? 0);
-    $summaryClass = $insertedCount === 0 && $failedCount > 0
+    $emailFailureCount = (int) ($importSummary['email_failures'] ?? 0);
+    $hasFailures = $failedCount > 0 || $emailFailureCount > 0;
+    $summaryClass = $insertedCount === 0 && $hasFailures
       ? 'import-summary-error'
-      : ($insertedCount > 0 && $failedCount > 0
+      : ($insertedCount > 0 && $hasFailures
         ? 'import-summary-warning'
         : ($failedCount === 0 && ($insertedCount > 0 || $skippedCount > 0)
           ? 'import-summary-success'
           : 'import-summary-neutral'));
   @endphp
-  <section class="import-summary {{ $summaryClass }}" role="{{ $failedCount > 0 ? 'alert' : 'status' }}" aria-labelledby="import-summary-title">
+  <section class="import-summary {{ $summaryClass }}" role="{{ $hasFailures ? 'alert' : 'status' }}" aria-labelledby="import-summary-title">
     <h2 id="import-summary-title">{{ $importSummary['type'] }} Import Summary</h2>
     <dl class="import-summary-counts">
       <div><dt>Inserted</dt><dd>{{ $insertedCount }}</dd></div>
       <div><dt>Skipped Duplicates</dt><dd>{{ $skippedCount }}</dd></div>
       <div><dt>Failed Rows</dt><dd>{{ $failedCount }}</dd></div>
+      @if($emailFailureCount > 0)
+        <div><dt>Temporary Password Email Failures</dt><dd>{{ $emailFailureCount }}</dd></div>
+      @endif
     </dl>
+    @if($emailFailureCount > 0)
+      <p role="alert">Temporary password emails could not be delivered for {{ $emailFailureCount }} account(s). Check the application logs and resend those credentials.</p>
+    @endif
     @if($failedCount > 0)
       <ul class="import-summary-errors">
         @foreach($importSummary['failed'] as $failure)<li>{{ $failure }}</li>@endforeach
@@ -133,7 +141,12 @@
         @php
           $accountStatus = match ($member->status) {
             'active' => ['Active', 'green'],
-            'pending' => [$member->must_change_password || $member->is_victoria_masterlist ? 'Pending Email Activation' : 'Pending Residency Review', 'warning'],
+            'pending' => [
+              $member->role === 'citizen'
+                ? ($member->is_victoria_masterlist ? 'Pending Email Activation' : 'Pending Residency Review')
+                : ($member->must_change_password ? 'Pending Password Change' : 'Pending Review'),
+              'warning',
+            ],
             'suspended' => ['Suspended', 'red'],
             default => ['Inactive', 'grey'],
           };
@@ -325,7 +338,7 @@
     @if($member->status === 'suspended')
       <span class="muted small">Suspension is lifted by dismissing a violation.</span>
     @elseif($member->status === 'pending' && $member->must_change_password)
-      <span class="muted small">Awaiting email activation code verification.</span>
+      <span class="muted small">{{ $member->role === 'citizen' ? 'Awaiting email activation code verification.' : 'Awaiting first sign-in and permanent password setup.' }}</span>
     @elseif($member->status === 'pending' && $member->role === 'citizen' && ! $member->is_victoria_masterlist)
       <form method="POST" action="{{ route('admin.members.reject-registration', $member) }}" data-confirm="Reject this registration and permanently delete the uploaded residency proof?">@csrf<button type="submit" class="btn small-btn danger">Reject registration</button></form>
       <form method="POST" action="{{ route('admin.members.toggle',$member) }}" class="edit-toggle-form" data-confirm="Approve this registration and allow the citizen to sign in?">@csrf<button type="submit" class="btn small-btn primary">Approve registration</button></form>
@@ -381,7 +394,7 @@
   @endphp
   <form method="POST" action="{{ route('admin.members.store') }}" class="stack account-editor-form">@csrf
     <h2>+ Add Account</h2>
-    <p class="muted small">Provision a user account. A random temporary password and 6-digit email activation code are sent to the registered address; the person must verify the code and change the password.</p>
+    <p class="muted small">Staff, SB Member, and Admin accounts receive a random temporary password by email and must set a permanent password on first sign-in. Citizen accounts continue through email verification.</p>
     <div class="field">
       <label for="new-account-role">Role *</label>
       <select class="form-select" id="new-account-role" name="role" required>

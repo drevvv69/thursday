@@ -33,8 +33,8 @@ class AdminActionableNotifications
                 ->each(function (User $member) use ($items) {
                     $items->push([
                         'id' => null,
-                        'title' => 'SB member awaiting email activation',
-                        'message' => $member->name.' must complete first-time email activation before signing in.',
+                        'title' => 'SB member awaiting password setup',
+                        'message' => $member->name.' must sign in with the temporary password and set a permanent password.',
                         'created_at' => $member->created_at,
                         'read_at' => null,
                         'link' => route('admin.members.index', ['role' => 'sb_member', 'status' => 'pending']),

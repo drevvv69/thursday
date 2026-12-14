@@ -48,6 +48,7 @@ class OrdinanceMatcher
                 $keywords,
                 $rules,
                 $categoryMatch,
+                $ordinance->isMatchingEligible(),
             );
 
             if (! self::meetsMinimumThreshold($r['score'], $rules)) {
@@ -108,7 +109,8 @@ class OrdinanceMatcher
         int|string|null $ordinanceCategoryId,
         iterable $keywords,
         array $rules,
-        ?bool $categoryMatchOverride = null
+        ?bool $categoryMatchOverride = null,
+        bool $activeRegulatoryScopeMatch = false,
     ): array
     {
         $normalizedText = self::normalizeText($text);
@@ -137,30 +139,152 @@ class OrdinanceMatcher
             }
         }
 
-        $breakdown = [[
-            'criterion' => 'category',
-            'label' => 'Category',
-            'matched' => $categoryMatch,
-            'points' => $categoryMatch ? $rules['category_weight'] : 0,
-            'keywords' => [],
-        ]];
-
+        $keywordPoints = 0;
+        $matchedKeywords = [];
         foreach ($rules['word_type_weights'] as $wordType => $weight) {
             $matchedWords = array_values($matchedByType[$wordType]);
-            $breakdown[] = [
-                'criterion' => $wordType,
-                'label' => $rules['word_type_breakdown_labels'][$wordType],
-                'matched' => $matchedWords !== [],
-                'points' => $matchedWords !== [] ? $weight : 0,
-                'keywords' => $matchedWords,
-            ];
+            if ($matchedWords !== []) {
+                $keywordPoints += $weight;
+                $matchedKeywords = array_merge($matchedKeywords, $matchedWords);
+            }
         }
+
+        $matchedKeywords = array_values(array_unique($matchedKeywords));
+        $breakdown = self::formatBreakdown(
+            $categoryMatch,
+            $keywordPoints,
+            $matchedKeywords,
+            $activeRegulatoryScopeMatch,
+            $rules,
+        );
 
         return [
             'score' => array_sum(array_column($breakdown, 'points')),
             'category_match' => $categoryMatch,
-            'keywords' => collect($matchedByType)->flatten()->values()->all(),
+            'keywords' => $matchedKeywords,
             'breakdown' => $breakdown,
+        ];
+    }
+
+    /**
+     * Reweight an existing saved explanation for the current model without persisting it.
+     * Older records stored category and keyword types as separate criteria.
+     */
+    public static function reweightSavedBreakdown(array $savedBreakdown, bool $activeRegulatoryScopeMatch, array $rules): ?array
+    {
+        $criteria = [];
+        $legacyCriteria = [];
+        foreach ($savedBreakdown as $reason) {
+            if (! is_array($reason)) {
+                continue;
+            }
+
+            if (isset($reason['criterion'])) {
+                $criteria[(string) $reason['criterion']] = $reason;
+            }
+
+            $key = strtolower((string) ($reason['criterion'] ?? $reason['label'] ?? ''));
+            $key = trim(preg_replace('/[^a-z]+/', '_', $key) ?? $key, '_');
+            $legacyKey = match ($key) {
+                'category', 'category_alignment', 'category_match' => 'category',
+                'verb', 'action', 'action_word_verb' => 'verb',
+                'location', 'location_word' => 'location',
+                'modifier', 'severity', 'time_severity_modifier' => 'modifier',
+                'noun', 'core_noun' => 'noun',
+                'keyword', 'keyword_textual_overlap' => 'keyword',
+                default => null,
+            };
+            if ($legacyKey !== null) {
+                $legacyCriteria[$legacyKey] = $reason;
+            }
+        }
+
+        if (isset($criteria['category_alignment']) || isset($criteria['keyword_textual_overlap'])) {
+            $categoryMatch = (bool) ($criteria['category_alignment']['matched'] ?? false);
+            $keywordReason = $criteria['keyword_textual_overlap'] ?? [];
+            $keywordPoints = (int) ($keywordReason['points'] ?? 0);
+            $matchedKeywords = (array) ($keywordReason['keywords'] ?? []);
+        } else {
+            $categoryReason = $legacyCriteria['category'] ?? null;
+            $hasKnownCriterion = $categoryReason !== null;
+            $categoryMatch = (bool) ($categoryReason['matched'] ?? false);
+            $keywordPoints = 0;
+            $matchedKeywords = [];
+
+            foreach ($rules['word_type_weights'] as $wordType => $weight) {
+                $reason = $legacyCriteria[$wordType] ?? null;
+                if ($reason === null) {
+                    continue;
+                }
+
+                $hasKnownCriterion = true;
+                if ($reason['matched'] ?? false) {
+                    $keywordPoints += $weight;
+                    $matchedKeywords = array_merge($matchedKeywords, (array) ($reason['keywords'] ?? []));
+                }
+            }
+
+            $genericKeyword = $legacyCriteria['keyword'] ?? null;
+            if ($genericKeyword !== null) {
+                $hasKnownCriterion = true;
+                if ($genericKeyword['matched'] ?? false) {
+                    $keywordPoints = array_sum($rules['word_type_weights']);
+                    $matchedKeywords = array_merge($matchedKeywords, (array) ($genericKeyword['keywords'] ?? []));
+                }
+            }
+
+            if (! $hasKnownCriterion) {
+                return null;
+            }
+        }
+
+        $matchedKeywords = array_values(array_unique($matchedKeywords));
+        $breakdown = self::formatBreakdown(
+            $categoryMatch,
+            $keywordPoints,
+            $matchedKeywords,
+            $activeRegulatoryScopeMatch,
+            $rules,
+        );
+
+        return [
+            'score' => array_sum(array_column($breakdown, 'points')),
+            'breakdown' => $breakdown,
+        ];
+    }
+
+    private static function formatBreakdown(
+        bool $categoryMatch,
+        int $keywordPoints,
+        array $matchedKeywords,
+        bool $activeRegulatoryScopeMatch,
+        array $rules,
+    ): array {
+        return [
+            [
+                'criterion' => 'category_alignment',
+                'label' => 'Category Alignment',
+                'matched' => $categoryMatch,
+                'points' => $categoryMatch ? $rules['category_weight'] : 0,
+                'weight' => $rules['category_weight'],
+                'keywords' => [],
+            ],
+            [
+                'criterion' => 'keyword_textual_overlap',
+                'label' => 'Keyword & Textual Overlap',
+                'matched' => $matchedKeywords !== [],
+                'points' => $keywordPoints,
+                'weight' => array_sum($rules['word_type_weights']),
+                'keywords' => $matchedKeywords,
+            ],
+            [
+                'criterion' => 'active_regulatory_scope',
+                'label' => 'Active Regulatory Scope',
+                'matched' => $activeRegulatoryScopeMatch,
+                'points' => $activeRegulatoryScopeMatch ? $rules['regulatory_scope_weight'] : 0,
+                'weight' => $rules['regulatory_scope_weight'],
+                'keywords' => [],
+            ],
         ];
     }
 

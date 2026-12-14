@@ -232,7 +232,7 @@ class AuthController extends Controller
 
             return back()
                 ->withInput($request->only('identifier', 'remember'))
-                ->withErrors(['identifier' => 'Invalid login credentials.']);
+                ->withErrors(['identifier' => 'Your account has been deactivated. Please contact the System Administrator.']);
         }
 
         if (! in_array($user->role, ['admin', 'staff', 'sb_member', 'citizen'], true)) {
@@ -241,6 +241,33 @@ class AuthController extends Controller
             return back()
                 ->withInput($request->only('identifier', 'remember'))
                 ->withErrors(['identifier' => 'Invalid login credentials.']);
+        }
+
+        if (
+            in_array($user->role, ['staff', 'sb_member', 'admin'], true)
+            && ($user->must_change_password
+                || ($user->status === User::STATUS_PENDING && ! $user->is_activated))
+        ) {
+            $user->forceFill([
+                'must_change_password' => true,
+                'last_login_at' => now(),
+            ])->save();
+            $request->session()->forget([
+                'staff_verification_user_id',
+                'password_reset',
+                'pending_activation_user_id',
+                'pending_activation_email',
+                'pending_activation_remember',
+                'url.intended',
+            ]);
+            $request->session()->regenerate();
+            Auth::login($user);
+            $request->session()->regenerate();
+            $request->session()->put('role_last_activity_at', now()->timestamp);
+            RateLimiter::clear($identifierLimiterKey);
+            AuditLogger::security('Signed in', 'Temporary password', $user);
+
+            return redirect()->route('password.force.form');
         }
 
         if (
@@ -291,6 +318,7 @@ class AuthController extends Controller
                 'staff_verification_user_id',
                 'password_reset',
                 'pending_activation_user_id',
+                'pending_activation_email',
                 'pending_activation_remember',
                 'url.intended',
             ]);
@@ -338,6 +366,7 @@ class AuthController extends Controller
             'staff_verification_user_id',
             'password_reset',
             'pending_activation_user_id',
+            'pending_activation_email',
             'pending_activation_remember',
             'url.intended',
         ]);
@@ -367,13 +396,19 @@ class AuthController extends Controller
 
     public function showActivation(Request $request)
     {
-        $user = $this->pendingActivationUser($request);
+        $email = trim((string) (
+            $request->query('email')
+            ?: old('email')
+            ?: $request->session()->get('pending_activation_email', '')
+        ));
+        $user = $this->pendingActivationUser($request, $email);
         if (! $user) {
             return $this->forgetPendingActivation($request);
         }
 
         return view('auth.activate-otp', [
             'user' => $user,
+            'email' => $email ?: $user->email,
             'maskedEmail' => $this->maskEmail($user->email),
         ]);
     }
@@ -384,41 +419,54 @@ class AuthController extends Controller
             'otp' => preg_replace('/\D+/', '', (string) $request->input('otp', '')),
         ]);
         $data = $request->validate([
+            'email' => ['required', 'email', 'max:190'],
             'otp' => ['required', 'digits:6'],
+            'password' => ['required', 'confirmed', PasswordPolicy::rule()],
         ], [
+            'email.required' => 'Please enter your registered email address.',
             'otp.required' => 'Please enter the 6-digit activation code.',
             'otp.digits' => 'The activation code must be 6 digits.',
+            'password.confirmed' => 'The two passwords do not match.',
         ]);
 
-        $user = $this->pendingActivationUser($request);
+        $user = $this->pendingActivationUser($request, $data['email']);
         if (! $user) {
             return $this->forgetPendingActivation($request);
+        }
+
+        if (Hash::check($data['password'], $user->password)) {
+            return back()->withErrors([
+                'password' => 'Choose a new password different from your current one.',
+            ])->withInput($request->only('email'));
         }
 
         if (! $emailOtpService->verify($user->email, 'masterlist_activation', $data['otp'])) {
             return back()->withErrors([
                 'otp' => 'The activation code is incorrect or expired. Please request a new code.',
-            ]);
+            ])->withInput($request->only('email'));
         }
 
-        $activatedUser = DB::transaction(function () use ($user) {
+        $activatedUser = DB::transaction(function () use ($user, $data) {
             $lockedUser = User::query()->lockForUpdate()->find($user->id);
             if (
                 ! $lockedUser
                 || $lockedUser->status !== User::STATUS_PENDING
-                || ! in_array($lockedUser->role, ['admin', 'staff', 'sb_member', 'citizen'], true)
-                || ($lockedUser->role === 'citizen' && ! $lockedUser->is_victoria_masterlist)
+                || $lockedUser->role !== 'citizen'
+                || ! $lockedUser->is_victoria_masterlist
             ) {
                 return null;
             }
 
             $lockedUser->forceFill([
+                'password' => Hash::make($data['password']),
+                'status' => User::STATUS_ACTIVE,
                 'is_active' => true,
                 'is_activated' => true,
+                'must_change_password' => false,
                 'email_verified_at' => now(),
                 'verified_at' => now(),
+                'password_changed_at' => now(),
                 'last_login_at' => now(),
-                'status' => User::STATUS_ACTIVE,
             ])->save();
 
             return $lockedUser;
@@ -431,7 +479,7 @@ class AuthController extends Controller
         $remember = (bool) $request->session()->pull('pending_activation_remember', false);
         $openConcernForm = $request->session()->pull('guest_action_after_login') === 'submit-concern'
             && $user->role === 'citizen';
-        $request->session()->forget(['pending_activation_user_id', 'url.intended']);
+        $request->session()->forget(['pending_activation_user_id', 'pending_activation_email', 'url.intended']);
         $request->session()->regenerate();
         Auth::login($user, $remember);
         $request->session()->regenerate();
@@ -448,7 +496,7 @@ class AuthController extends Controller
 
     public function resendActivation(Request $request, EmailOtpService $emailOtpService)
     {
-        $user = $this->pendingActivationUser($request);
+        $user = $this->pendingActivationUser($request, (string) $request->input('email', ''));
         if (! $user) {
             return $this->forgetPendingActivation($request);
         }
@@ -456,29 +504,43 @@ class AuthController extends Controller
         try {
             $emailOtpService->send($user->email, 'masterlist_activation');
         } catch (ValidationException $exception) {
-            return back()->withErrors($exception->errors());
+            return back()->withErrors($exception->errors())->withInput($request->only('email'));
         }
 
         return back()->with('status', 'A new 6-digit activation code has been sent.');
     }
 
-    private function pendingActivationUser(Request $request): ?User
+    private function pendingActivationUser(Request $request, ?string $email = null): ?User
     {
-        $userId = $request->session()->get('pending_activation_user_id');
-        $user = $userId ? User::find($userId) : null;
+        if (trim((string) $email) !== '') {
+            $user = User::query()
+                ->whereRaw('LOWER(TRIM(email)) = ?', [mb_strtolower(trim($email))])
+                ->first();
+        } else {
+            $userId = $request->session()->get('pending_activation_user_id');
+            $user = $userId ? User::find($userId) : null;
+        }
 
-        if (! $user || ! in_array($user->role, ['admin', 'staff', 'sb_member', 'citizen'], true)
-            || ($user->role === 'citizen' && ! $user->is_victoria_masterlist)
+        if (! $user || $user->role !== 'citizen' || ! $user->is_victoria_masterlist
             || $user->status !== User::STATUS_PENDING) {
             return null;
         }
+
+        $request->session()->put([
+            'pending_activation_user_id' => $user->id,
+            'pending_activation_email' => $user->email,
+        ]);
 
         return $user;
     }
 
     private function forgetPendingActivation(Request $request)
     {
-        $request->session()->forget(['pending_activation_user_id', 'pending_activation_remember']);
+        $request->session()->forget([
+            'pending_activation_user_id',
+            'pending_activation_email',
+            'pending_activation_remember',
+        ]);
 
         return redirect()->route('login')->withErrors([
             'identifier' => 'Your activation session expired. Please sign in again.',
@@ -492,7 +554,7 @@ class AuthController extends Controller
         return mb_substr($local, 0, 1).'••••@'.$domain;
     }
 
-    /** Citizen · 02 Required password change screen. */
+    /** Show the required first-sign-in password change screen. */
     public function showForcePasswordChange(Request $request)
     {
         $user = $request->user();
@@ -500,10 +562,10 @@ class AuthController extends Controller
             return redirect()->route($user->homeRoute());
         }
 
-        return view('auth.force-password', ['user' => $user]);
+        return view('auth.force-password-change', ['user' => $user]);
     }
 
-    /** Citizen · 02 Save new permanent password. */
+    /** Save the permanent password for a provisioned account. */
     public function updateForcePasswordChange(Request $request)
     {
         $user = $request->user();
@@ -512,7 +574,7 @@ class AuthController extends Controller
         }
 
         $data = $request->validate([
-            'password' => ['required', 'confirmed', PasswordPolicy::rule()],
+            'password' => ['required', 'confirmed', 'min:8', PasswordPolicy::rule()],
         ], [
             'password.min' => 'Use at least 8 characters.',
             'password.confirmed' => 'The two passwords do not match.',
@@ -524,13 +586,28 @@ class AuthController extends Controller
             ]);
         }
 
-        $user->forceFill([
+        $officialRole = in_array($user->role, ['staff', 'sb_member', 'admin'], true);
+        $changes = [
             'password' => Hash::make($data['password']),
             'must_change_password' => false,
             'password_changed_at' => now(),
-        ])->save();
+        ];
+        if ($officialRole) {
+            $changes += [
+                'status' => User::STATUS_ACTIVE,
+                'is_active' => true,
+                'is_activated' => true,
+                'email_verified_at' => now(),
+                'verified_at' => now(),
+            ];
+        }
+        $user->forceFill($changes)->save();
 
-        AuditLogger::security('Password changed', 'Required first-sign-in password setup', $user);
+        AuditLogger::security(
+            'Password changed',
+            $officialRole ? 'First-sign-in provisioning password change' : 'Required first-sign-in password setup',
+            $user,
+        );
 
         $openConcernForm = $request->session()->pull('guest_action_after_login') === 'submit-concern'
             && $user->role === 'citizen';

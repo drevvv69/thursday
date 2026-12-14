@@ -36,6 +36,8 @@
 <div class="grid concern-layout">
   <form class="card concern-form" id="form" method="POST" action="{{ route('concerns.preview') }}" enctype="multipart/form-data" novalidate
         data-duplicate-check-url="{{ route('concerns.duplicate-check') }}"
+        data-review-url="{{ route('concerns.review') }}"
+        data-store-url="{{ route('concerns.store') }}"
         data-has-existing-photo="{{ !empty($draft['photo_path']) ? 'true' : 'false' }}">
     @csrf
     <div class="card-head"><h2>Submit a concern</h2><span class="pill">Step 1 of 2</span></div>
@@ -55,6 +57,13 @@
     @error('eligibility')<div class="error show" role="alert">{{ $message }}</div>@enderror
     @error('account_status')<div class="error show" role="alert">{{ $message }}</div>@enderror
     @error('duplicate')<div class="error show" role="alert">{{ $message }}</div>@enderror
+    @error('rate_limit')<div class="error show" role="alert">{{ $message }}</div>@enderror
+    @if($cooldownSeconds > 0 || $errors->has('rate_limit'))
+      <div class="notice" id="cooldownBanner" role="status" data-cooldown-seconds="{{ $cooldownSeconds }}">
+        {{ $rateLimitMessage ?: $errors->first('rate_limit') }}
+        <span>Next submission available in <strong id="cooldownTimer">00:00</strong>.</span>
+      </div>
+    @endif
     <div id="duplicateAlerts" class="concern-duplicate-alerts" aria-live="polite"></div>
 
     <div class="concern-form-grid">
@@ -145,7 +154,7 @@
               @endif
             </button>
           @else
-            <button id="submitConcernButton" type="submit" class="btn primary" {{ $submissionsBlocked ? 'disabled' : '' }}>Review concern &rarr;</button>
+            <button id="submitConcernButton" type="submit" class="btn primary" {{ $submissionsBlocked || $cooldownSeconds > 0 ? 'disabled' : '' }}>Review concern &rarr;</button>
           @endif
           <button type="submit" class="btn" form="clear-form">Clear form</button>
         </div>
@@ -346,12 +355,46 @@ function scheduleDuplicateCheck(){
         alerts.appendChild(message);
       } else if(result.matches?.length){
         const message = document.createElement("p");
-        message.textContent = "Similar active reports were found. You can review and link to an existing master ticket before sending.";
+        message.textContent = "Similar active reports were found. Expand a ticket to review its safe summary, or link your report directly.";
         alerts.appendChild(message);
-        result.matches.forEach(match=>{
-          const item = document.createElement("div");
-          item.textContent = match.reference + " · " + match.title + " · " + match.barangay;
-          alerts.appendChild(item);
+        result.matches.forEach((match) => {
+          const card = document.createElement("div");
+          card.className = "status-box concern-duplicate-match";
+
+          const details = document.createElement("details");
+          const summary = document.createElement("summary");
+          summary.textContent = `${match.reference} · ${match.primary_category || "Concern report"}`;
+          details.appendChild(summary);
+
+          const facts = document.createElement("dl");
+          const addFact = (label, value) => {
+            const term = document.createElement("dt");
+            term.textContent = label;
+            const description = document.createElement("dd");
+            description.textContent = value;
+            facts.append(term, description);
+          };
+          const status = document.createElement("span");
+          status.className = "pill";
+          status.textContent = match.status;
+          const statusTerm = document.createElement("dt");
+          statusTerm.textContent = "Status";
+          const statusDescription = document.createElement("dd");
+          statusDescription.appendChild(status);
+          facts.append(statusTerm, statusDescription);
+          addFact("Date reported", match.reported_date || "Date unavailable");
+          addFact("General landmark / location", match.location || "Not specified");
+          addFact("Linked citizen reports", String(match.linked_report_count || 0));
+          details.appendChild(facts);
+          card.appendChild(details);
+
+          const linkButton = document.createElement("button");
+          linkButton.type = "button";
+          linkButton.className = "btn primary";
+          linkButton.textContent = "Link to this Master Ticket";
+          linkButton.addEventListener("click", () => linkExistingMaster(match.reference, linkButton, card));
+          card.appendChild(linkButton);
+          alerts.appendChild(card);
         });
       }
     } catch (error) {
@@ -361,6 +404,57 @@ function scheduleDuplicateCheck(){
       alerts.replaceChildren(notice);
     }
   }, 250);
+}
+
+async function linkExistingMaster(reference, button, card){
+  const originalLabel = button.textContent;
+  button.disabled = true;
+  button.textContent = "Linking...";
+  card.querySelector('[role="alert"]')?.remove();
+
+  try {
+    const previewResponse = await fetch(form.action, {
+      method: "POST",
+      body: new FormData(form),
+      headers: { "Accept": "text/html" },
+      credentials: "same-origin"
+    });
+    const reviewPath = new URL(form.dataset.reviewUrl, window.location.href).pathname;
+    if(!previewResponse.redirected){
+      throw new Error("The concern could not be validated. Please try again.");
+    }
+    if(new URL(previewResponse.url, window.location.href).pathname !== reviewPath){
+      window.location.assign(previewResponse.url);
+      return;
+    }
+
+    const linkData = new FormData();
+    const csrfToken = form.querySelector('input[name="_token"]')?.value;
+    if(!csrfToken) throw new Error("The security token is missing. Refresh the page and try again.");
+    linkData.set("_token", csrfToken);
+    linkData.set("agree", "1");
+    linkData.set("duplicate_confirmed", "1");
+    linkData.set("duplicate_concern_reference", reference);
+
+    const linkResponse = await fetch(form.dataset.storeUrl, {
+      method: "POST",
+      body: linkData,
+      headers: { "Accept": "text/html" },
+      credentials: "same-origin"
+    });
+    if(!linkResponse.redirected){
+      throw new Error("The report could not be linked. Please try again.");
+    }
+    window.location.assign(linkResponse.url);
+  } catch (error) {
+    button.disabled = false;
+    button.textContent = originalLabel;
+    const message = document.createElement("p");
+    message.className = "error show";
+    message.setAttribute("role", "alert");
+    message.textContent = error.message || "The report could not be linked. Please try again.";
+    card.appendChild(message);
+  }
 }
 
 form.addEventListener("submit", event=>{
@@ -392,6 +486,30 @@ $("count").textContent = $("concern").value.length;
 $("count").style.color = $("concern").value.length >= 20 ? "#15803D" : "#B45309";
 render();
 scheduleDuplicateCheck();
+
+const cooldownBanner = document.getElementById("cooldownBanner");
+const submitConcernButton = document.getElementById("submitConcernButton");
+if(cooldownBanner){
+  let cooldownSeconds = Number(cooldownBanner.dataset.cooldownSeconds || 0);
+  const accountSuspended = @json((bool) $accountSuspended);
+  const cooldownTimer = document.getElementById("cooldownTimer");
+  const updateCooldown = () => {
+    const minutes = Math.floor(cooldownSeconds / 60);
+    const seconds = cooldownSeconds % 60;
+    cooldownTimer.textContent = String(minutes).padStart(2, "0") + ":" + String(seconds).padStart(2, "0");
+    if(cooldownSeconds <= 0){
+      if(submitConcernButton && !accountSuspended) submitConcernButton.disabled = false;
+      return true;
+    }
+    return false;
+  };
+  if(!updateCooldown()) {
+    const cooldownInterval = setInterval(() => {
+      cooldownSeconds = Math.max(0, cooldownSeconds - 1);
+      if(updateCooldown()) clearInterval(cooldownInterval);
+    }, 1000);
+  }
+}
 </script>
 
 @endpush

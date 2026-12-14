@@ -155,6 +155,23 @@
     if (event.target === photoLightbox) photoLightbox.close();
   });
 
+  document.querySelectorAll("[data-triage-reject-preset]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const panel = button.closest('[data-triage-decision-panel="reject"]');
+      const remarks = panel?.querySelector('textarea[name="remarks"]');
+      if (!remarks) return;
+      remarks.value = button.dataset.triageRejectPreset || "";
+      remarks.dispatchEvent(new Event("input", { bubbles: true }));
+      remarks.focus();
+    });
+  });
+
+  function focusActiveDecisionPanel(modal) {
+    const activePanel = modal.querySelector("[data-triage-decision-panel]:not([hidden])");
+    const primaryField = activePanel?.querySelector('input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled)');
+    primaryField?.focus();
+  }
+
   document.querySelectorAll(".triage-inspect-modal").forEach((modal) => {
     modal.querySelectorAll("[data-triage-decision-tab]").forEach((tab) => {
       tab.addEventListener("click", () => {
@@ -164,6 +181,7 @@
         modal.querySelectorAll("[data-triage-decision-panel]").forEach((panel) => {
           panel.hidden = panel.dataset.triageDecisionPanel !== tab.dataset.triageDecisionTab;
         });
+        focusActiveDecisionPanel(modal);
       });
     });
   });
@@ -176,7 +194,10 @@
   }
   inspectModals.forEach((modal) => {
     updateModalNavigation(modal);
-    modal.addEventListener("shown.bs.modal", () => updateModalNavigation(modal));
+    modal.addEventListener("shown.bs.modal", () => {
+      updateModalNavigation(modal);
+      focusActiveDecisionPanel(modal);
+    });
   });
   document.querySelectorAll("[data-triage-modal-nav]").forEach((button) => {
     button.addEventListener("click", () => {

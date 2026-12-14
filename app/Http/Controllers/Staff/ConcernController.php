@@ -35,6 +35,15 @@ class ConcernController extends Controller
     {
         $filters = $request->only(['q', 'category', 'barangay']);
         $status  = $request->query('status');
+        $staffStatus = $this->staffStatusFilter($status);
+        $openQueue = in_array($status, [
+            'needs_review',
+            'no_ordinance',
+            'Needs review',
+            'No ordinance found',
+        ], true);
+        $dateFilters = $this->validatedConcernDateFilters($request);
+        $sort = $this->concernSortOrder($request, $openQueue);
         $myOfficeQueue = $this->myOfficeQueueRequested($request);
         $groupBy = $request->boolean('group_by');
         $canTriage = $this->canManageConcerns($request->user());
@@ -42,35 +51,44 @@ class ConcernController extends Controller
         $query = Concern::with([
             'user.barangay',
             'matchedOrdinance',
-            'matches.ordinance',
+            'matches.ordinance.keywordEntries',
             'masterTicket',
-        ])->withCount('duplicateTickets')->filter($filters)->staffStatus($status);
+        ])->withCount('duplicateTickets')->filter($filters)->staffStatus($staffStatus);
+        $this->applyConcernDateFilters($query, $dateFilters);
         $this->applyMyOfficeQueue($query, $request);
         if ($groupBy) {
+            $driver = DB::connection()->getDriverName();
+            $isMatchedSql = "(concerns.matched_at IS NOT NULL AND (concerns.decision IS NULL OR concerns.decision <> 'unmatched'))";
+            $bestOrdinanceNumberSql = "(SELECT candidate_ordinance.number FROM concern_matches INNER JOIN ordinances AS candidate_ordinance ON candidate_ordinance.id = concern_matches.ordinance_id WHERE concern_matches.concern_id = concerns.id AND candidate_ordinance.status = 'Active' AND candidate_ordinance.jurisdiction = 'Municipality of Victoria' AND candidate_ordinance.ordinance_type = 'Regulatory' ORDER BY concern_matches.score DESC, concern_matches.id ASC LIMIT 1)";
+            $bestOrdinanceIdSql = "(SELECT candidate_ordinance.id FROM concern_matches INNER JOIN ordinances AS candidate_ordinance ON candidate_ordinance.id = concern_matches.ordinance_id WHERE concern_matches.concern_id = concerns.id AND candidate_ordinance.status = 'Active' AND candidate_ordinance.jurisdiction = 'Municipality of Victoria' AND candidate_ordinance.ordinance_type = 'Regulatory' ORDER BY concern_matches.score DESC, concern_matches.id ASC LIMIT 1)";
+            $selectedOrdinanceNumberSql = "(SELECT selected_ordinance.number FROM ordinances AS selected_ordinance WHERE selected_ordinance.id = concerns.matched_ordinance_id AND selected_ordinance.status = 'Active' AND selected_ordinance.jurisdiction = 'Municipality of Victoria' AND selected_ordinance.ordinance_type = 'Regulatory' LIMIT 1)";
+            $selectedOrdinanceIdSql = "(SELECT selected_ordinance.id FROM ordinances AS selected_ordinance WHERE selected_ordinance.id = concerns.matched_ordinance_id AND selected_ordinance.status = 'Active' AND selected_ordinance.jurisdiction = 'Municipality of Victoria' AND selected_ordinance.ordinance_type = 'Regulatory' LIMIT 1)";
+            $primaryCategorySql = $driver === 'sqlite'
+                ? "COALESCE(json_extract(concerns.categories, '$[0]'), 'other')"
+                : "COALESCE(JSON_UNQUOTE(JSON_EXTRACT(concerns.categories, '$[0]')), 'other')";
+            $bestOrdinanceIdLabelSql = $driver === 'sqlite'
+                ? "('Ordinance ID ' || {$bestOrdinanceIdSql})"
+                : "CONCAT('Ordinance ID ', {$bestOrdinanceIdSql})";
+            $selectedOrdinanceIdLabelSql = $driver === 'sqlite'
+                ? "('Ordinance ID ' || COALESCE({$selectedOrdinanceIdSql}, concerns.id))"
+                : "CONCAT('Ordinance ID ', COALESCE({$selectedOrdinanceIdSql}, concerns.id))";
+            $matchedGroupValueSql = "CASE WHEN {$bestOrdinanceIdSql} IS NOT NULL THEN COALESCE(NULLIF(TRIM({$bestOrdinanceNumberSql}), ''), {$bestOrdinanceIdLabelSql}) ELSE COALESCE(NULLIF(TRIM({$selectedOrdinanceNumberSql}), ''), {$selectedOrdinanceIdLabelSql}) END";
+
             $query
                 ->orderBy('concerns.barangay')
-                ->orderByRaw("COALESCE((SELECT concern_matches.ordinance_id FROM concern_matches INNER JOIN ordinances ON ordinances.id = concern_matches.ordinance_id WHERE concern_matches.concern_id = concerns.id AND ordinances.status = 'Active' AND ordinances.jurisdiction = 'Municipality of Victoria' AND ordinances.ordinance_type = 'Regulatory' ORDER BY concern_matches.score DESC, concern_matches.id ASC LIMIT 1), concerns.matched_ordinance_id, 0)")
-                ->orderByRaw('COALESCE(concerns.submitted_at, concerns.created_at) ASC')
+                ->orderByRaw("CASE WHEN {$isMatchedSql} THEN 0 ELSE 1 END")
+                ->orderByRaw("CASE WHEN {$isMatchedSql} THEN LOWER({$matchedGroupValueSql}) ELSE LOWER({$primaryCategorySql}) END")
+                ->when($sort === 'oldest', fn (Builder $builder) => $builder->oldest('concerns.created_at'))
+                ->when($sort === 'newest', fn (Builder $builder) => $builder->latest('concerns.created_at'))
                 ->orderBy('concerns.id');
+        } elseif ($sort === 'oldest') {
+            $query->oldest('concerns.created_at');
         } else {
-            $query->latest('submitted_at');
+            $query->latest('concerns.created_at');
         }
         $concerns = $query->paginate(15)->withQueryString();
-        $matchingRules = config('ordinance_matching');
-        $concerns->getCollection()->each(function (Concern $concern) use ($matchingRules) {
-            foreach ($concern->matches as $match) {
-                $reweighted = OrdinanceMatcher::reweightSavedBreakdown(
-                    (array) ($match->reasons ?? []),
-                    $match->ordinance?->isMatchingEligible() ?? false,
-                    $matchingRules,
-                );
-                if ($reweighted === null) {
-                    continue;
-                }
-
-                $match->setAttribute('score', $reweighted['score']);
-                $match->setAttribute('reasons', $reweighted['breakdown']);
-            }
+        $concerns->getCollection()->each(function (Concern $concern) {
+            $this->prepareQueueConcern($concern);
         });
         $activeOrdinances = $canTriage
             ? Ordinance::published()->orderBy('number')->get(['id', 'number', 'title'])
@@ -78,7 +96,11 @@ class ConcernController extends Controller
 
         return view('staff.concerns.index', [
             'concerns' => $concerns,
-            'filters'  => array_merge($request->only(['q', 'category', 'barangay', 'status']), [
+            'filters'  => array_merge($request->only(['q', 'category', 'barangay']), [
+                'status' => $status,
+                'date_from' => $dateFilters['date_from'] ?? '',
+                'date_to' => $dateFilters['date_to'] ?? '',
+                'sort' => $sort,
                 'my_office' => $myOfficeQueue,
                 'group_by' => $groupBy,
             ]),
@@ -141,14 +163,27 @@ class ConcernController extends Controller
     private function exportConcernQuery(Request $request)
     {
         $filters = $request->only(['q', 'category', 'barangay']);
-        $status = $request->query('status');
+        $rawStatus = $request->query('status');
+        $status = $this->staffStatusFilter($rawStatus);
+        $openQueue = in_array($rawStatus, [
+            'needs_review',
+            'no_ordinance',
+            'Needs review',
+            'No ordinance found',
+        ], true);
+        $sort = $this->concernSortOrder($request, $openQueue);
+        $dateFilters = $this->validatedConcernDateFilters($request);
 
         $query = Concern::with(['user:id,name,violation_count', 'matchedOrdinance'])
             ->filter($filters)
-            ->staffStatus($status)
-            ->latest('submitted_at');
+            ->staffStatus($status);
 
-        return $this->applyMyOfficeQueue($query, $request);
+        $this->applyConcernDateFilters($query, $dateFilters);
+        $this->applyMyOfficeQueue($query, $request);
+
+        return $sort === 'oldest'
+            ? $query->oldest('concerns.created_at')
+            : $query->latest('concerns.created_at');
     }
 
     private function standardConcernHeaders(): array
@@ -281,6 +316,125 @@ class ConcernController extends Controller
         ]);
     }
 
+    /** Endorse the open concerns selected from one visible queue cluster. */
+    public function bulkEndorse(Request $request)
+    {
+        $this->authorizeConcernMutation($request);
+
+        $data = $request->validate([
+            'concern_ids' => ['required', 'array', 'min:2'],
+            'concern_ids.*' => ['required', 'integer', 'distinct', Rule::exists('concerns', 'id')],
+            'assigned_to' => ['required', 'string', 'max:160'],
+            'ordinance_id' => ['nullable', 'integer', Rule::exists('ordinances', 'id')->where('status', 'Active')],
+            'sla_tier_days' => ['required', 'integer', Rule::in([3, 7, 20])],
+            'remarks' => ['nullable', 'string', 'max:500'],
+            'index_query' => ['nullable', 'string', 'max:4000'],
+        ]);
+        $concernIds = array_map('intval', $data['concern_ids']);
+        $remarks = trim((string) ($data['remarks'] ?? ''));
+
+        $endorsedCount = DB::transaction(function () use ($request, $data, $concernIds, $remarks) {
+            $tickets = Concern::with(['matchedOrdinance', 'matches.ordinance'])
+                ->whereIn('id', $concernIds)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            if ($tickets->count() !== count($concernIds)) {
+                throw ValidationException::withMessages([
+                    'concern_ids' => 'One or more selected concerns are no longer available.',
+                ]);
+            }
+
+            $firstTicket = $tickets->first();
+            $group = $this->queueGroupDetails($firstTicket);
+            if (! $this->isOpenTriageConcern($firstTicket)) {
+                throw ValidationException::withMessages([
+                    'concern_ids' => 'Only open, unreviewed concerns can be bulk-endorsed.',
+                ]);
+            }
+
+            if (! in_array($data['assigned_to'], $this->endorsementOffices($firstTicket), true)) {
+                throw ValidationException::withMessages([
+                    'assigned_to' => 'Select MENRO or the Barangay Captain for this concern cluster.',
+                ]);
+            }
+
+            foreach ($tickets as $ticket) {
+                if (! $this->isOpenTriageConcern($ticket)) {
+                    throw ValidationException::withMessages([
+                        'concern_ids' => 'Only open, unreviewed concerns can be bulk-endorsed.',
+                    ]);
+                }
+
+                if ($ticket->barangay !== $firstTicket->barangay
+                    || $this->queueGroupDetails($ticket)['key'] !== $group['key']) {
+                    throw ValidationException::withMessages([
+                        'concern_ids' => 'All selected concerns must belong to the same barangay and ordinance/category cluster.',
+                    ]);
+                }
+            }
+
+            $ordinance = null;
+            if (filled($data['ordinance_id'] ?? null)) {
+                $ordinance = Ordinance::query()
+                    ->whereKey($data['ordinance_id'])
+                    ->where('status', 'Active')
+                    ->lockForUpdate()
+                    ->firstOrFail();
+            }
+
+            $now = now();
+            $tierDays = (int) $data['sla_tier_days'];
+            foreach ($tickets as $ticket) {
+                $submittedAt = $ticket->submitted_at ?: $ticket->created_at ?: $now;
+                $updates = [
+                    'triage_status' => 'in_progress',
+                    'decision' => 'confirmed',
+                    'reviewed_at' => $now,
+                    'reviewed_by' => $request->user()->id,
+                    'rejection_reason' => null,
+                    'match_confirmed_at' => $now,
+                    'assigned_to' => $data['assigned_to'],
+                    'sla_tier_days' => $tierDays,
+                    'eo6_deadline_at' => $ticket->eo6_deadline_at ?: $submittedAt->copy()->addHours(72),
+                    'ra11032_deadline_at' => WorkingDayCalculator::add($submittedAt->copy(), $tierDays),
+                ];
+                if ($ordinance) {
+                    $updates['matched_ordinance_id'] = $ordinance->id;
+                    $updates['matched_at'] = $ticket->matched_at ?: $now;
+                }
+
+                $ticket->forceFill($updates)->save();
+                $log = 'Bulk endorsed to '.$data['assigned_to'].' for '.$tierDays.' working days.'
+                    .($ordinance ? ' '.$ordinance->title.'.' : '')
+                    .($remarks !== '' ? ' Remarks: '.$remarks : '');
+                $ticket->log($log, $request->user());
+                Notification::create([
+                    'user_id' => $ticket->user_id,
+                    'title' => $ticket->isEnvironmentRelated() ? 'Concern approved' : 'Concern reviewed',
+                    'message' => 'Concern '.$ticket->reference.' was endorsed to '.$data['assigned_to']
+                        .' with a '.$tierDays.' working-day resolution target.',
+                    'type' => 'concern',
+                    'link' => route('concerns.status', ['ref' => $ticket->reference]),
+                ]);
+            }
+
+            AuditLogger::activity(
+                'Concern cluster bulk-endorsed',
+                $tickets->count().' concerns · '.$data['assigned_to'].' · '.$tierDays.' working days'
+                    .($ordinance ? ' · '.$ordinance->title : ''),
+                $request->user(),
+            );
+
+            return $tickets->count();
+        });
+
+        return $this->redirectToConcernIndex($request)
+            ->with('status', $endorsedCount.' concerns in the cluster were endorsed.');
+    }
+
     /** Confirm the selected ordinance match. */
     public function decide(Request $request, Concern $concern)
     {
@@ -357,6 +511,14 @@ class ConcernController extends Controller
 
         $message = $environmentConcern ? 'Concern approved.' : 'Match confirmed.';
         $statusMessage = $message.' Reviewed by '.$request->user()->username.'.';
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'id' => $concern->id,
+                'status_label' => 'Reviewed',
+            ]);
+        }
+
         if ($request->boolean('from_index')) {
             return $this->redirectToConcernIndex($request)->with('status', $statusMessage);
         }
@@ -487,11 +649,26 @@ class ConcernController extends Controller
         });
 
         if ($result !== null) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'ok' => false,
+                    'message' => $result,
+                ], 422);
+            }
+
             $redirect = $request->boolean('from_index')
                 ? $this->redirectToConcernIndex($request)
                 : back();
 
             return $redirect->withErrors(['disapprove' => $result]);
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'id' => $concern->id,
+                'status_label' => 'Disapproved',
+            ]);
         }
 
         if ($request->boolean('from_index')) {
@@ -655,9 +832,123 @@ class ConcernController extends Controller
         ];
     }
 
+    private function prepareQueueConcern(Concern $concern): void
+    {
+        $group = $this->queueGroupDetails($concern);
+        $concern->setAttribute('queue_group_key', $group['key']);
+        $concern->setAttribute('queue_group_type', $group['type']);
+        $concern->setAttribute('queue_group_value', $group['value']);
+        $concern->setAttribute('queue_group_label', $group['label']);
+        $concern->setAttribute('queue_group_ordinance_id', $group['ordinance_id']);
+    }
+
+    private function queueGroupDetails(Concern $concern): array
+    {
+        $rules = config('ordinance_matching');
+        foreach ($concern->matches as $match) {
+            $reweighted = OrdinanceMatcher::reweightSavedBreakdown(
+                (array) ($match->reasons ?? []),
+                $match->ordinance?->isMatchingEligible() ?? false,
+                $rules,
+            );
+            if ($reweighted !== null) {
+                $match->setAttribute('score', $reweighted['score']);
+                $match->setAttribute('reasons', $reweighted['breakdown']);
+            }
+        }
+
+        $topMatch = $concern->matches
+            ->filter(fn ($match) => $match->ordinance?->isMatchingEligible())
+            ->sortByDesc('score')
+            ->first();
+        $groupOrdinance = $topMatch?->ordinance
+            ?? ($concern->matchedOrdinance?->isMatchingEligible() ? $concern->matchedOrdinance : null);
+        $barangayKey = mb_strtolower(trim((string) $concern->barangay));
+
+        if ($concern->isMatched()) {
+            $number = trim((string) $groupOrdinance?->number);
+            $value = $number !== '' ? $number : 'Ordinance ID '.($groupOrdinance?->id ?? $concern->id);
+
+            return [
+                'key' => $barangayKey.'|ordinance|'.mb_strtolower($value),
+                'type' => 'ordinance',
+                'value' => $value,
+                'label' => $number !== '' ? $number : $value,
+                'ordinance_id' => $groupOrdinance?->id,
+                'top_match' => $topMatch,
+            ];
+        }
+
+        $categoryKey = $concern->categoryKeys()[0] ?? 'other';
+        $categoryLabel = config('concerns.categories.'.$categoryKey.'.label', ucfirst($categoryKey));
+
+        return [
+            'key' => $barangayKey.'|category|'.mb_strtolower($categoryKey),
+            'type' => 'category',
+            'value' => $categoryKey,
+            'label' => $categoryLabel.' (No ordinance)',
+            'ordinance_id' => null,
+            'top_match' => $topMatch,
+        ];
+    }
+
+    private function isOpenTriageConcern(Concern $concern): bool
+    {
+        return in_array($concern->triage_status, ['pending_review', 'in_progress'], true)
+            && $concern->reviewed_at === null
+            && ! in_array($concern->decision, ['confirmed', 'rejected'], true);
+    }
+
     private function myOfficeQueueRequested(Request $request): bool
     {
         return $request->boolean('my_office');
+    }
+
+    private function staffStatusFilter(?string $status): ?string
+    {
+        return [
+            'needs_review' => 'Needs review',
+            'reviewed' => 'Reviewed',
+            'disapproved' => 'Disapproved',
+            'unmatched' => 'Unmatched',
+            'no_ordinance' => 'No ordinance found',
+        ][$status] ?? $status;
+    }
+
+    private function concernSortOrder(Request $request, bool $openQueue): string
+    {
+        return $request->validate([
+            'sort' => ['nullable', 'string', Rule::in(['oldest', 'newest'])],
+        ])['sort'] ?? ($openQueue ? 'oldest' : 'newest');
+    }
+
+    private function validatedConcernDateFilters(Request $request): array
+    {
+        $dates = $request->validate([
+            'date_from' => ['nullable', 'date_format:Y-m-d'],
+            'date_to' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+
+        if (! empty($dates['date_from']) && ! empty($dates['date_to'])
+            && $dates['date_to'] < $dates['date_from']) {
+            throw ValidationException::withMessages([
+                'date_to' => 'The To Date must be on or after the From Date.',
+            ]);
+        }
+
+        return $dates;
+    }
+
+    private function applyConcernDateFilters(Builder $query, array $dates): Builder
+    {
+        if (! empty($dates['date_from'])) {
+            $query->whereDate('concerns.created_at', '>=', $dates['date_from']);
+        }
+        if (! empty($dates['date_to'])) {
+            $query->whereDate('concerns.created_at', '<=', $dates['date_to']);
+        }
+
+        return $query;
     }
 
     private function redirectToConcernIndex(Request $request)
@@ -668,7 +959,7 @@ class ConcernController extends Controller
             parse_str($serializedQuery, $query);
         }
         $filters = [];
-        foreach (['q', 'category', 'barangay', 'status', 'my_office', 'group_by'] as $key) {
+        foreach (['q', 'category', 'barangay', 'status', 'date_from', 'date_to', 'sort', 'my_office', 'group_by'] as $key) {
             if (array_key_exists($key, $query) && is_scalar($query[$key])) {
                 $filters[$key] = $query[$key];
             }

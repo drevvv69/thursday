@@ -140,6 +140,7 @@ Route::prefix('staff')->name('staff.')->middleware(['auth', 'auth.session', 'act
     Route::get('/', [Staff\DashboardController::class, 'index'])->name('dashboard');
     Route::get('concerns/export/csv', [Staff\ConcernController::class, 'exportCsv'])->name('concerns.export-csv');
     Route::get('concerns/export/pdf', [Staff\ConcernController::class, 'exportPdf'])->name('concerns.export-pdf');
+    Route::post('concerns/bulk-endorse', [Staff\ConcernController::class, 'bulkEndorse'])->name('concerns.bulk-endorse');
     Route::get('concerns', [Staff\ConcernController::class, 'index'])->name('concerns.index');
     Route::get('concerns/{concern}', [Staff\ConcernController::class, 'show'])->name('concerns.show');
     Route::get('concerns/{concern}/photo', [Staff\ConcernController::class, 'photo'])->name('concerns.photo');

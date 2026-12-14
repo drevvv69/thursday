@@ -24,17 +24,6 @@
   .action-report-filter-spacer{height:44px}
   .action-report-filter-actions{display:flex;height:44px;align-items:center;justify-content:flex-end;flex-wrap:nowrap;gap:10px;margin:0}
   .role-main .action-report-filter-actions .btn{display:inline-flex;width:96px;height:44px;min-height:44px;align-items:center;justify-content:center;padding:8px 14px;border-radius:9px;font-size:13px;font-weight:800}
-  .action-report-kpi-value-text{font-size:1.15rem;line-height:1.15}
-  .action-report-charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:0 0 18px}
-  .action-report-chart-card{min-width:0;margin:0;padding:16px 18px;border:1px solid #e2e8f0;border-radius:14px;background:#fff}
-  .action-report-chart-card h2{margin:0;color:#0f172a;font-size:14px;font-weight:800}
-  .action-report-chart-list{display:grid;gap:10px;margin:14px 0 0;padding:0;list-style:none}
-  .action-report-chart-list li{display:grid;grid-template-columns:minmax(0,1fr) minmax(55px,1.5fr) auto;align-items:center;gap:9px;min-width:0;color:#334155;font-size:11px}
-  .action-report-chart-label{min-width:0;overflow-wrap:anywhere}
-  .action-report-bar-track{height:9px;overflow:hidden;border-radius:999px;background:#e2e8f0}
-  .action-report-bar-track span{display:block;height:100%;border-radius:inherit;background:#1d4ed8}
-  .action-report-chart-list strong{min-width:24px;color:#0f172a;text-align:right;font-variant-numeric:tabular-nums}
-  .action-report-chart-empty{grid-column:1/-1;color:#64748b!important}
   .action-report-card{overflow:hidden;margin:0;padding:0}
   .action-report-card-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid #e2e8f0}
   .action-report-card-header h2{margin:0;color:#0f172a;font-size:15px}
@@ -68,7 +57,6 @@
     .action-report-filter-actions{justify-content:stretch}
     .role-main .action-report-filter-actions .btn{flex:1;width:auto}
     .action-report-filter-spacer{display:none}
-    .action-report-charts{grid-template-columns:minmax(0,1fr)}
     .action-report-card-header{align-items:flex-start;flex-direction:column}
     .action-report-table th,.action-report-table td{padding:8px 5px;font-size:10px}
     .action-report-table th{font-size:9px}
@@ -184,43 +172,6 @@
       <button class="btn primary" type="submit">Filter</button>
     </div>
   </form>
-</section>
-
-<section class="row g-3 shared-kpi-grid align-items-stretch" aria-label="Filtered report summary">
-  @foreach($kpis as $kpi)
-    <x-kpi-card :label="$kpi['label']" :value="$kpi['value']" :detail="$kpi['detail']" :primary="$loop->first" card-class="h-100" :value-class="$loop->last ? 'action-report-kpi-value-text' : ''">
-      <x-slot:icon>
-        @if($loop->index === 0)
-          <svg viewBox="0 0 24 24"><path d="M7 3h8l4 4v14H7z"/><path d="M15 3v5h5M10 12h6M10 16h6"/></svg>
-        @elseif($loop->index === 1)
-          <svg viewBox="0 0 24 24"><path d="M4 19V5m0 14h16"/><path d="m7 15 4-4 3 2 5-6"/></svg>
-        @elseif($loop->index === 2)
-          <svg viewBox="0 0 24 24"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
-        @else
-          <svg viewBox="0 0 24 24"><path d="M4 19V5m0 14h16"/><path d="M8 15v-3m4 3V7m4 8v-5"/></svg>
-        @endif
-      </x-slot:icon>
-    </x-kpi-card>
-  @endforeach
-</section>
-
-<section class="action-report-charts" aria-label="Charts for filtered reports">
-  @foreach(['categories' => 'Top 8 Categories', 'barangays' => 'Top 8 Barangays'] as $chartKey => $chartTitle)
-    <article class="action-report-chart-card">
-      <h2>{{ $chartTitle }}</h2>
-      <ol class="action-report-chart-list">
-        @forelse($chartData[$chartKey] as $chartItem)
-          <li>
-            <span class="action-report-chart-label">{{ $chartItem['label'] }}</span>
-            <span class="action-report-bar-track" aria-hidden="true"><span style="width: {{ $chartItem['percentage'] }}%"></span></span>
-            <strong>{{ number_format($chartItem['count']) }}</strong>
-          </li>
-        @empty
-          <li class="action-report-chart-empty">No records match the selected filters.</li>
-        @endforelse
-      </ol>
-    </article>
-  @endforeach
 </section>
 
 <section class="card flush action-report-card" aria-labelledby="report-results-title">

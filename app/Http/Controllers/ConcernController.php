@@ -312,7 +312,16 @@ class ConcernController extends Controller
         $duplicate = $duplicates->first();
         if ($duplicate && ! $request->boolean('duplicate_confirmed') && ! $request->boolean('duplicate_different')) {
             session(['duplicate_concern_id' => $duplicate->id]);
-            return view('concerns.duplicate', ['concern' => $duplicate, 'draft' => $draft]);
+            $draftPhotoAvailable = ! empty($draft['photo_path'])
+                && Storage::disk('local')->exists($draft['photo_path']);
+            $recentActivity = $duplicate->logs()->latest()->first();
+
+            return view('concerns.duplicate', [
+                'concern' => $duplicate,
+                'draft' => $draft,
+                'draftPhotoAvailable' => $draftPhotoAvailable,
+                'recentActivity' => $recentActivity,
+            ]);
         }
         if (
             $request->boolean('duplicate_confirmed')

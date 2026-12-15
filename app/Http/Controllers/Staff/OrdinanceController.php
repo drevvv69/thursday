@@ -19,6 +19,10 @@ class OrdinanceController extends Controller
     /** The register with search (number or title), category and status filters. */
     public function index(Request $request)
     {
+        if ($request->boolean('create')) {
+            $this->authorizeStaff($request);
+        }
+
         $q        = trim((string) $request->query('q', ''));
         $category = $request->query('category');
         $status   = $request->query('status');
@@ -58,9 +62,19 @@ class OrdinanceController extends Controller
         ]);
     }
 
+    /** Open the existing creation modal for staff. */
+    public function create(Request $request)
+    {
+        $this->authorizeStaff($request);
+
+        return redirect()->route('staff.ordinances.index', ['create' => 1]);
+    }
+
     /** Save a new ordinance as Active with classified keywords. */
     public function store(Request $request)
     {
+        $this->authorizeStaff($request);
+
         $data = $request->validate([
             'number'       => ['required', 'string', 'max:40', 'unique:ordinances,number'],
             'title'        => ['required', 'string', 'max:300'],
@@ -126,8 +140,12 @@ class OrdinanceController extends Controller
     }
 
     /** One ordinance: its PDF and record details. */
-    public function show(Ordinance $ordinance)
+    public function show(Request $request, Ordinance $ordinance)
     {
+        if ($request->boolean('edit')) {
+            $this->authorizeStaff($request);
+        }
+
         $ordinance->load('keywordEntries');
         $authors = $ordinance->authors()->withTrashed()->orderBy('name')->get(['users.id', 'users.name', 'users.is_active', 'users.deleted_at']);
         $sbMembers = $this->sbMembers()->merge($authors)->unique('id')->sortBy('name')->values();
@@ -140,9 +158,19 @@ class OrdinanceController extends Controller
         ]);
     }
 
+    /** Open the existing edit panel for staff. */
+    public function edit(Request $request, Ordinance $ordinance)
+    {
+        $this->authorizeStaff($request);
+
+        return redirect()->route('staff.ordinances.show', ['ordinance' => $ordinance, 'edit' => 1]);
+    }
+
     /** Update an existing or imported ordinance's metadata, status, keywords, or PDF. */
     public function update(Request $request, Ordinance $ordinance)
     {
+        $this->authorizeStaff($request);
+
         $existingAuthorIds = $ordinance->authors()->withTrashed()->pluck('users.id')->all();
         $authorExists = Rule::exists('users', 'id')->where(function ($query) use ($existingAuthorIds) {
             $query->where('role', 'sb_member')->where(function ($query) use ($existingAuthorIds) {
@@ -224,6 +252,19 @@ class OrdinanceController extends Controller
 
         return redirect()->route('staff.ordinances.show', $ordinance)
             ->with('status', 'Ordinance updated.');
+    }
+
+    /** Ordinance deletion is not part of the register workflow. */
+    public function destroy(Request $request, Ordinance $ordinance)
+    {
+        $this->authorizeStaff($request);
+
+        abort(405, 'Ordinance deletion is not supported.');
+    }
+
+    private function authorizeStaff(Request $request): void
+    {
+        abort_unless($request->user()?->isStaff(), 403);
     }
 
     private function sbMembers()

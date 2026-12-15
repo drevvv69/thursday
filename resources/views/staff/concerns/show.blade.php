@@ -13,7 +13,25 @@
 @php
     $sel = $selected['match'];
     $hits = $selected['hits'];
-    $decided = in_array($concern->decision, ['confirmed', 'rejected'], true);
+    $isResolved = $concern->resolved_at !== null || $concern->triage_status === 'resolved';
+    $isDisapproved = $concern->decision === 'rejected';
+    $isReviewed = $concern->decision === 'confirmed' && ! $isResolved;
+    $isFinalized = $concern->reviewed_at !== null || $isResolved
+        || in_array($concern->decision, ['confirmed', 'rejected', 'unmatched'], true);
+    $isMenroStaff = auth()->user()?->isStaff() && $canDecide;
+    $displayStatus = $isResolved
+        ? 'Resolved'
+        : ($isDisapproved ? 'Disapproved' : ($isReviewed ? 'Reviewed' : $concern->staffStatus()[0]));
+    $statusTone = match ($displayStatus) {
+        'Reviewed' => 'reviewed',
+        'Resolved' => 'resolved',
+        'Disapproved' => 'disapproved',
+        default => 'pending',
+    };
+    $isDecisionTabDefault = $isMenroStaff && $isReviewed;
+    $showResolveCard = (bool) ($isMenroStaff && $isReviewed);
+    $strikeCount = (int) ($concern->user?->violation_count ?? 0);
+    $strikeApplied = $concern->userViolations->contains(fn ($violation) => $violation->status !== 'dismissed');
     $isEnvironmentConcern = $concern->isEnvironmentRelated();
     $defaultAssignedOffice = in_array($concern->assigned_to, $endorsementOffices, true)
         ? $concern->assigned_to
@@ -28,12 +46,12 @@
         'concern' => $concern,
         'photoAvailable' => $photoAvailable,
     ])
-    <div class="staff-concern-tabs" data-tabs data-initial="ordinances">
+    <div class="staff-concern-tabs" data-tabs data-initial="{{ $isDecisionTabDefault ? 'decision' : 'ordinances' }}">
       <div class="tabs" role="tablist" aria-label="Concern review sections">
-        <button type="button" data-tab="ordinances" role="tab" aria-controls="concern-ordinances" aria-selected="true">Ordinances</button>
-        <button type="button" data-tab="decision" role="tab" aria-controls="concern-decision" aria-selected="false">Decision &amp; Activity Timeline</button>
+        <button type="button" data-tab="ordinances" role="tab" aria-controls="concern-ordinances" aria-selected="{{ $isDecisionTabDefault ? 'false' : 'true' }}">Ordinances</button>
+        <button type="button" data-tab="decision" role="tab" aria-controls="concern-decision" aria-selected="{{ $isDecisionTabDefault ? 'true' : 'false' }}">Decision</button>
       </div>
-      <section class="card staff-detail-card" data-panel="ordinances" id="concern-ordinances" role="tabpanel">
+      <section class="card staff-detail-card staff-detail-ordinances {{ $concern->matchedOrdinance || $concern->decision === 'confirmed' ? 'has-ordinance' : 'no-ordinance' }}" data-panel="ordinances" id="concern-ordinances" role="tabpanel" @if($isDecisionTabDefault) hidden @endif>
         <h2>Suggested ordinances</h2>
         <p class="muted small">Select an ordinance to compare its relevant section with this concern.</p>
         <div class="staff-detail-candidates">
@@ -73,14 +91,21 @@
           </div>
         </section>
       </section>
-      <div data-panel="decision" id="concern-decision" role="tabpanel" hidden>
-        <section class="card staff-detail-card">
-          <h2>{{ $isEnvironmentConcern ? 'Concern decision' : 'Staff decision' }}</h2>
-          @if($decided)
-            <div class="callout {{ $concern->decision === 'confirmed' ? 'green' : 'red' }} mt"><b>{{ $concern->decision === 'confirmed' ? ($isEnvironmentConcern ? 'Concern approved' : 'Match confirmed') : 'Concern disapproved' }}</b>
-              {{ $concern->matchedOrdinance ? $concern->matchedOrdinance->title.' • ' : '' }}{{ $concern->reviewed_at->format('d M Y, h:i A') }}{{ $canDecide && $concern->decision !== 'confirmed' ? '. You can still change the decision below.' : '.' }}</div>
-          @endif
-          @if($canDecide)
+      <div data-panel="decision" id="concern-decision" role="tabpanel" @unless($isDecisionTabDefault) hidden @endunless>
+        @include('staff.concerns.partials.decision-summary', [
+            'concern' => $concern,
+            'isEnvironmentConcern' => $isEnvironmentConcern,
+            'isResolved' => $isResolved,
+            'isDisapproved' => $isDisapproved,
+            'isReviewed' => $isReviewed,
+            'displayStatus' => $displayStatus,
+            'statusTone' => $statusTone,
+            'strikeApplied' => $strikeApplied,
+            'strikeCount' => $strikeCount,
+        ])
+        @if($canDecide && ! $isFinalized)
+          <section class="card staff-detail-card">
+            <h2>Review decision</h2>
             <form method="POST" action="{{ route('staff.concerns.decide', $concern) }}">
               @csrf
               <input type="hidden" name="ordinance_id" value="{{ $sel->ordinance_id }}">
@@ -108,32 +133,39 @@
               <textarea id="note" name="note" maxlength="500" required placeholder="Add a message for the activity log">{{ old('note') }}</textarea>
               @error('decision')<div class="error" role="alert">{{ $message }}</div>@enderror
               <div class="staff-detail-actions">
-                <button class="btn primary" type="submit" name="action" value="confirm" {{ $concern->decision==='confirmed'?'disabled':'' }}>{{ $concern->decision==='confirmed' ? ($isEnvironmentConcern ? 'Concern approved' : 'Match confirmed').' on '.($concern->match_confirmed_at?->format('d M Y') ?: 'a previous date') : ($isEnvironmentConcern ? 'Approve concern' : 'Confirm match') }}</button>
-                <button class="btn danger" type="button" data-open="disapproveConcern" {{ $decided ? 'disabled' : '' }}>Disapprove concern</button>
+                <button class="btn primary" type="submit" name="action" value="confirm">{{ $isEnvironmentConcern ? 'Approve concern' : 'Confirm match' }}</button>
+                <button class="btn danger" type="button" data-open="disapproveConcern">Disapprove concern</button>
                 @unless($isEnvironmentConcern)<button class="btn outline" type="button" data-open="reassign">Reassign</button>@endunless
               </div>
             </form>
-          @else
-            <p class="muted mt">This concern can be viewed but not edited from your account.</p>
-          @endif
-        </section>
-        <section class="card staff-detail-card staff-detail-timeline">
-          <h2>Activity Timeline</h2>
-          <div class="staff-activity-timeline">@include('partials.timeline', ['concern' => $concern])</div>
-        </section>
+          </section>
+        @else
+          <p class="muted mt">{{ $isReviewed && $isMenroStaff ? 'The decision is finalized. Record the verified field outcome below.' : ($isFinalized ? 'This decision is finalized and the audit record is read-only.' : 'This concern can be viewed but not edited from your account.') }}</p>
+        @endif
       </div>
     </div>
   </div>
-  @include('staff.concerns.partials.detail-evidence', ['concern' => $concern, 'photoAvailable' => $photoAvailable, 'hits' => $hits])
+  <div class="staff-concern-evidence-column">
+    @include('staff.concerns.partials.detail-evidence', ['concern' => $concern, 'photoAvailable' => $photoAvailable, 'hits' => $hits])
+    @unless($showResolveCard)
+      @include('staff.concerns.partials.activity-timeline-card', ['concern' => $concern])
+    @endunless
+  </div>
 </div>
+@if($showResolveCard)
+  <div class="staff-concern-resolution-row">
+    @include('staff.concerns.partials.resolve-card', ['concern' => $concern])
+    @include('staff.concerns.partials.activity-timeline-card', ['concern' => $concern])
+  </div>
+@endif
 @endsection
 
 @push('modals')
-@if($canDecide)
+@if($canDecide && ! $isFinalized)
   @include('staff.concerns.partials.disapprove-modal', ['concern' => $concern])
 @endif
 {{-- Reassign pop-up --}}
-@if($canDecide && ! $isEnvironmentConcern)
+@if($canDecide && ! $isFinalized && ! $isEnvironmentConcern)
 <div class="modal-back {{ $errors->hasAny(['assigned_to', 'reason']) ? 'open' : '' }}" id="reassign" role="dialog" aria-modal="true" aria-labelledby="rTitle">
   <form class="modal" method="POST" action="{{ route('staff.concerns.reassign', $concern) }}">
     @csrf

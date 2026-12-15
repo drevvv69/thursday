@@ -145,6 +145,7 @@ Route::prefix('staff')->name('staff.')->middleware(['auth', 'auth.session', 'act
     Route::get('concerns/{concern}', [Staff\ConcernController::class, 'show'])->name('concerns.show');
     Route::get('concerns/{concern}/photo', [Staff\ConcernController::class, 'photo'])->name('concerns.photo');
     Route::post('concerns/{concern}/decision', [Staff\ConcernController::class, 'decide'])->name('concerns.decide');
+    Route::post('concerns/{concern}/resolve', [Staff\ConcernController::class, 'resolve'])->name('concerns.resolve');
     Route::post('concerns/{concern}/disapprove', [Staff\ConcernController::class, 'disapprove'])->name('concerns.disapprove');
     Route::post('concerns/{concern}/reassign', [Staff\ConcernController::class, 'reassign'])->name('concerns.reassign');
     Route::post('concerns/{concern}/link', [Staff\ConcernController::class, 'link'])->name('concerns.link');
@@ -154,7 +155,10 @@ Route::prefix('staff')->name('staff.')->middleware(['auth', 'auth.session', 'act
     Route::get('recurring', [Staff\RecurringController::class, 'index'])->name('recurring');
     Route::post('recurring/flag', [Staff\RecurringController::class, 'flag'])->name('recurring.flag');
     Route::get('ordinances', [Staff\OrdinanceController::class, 'index'])->name('ordinances.index');
+    Route::get('ordinances/create', [Staff\OrdinanceController::class, 'create'])->name('ordinances.create');
     Route::post('ordinances', [Staff\OrdinanceController::class, 'store'])->name('ordinances.store');
+    Route::get('ordinances/{ordinance}/edit', [Staff\OrdinanceController::class, 'edit'])->name('ordinances.edit');
+    Route::delete('ordinances/{ordinance}', [Staff\OrdinanceController::class, 'destroy'])->name('ordinances.destroy');
     Route::get('ordinances/{ordinance}', [Staff\OrdinanceController::class, 'show'])->name('ordinances.show');
     Route::put('ordinances/{ordinance}', [Staff\OrdinanceController::class, 'update'])->name('ordinances.update');
     Route::get('reports/export/pdf', [ActionReportController::class, 'exportPdf'])->name('reports.export-pdf');

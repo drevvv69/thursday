@@ -2,18 +2,22 @@
 @extends('layouts.staff')
 @section('title', auth()->user()->isEnvironmentCommitteeMember() ? 'Environmental Ordinances' : 'Ordinances')
 @section('heading', auth()->user()->isEnvironmentCommitteeMember() ? 'Environmental Ordinances' : 'Ordinances')
-@section('lead', 'All SB members can upload ordinances and review system-generated recommendations across every category.')
+@section('lead', auth()->user()->isStaff()
+  ? 'Encode, manage, and maintain official municipal ordinances in the register.'
+  : 'Browse enacted municipal ordinances and review system-generated concern recommendations across every category.')
 @section('crumb', auth()->user()->isEnvironmentCommitteeMember() ? 'Environmental Ordinances' : 'Ordinances')
 
 @section('heading-actions')
-  <button class="btn primary" type="button" data-open="newOrd">+ New ordinance</button>
+  @if(auth()->user()->isStaff())
+    <button class="btn primary" type="button" data-open="newOrd">+ New ordinance</button>
+  @endif
 @endsection
 
 @section('content')
 @php
   $cats = config('concerns.categories');
   $publisherError = $errors->first('published_by') ?: $errors->first('published_by.*');
-  $selectedPublishers = collect(old('published_by', [auth()->id()]))->map(fn ($id) => (string) $id)->all();
+  $selectedPublishers = collect(old('published_by', []))->map(fn ($id) => (string) $id)->all();
   $keywordRows = old('keywords', [['keyword' => '', 'word_type' => '']]);
   $keywordErrors = collect($errors->getBag('default')->getMessages())
     ->filter(fn ($messages, $key) => $key === 'keywords' || str_starts_with($key, 'keywords.'))
@@ -98,8 +102,9 @@
 @endsection
 
 @push('modals')
+@if(auth()->user()->isStaff())
 {{-- New ordinance pop-up (reopens by itself if something was not accepted) --}}
-<div class="modal-back {{ $errors->hasAny(['number', 'title', 'enacted_on', 'published_by', 'published_by.*', 'category', 'file']) || $keywordErrors->isNotEmpty() ? 'open' : '' }}" id="newOrd" role="dialog" aria-modal="true" aria-labelledby="nTitle">
+<div class="modal-back {{ $errors->hasAny(['number', 'title', 'enacted_on', 'published_by', 'published_by.*', 'category', 'file']) || $keywordErrors->isNotEmpty() || request()->boolean('create') ? 'open' : '' }}" id="newOrd" role="dialog" aria-modal="true" aria-labelledby="nTitle">
   <form class="modal ordinance-form-grid ordinance-new-modal" method="POST" action="{{ route('staff.ordinances.store') }}" enctype="multipart/form-data">
     @csrf
     <div class="modal-head ordinance-form-span-two"><h2 id="nTitle">New ordinance</h2><button type="button" data-close aria-label="Close">×</button></div>
@@ -163,4 +168,5 @@
     </div>
   </form>
 </div>
+@endif
 @endpush

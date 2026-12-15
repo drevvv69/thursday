@@ -13,7 +13,25 @@
 @php
     $isEnvironmentConcern = $concern->isEnvironmentRelated();
     $canSuggestNew = $canSuggestNew ?? (auth()->user()->isSbMember() || $canDecide);
-    $decided = in_array($concern->decision, ['confirmed', 'rejected'], true);
+    $isResolved = $concern->resolved_at !== null || $concern->triage_status === 'resolved';
+    $isDisapproved = $concern->decision === 'rejected';
+    $isReviewed = $concern->decision === 'confirmed' && ! $isResolved;
+    $isFinalized = $concern->reviewed_at !== null || $isResolved
+        || in_array($concern->decision, ['confirmed', 'rejected', 'unmatched'], true);
+    $isMenroStaff = auth()->user()?->isStaff() && $canDecide;
+    $displayStatus = $isResolved
+        ? 'Resolved'
+        : ($isDisapproved ? 'Disapproved' : ($isReviewed ? 'Reviewed' : $concern->staffStatus()[0]));
+    $statusTone = match ($displayStatus) {
+        'Reviewed' => 'reviewed',
+        'Resolved' => 'resolved',
+        'Disapproved' => 'disapproved',
+        default => 'pending',
+    };
+    $isDecisionTabDefault = $isMenroStaff && $isReviewed;
+    $showResolveCard = (bool) ($isMenroStaff && $isReviewed);
+    $strikeCount = (int) ($concern->user?->violation_count ?? 0);
+    $strikeApplied = $concern->userViolations->contains(fn ($violation) => $violation->status !== 'dismissed');
 @endphp
 <div class="staff-concern-detail-layout">
   <div class="staff-concern-main-column">
@@ -21,56 +39,70 @@
         'concern' => $concern,
         'photoAvailable' => $photoAvailable,
     ])
-    <div class="staff-concern-tabs" data-tabs data-initial="ordinances">
+    <div class="staff-concern-tabs" data-tabs data-initial="{{ $isDecisionTabDefault ? 'decision' : 'ordinances' }}">
       <div class="tabs" role="tablist" aria-label="Concern review sections">
-        <button type="button" data-tab="ordinances" role="tab" aria-controls="concern-ordinances" aria-selected="true">Ordinances</button>
-        <button type="button" data-tab="decision" role="tab" aria-controls="concern-decision" aria-selected="false">Decision &amp; Activity Timeline</button>
+        <button type="button" data-tab="ordinances" role="tab" aria-controls="concern-ordinances" aria-selected="{{ $isDecisionTabDefault ? 'false' : 'true' }}">Ordinances</button>
+        <button type="button" data-tab="decision" role="tab" aria-controls="concern-decision" aria-selected="{{ $isDecisionTabDefault ? 'true' : 'false' }}">Decision</button>
       </div>
-      <section class="card staff-detail-card" data-panel="ordinances" id="concern-ordinances" role="tabpanel">
+      <section class="card staff-detail-card staff-detail-ordinances {{ $concern->matchedOrdinance || $concern->decision === 'confirmed' ? 'has-ordinance' : 'no-ordinance' }}" data-panel="ordinances" id="concern-ordinances" role="tabpanel" @if($isDecisionTabDefault) hidden @endif>
         <h2>Ordinances</h2>
         <p class="staff-detail-no-match">No matching ordinances were found.</p>
       </section>
-      <div data-panel="decision" id="concern-decision" role="tabpanel" hidden>
+      <div data-panel="decision" id="concern-decision" role="tabpanel" @unless($isDecisionTabDefault) hidden @endunless>
+        @include('staff.concerns.partials.decision-summary', [
+            'concern' => $concern,
+            'isEnvironmentConcern' => $isEnvironmentConcern,
+            'isResolved' => $isResolved,
+            'isDisapproved' => $isDisapproved,
+            'isReviewed' => $isReviewed,
+            'displayStatus' => $displayStatus,
+            'statusTone' => $statusTone,
+            'strikeApplied' => $strikeApplied,
+            'strikeCount' => $strikeCount,
+        ])
         <section class="card staff-detail-card">
-          <h2>Concern decision</h2>
-          @if($concern->reviewed_at)
-            <div class="callout {{ in_array($concern->decision, ['unmatched', 'rejected'], true) ? 'red' : 'green' }} mt"><b>{{ $concern->decision === 'unmatched' ? 'Marked as unmatched' : ($concern->decision === 'rejected' ? 'Concern disapproved' : 'Ordinance linked manually') }}</b>
-              {{ $concern->matchedOrdinance ? $concern->matchedOrdinance->title.' • ' : '' }}{{ $concern->reviewed_at->format('d M Y, h:i A') }}
-              @if($concern->rejection_reason)<br><b>Reason:</b> {{ $concern->rejection_reason }}@endif
-            </div>
+          @if($canDecide && ! $isFinalized)
+            <h2>Review actions</h2>
           @endif
           @if($concern->suggest_new)
             <div class="callout mt"><b>Suggested for a new ordinance</b>This concern is flagged for the Sangguniang Bayan.</div>
           @endif
 
-          @if($canSuggestNew && ! $decided && (! $isEnvironmentConcern || auth()->user()->isSbMember()))
+          @if($canSuggestNew && ! $isFinalized && (! $isEnvironmentConcern || auth()->user()->isSbMember()))
             <form class="inline-form" method="POST" action="{{ route('staff.concerns.suggest', $concern) }}">@csrf<button class="btn primary" type="submit">Suggest new ordinance</button></form>
           @endif
-          @if($canDecide && ! $decided)
+          @if($canDecide && ! $isFinalized)
             <div class="staff-detail-actions">
               <button class="btn {{ $isEnvironmentConcern ? 'primary' : 'outline' }}" type="button" data-open="link">{{ $isEnvironmentConcern ? 'Approve concern' : 'Manually link ordinance' }}</button>
               <button class="btn staff-detail-disapprove" type="button" data-open="{{ $isEnvironmentConcern ? 'disapproveConcern' : 'unmatchedConcern' }}">{{ $isEnvironmentConcern ? 'Disapprove concern' : 'Mark as unmatched' }}</button>
             </div>
-          @elseif(! $canDecide)
+          @elseif(! $canDecide && ! $isFinalized)
             <p class="muted mt">SB Members may review concerns and draft legislative suggestions, but operational triage actions are reserved for MENRO Staff.</p>
           @else
-            <p class="muted mt">This concern has already been reviewed.</p>
+            <p class="muted mt">{{ $isReviewed && $isMenroStaff ? 'The decision is finalized. Record the verified field outcome below.' : 'This decision is finalized and the audit record is read-only.' }}</p>
           @endif
-        </section>
-        <section class="card staff-detail-card staff-detail-timeline">
-          <h2>Activity Timeline</h2>
-          <div class="staff-activity-timeline">@include('partials.timeline', ['concern' => $concern])</div>
         </section>
       </div>
     </div>
   </div>
-  @include('staff.concerns.partials.detail-evidence', ['concern' => $concern, 'photoAvailable' => $photoAvailable])
+  <div class="staff-concern-evidence-column">
+    @include('staff.concerns.partials.detail-evidence', ['concern' => $concern, 'photoAvailable' => $photoAvailable])
+    @unless($showResolveCard)
+      @include('staff.concerns.partials.activity-timeline-card', ['concern' => $concern])
+    @endunless
+  </div>
 </div>
+@if($showResolveCard)
+  <div class="staff-concern-resolution-row">
+    @include('staff.concerns.partials.resolve-card', ['concern' => $concern])
+    @include('staff.concerns.partials.activity-timeline-card', ['concern' => $concern])
+  </div>
+@endif
 @endsection
 
 @push('modals')
 {{-- Manual link pop-up --}}
-@if($canDecide)
+@if($canDecide && ! $isFinalized)
   <div class="modal-back {{ $errors->hasAny(['ordinance_id', 'reason']) ? 'open' : '' }}" id="link" role="dialog" aria-modal="true" aria-labelledby="lTitle">
     <form class="modal" method="POST" action="{{ route('staff.concerns.link', $concern) }}">
       @csrf
@@ -119,7 +151,7 @@
   @endif
 @endif
 @endpush
-@if($canDecide && ! $isEnvironmentConcern)
+@if($canDecide && ! $isFinalized && ! $isEnvironmentConcern)
   @push('scripts')
     <script>
       const unmatchedReason=document.getElementById("unmatchedReason");

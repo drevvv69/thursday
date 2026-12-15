@@ -242,7 +242,7 @@ class ConcernController extends Controller
             $concern->log('Viewed by staff');
         }
 
-        $concern->load(['user.barangay', 'matches.ordinance', 'matchedOrdinance', 'logs.user']);
+        $concern->load(['user.barangay', 'matches.ordinance', 'matchedOrdinance', 'userViolations', 'logs.user']);
         $candidates = $concern->matches
             ->filter(fn ($match) => $match->ordinance?->status === 'Active')
             ->sortByDesc('score')
@@ -524,6 +524,47 @@ class ConcernController extends Controller
         }
 
         return redirect()->route('staff.dashboard')->with('status', $statusMessage);
+    }
+
+    /** Mark a reviewed concern resolved after MENRO verifies the field outcome. */
+    public function resolve(Request $request, Concern $concern)
+    {
+        $this->authorizeConcernMutation($request);
+
+        $data = $request->validate([
+            'resolution_note' => ['required', 'string', 'min:20', 'max:2000'],
+        ]);
+        $resolutionNote = trim($data['resolution_note']);
+
+        DB::transaction(function () use ($request, $concern, $resolutionNote) {
+            $ticket = Concern::whereKey($concern->id)->lockForUpdate()->firstOrFail();
+            if ($ticket->triage_status !== 'in_progress'
+                || $ticket->decision !== 'confirmed'
+                || $ticket->reviewed_at === null
+                || $ticket->resolved_at !== null) {
+                throw ValidationException::withMessages([
+                    'ticket' => 'Only reviewed, unresolved concerns can be marked resolved.',
+                ]);
+            }
+
+            $ticket->forceFill([
+                'triage_status' => 'resolved',
+                'resolved_at' => now(),
+                'reviewed_by' => $request->user()->id,
+            ])->save();
+            $ticket->log('Marked resolved. Outcome: '.$resolutionNote, $request->user());
+            AuditLogger::activity('Concern resolved', $ticket->reference.' · '.$resolutionNote, $request->user());
+            Notification::create([
+                'user_id' => $ticket->user_id,
+                'title' => 'Concern resolved',
+                'message' => 'Concern '.$ticket->reference.' was marked resolved. Outcome: '.$resolutionNote,
+                'type' => 'concern',
+                'link' => route('concerns.status', ['ref' => $ticket->reference]),
+            ]);
+        });
+
+        return redirect()->route('staff.concerns.show', $concern)
+            ->with('status', 'Concern marked resolved.');
     }
 
     /** Disapprove a concern and record at most one strike for selected violation categories. */

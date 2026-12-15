@@ -120,7 +120,10 @@
             $currentGroupKey = $groupKey;
           @endphp
         @endif
-        <tr data-concern-id="{{ $c->id }}">
+        <tr data-concern-id="{{ $c->id }}" @class([
+          'concern-row-needs-review' => $isOpenUnreviewed && $status[0] === 'Needs review' && $topMatchScore >= 60,
+          'concern-row-manual-review' => $isOpenUnreviewed && ($status[0] === 'No ordinance found' || $topMatchScore < 60),
+        ])>
           <td data-label="Reference &amp; Date">
             <strong class="concern-compact-reference victoria-reference">{{ $c->reference }}</strong>
             <span class="concern-compact-subtext victoria-date">{{ $c->submitted_at?->format('d M Y') ?? '—' }}</span>
@@ -150,9 +153,10 @@
           </td>
           <td data-label="Action" class="concern-compact-action">
             <div class="d-inline-flex align-items-center justify-content-end gap-2 text-nowrap">
-              <button type="button" class="btn small-btn outline" data-open="concern-detail-{{ $c->id }}">View</button>
               @if($canTriage && $isOpenUnreviewed)
-                <button type="button" class="btn small-btn primary" data-open="inspect-concern-{{ $c->id }}">Inspect</button>
+                <button type="button" class="btn btn-dark small-btn concern-action-inspect" data-open="inspect-concern-{{ $c->id }}">Inspect</button>
+              @else
+                <button type="button" class="btn btn-outline-secondary small-btn concern-action-view" data-open="concern-detail-{{ $c->id }}">View</button>
               @endif
             </div>
           </td>
@@ -288,13 +292,14 @@
   </dialog>
 
   @if($canTriage && $isOpenUnreviewed)
-    <dialog id="inspect-concern-{{ $c->id }}" class="dialog concern-quick-view concern-inspect-dialog" data-concern-id="{{ $c->id }}" aria-labelledby="inspect-concern-title-{{ $c->id }}">
+    <dialog id="inspect-concern-{{ $c->id }}" class="dialog concern-quick-view concern-inspect-dialog" data-concern-id="{{ $c->id }}" data-category="{{ $categoryKey }}" aria-labelledby="inspect-concern-title-{{ $c->id }}">
       <header class="concern-inspect-header">
         <h2 id="inspect-concern-title-{{ $c->id }}">{{ $c->reference }}</h2>
         <div class="concern-inspect-nav">
           <span class="concern-inspect-position" data-inspect-position></span>
           <button type="button" class="btn outline concern-inspect-nav-btn" data-inspect-prev aria-label="Previous concern" title="Previous concern (Left Arrow)">← Prev</button>
           <button type="button" class="btn outline concern-inspect-nav-btn" data-inspect-next aria-label="Next concern" title="Next concern (Right Arrow)">Next →</button>
+          <a class="btn btn-sm btn-outline-secondary concern-inspect-record-link" href="{{ route('staff.concerns.show', $c) }}" target="_blank" rel="noopener">Open full record ↗</a>
           <button type="button" class="account-edit-close" data-close aria-label="Close Inspect">×</button>
         </div>
       </header>
@@ -398,6 +403,7 @@
                       <option value="{{ $days }}" @selected($defaultSlaTier === $days)>{{ $days }} working days</option>
                     @endforeach
                   </select>
+                  <small class="concern-inspect-sla-hint">Suggested RA 11032 SLA based on category complexity — verify against photo evidence.</small>
                 </div>
               </div>
               <label for="inspect-note-{{ $c->id }}">Message *</label>
@@ -457,6 +463,14 @@
     .concern-bulk-endorse-dialog.dialog{width:min(560px,calc(100vw - 32px));max-width:calc(100vw - 32px)}
     .concern-bulk-endorse-list{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 16px;padding-left:20px}
     .concern-wsm-badge,.concern-link-badge{display:block;width:max-content;max-width:100%;margin-top:4px;white-space:normal;text-align:left}
+    .assigned-concerns-compact-table tbody tr[data-concern-id]>td{background:#ffffff}
+    .assigned-concerns-compact-table tbody tr[data-concern-id]:hover>td{background:#f8fafc}
+    .assigned-concerns-compact-table tbody tr.concern-row-needs-review>td:first-child{border-left:3px solid #f59e0b}
+    .assigned-concerns-compact-table tbody tr.concern-row-manual-review>td:first-child{border-left:3px solid #64748b}
+    .assigned-concerns-compact-table .concern-compact-action .concern-action-inspect{border:1px solid #0f172a;background:#0f172a;color:#ffffff;font-weight:600}
+    .assigned-concerns-compact-table .concern-compact-action .concern-action-inspect:hover{border-color:#1e293b;background:#1e293b}
+    .assigned-concerns-compact-table .concern-compact-action .concern-action-view{border:1px solid #cbd5e1;background:#ffffff;color:#475569}
+    .assigned-concerns-compact-table .concern-compact-action .concern-action-view:hover{background:#f8fafc}
     /* === Inspect Modal — Exact Mockup Layout & Zoom-Safe Override === */
     dialog.concern-inspect-dialog.dialog {
       box-sizing: border-box !important;
@@ -753,6 +767,11 @@
       gap: 4px;
       min-width: 0;
     }
+    .concern-inspect-sla-hint {
+      color: #64748b;
+      font-size: 0.7rem;
+      line-height: 1.3;
+    }
     .concern-inspect-form select {
       box-sizing: border-box;
       width: 100%;
@@ -907,6 +926,26 @@
           const previousButton = modal.querySelector("[data-inspect-prev]");
           const nextButton = modal.querySelector("[data-inspect-next]");
           const errorBanner = modal.querySelector("[data-inspect-submit-error]");
+          const resolutionTarget = confirmForm?.querySelector('select[name="sla_tier_days"]');
+          const suggestResolutionTarget = () => {
+            if (!resolutionTarget || modal.dataset.slaSuggested === "true") return;
+
+            const category = modal.dataset.category || "";
+            const description = modal.querySelector(".concern-inspect-description p")?.textContent || "";
+            const hasSevereIndicator = /\b(?:toxic|hazardous|chemical|collapsed|encroachment|school|creek|bulk(?:y)?)\b/i.test(description);
+            let suggestedDays = 7;
+
+            if (hasSevereIndicator || category === "fire") {
+              suggestedDays = 20;
+            } else if (["litter", "collection"].includes(category)) {
+              suggestedDays = 3;
+            } else if (["dumping", "flood", "health"].includes(category)) {
+              suggestedDays = 7;
+            }
+
+            resolutionTarget.value = String(suggestedDays);
+            modal.dataset.slaSuggested = "true";
+          };
           const activeForm = () => modal.querySelector("[data-inspect-confirm]:not([hidden]), [data-inspect-disapprove]:not([hidden])");
           const focusActiveForm = () => {
             activeForm()?.querySelector("input:not([type=hidden]):not(:disabled), select:not(:disabled), textarea:not(:disabled)")?.focus();
@@ -971,6 +1010,7 @@
               statusBadge.classList.remove("red", "amber", "gray", "green");
               statusBadge.classList.add(statusLabel === "Disapproved" ? "red" : "green");
             }
+            row.classList.remove("concern-row-needs-review", "concern-row-manual-review");
             row.querySelectorAll("[data-open]").forEach((button) => {
               if (button.dataset.open === modal.id && button.textContent.trim() === "Inspect") button.remove();
             });
@@ -1074,6 +1114,7 @@
           });
           modal.addEventListener("toggle", () => {
             if (modal.open) {
+              suggestResolutionTarget();
               updateQueueNavigation();
               requestAnimationFrame(focusActiveForm);
             }

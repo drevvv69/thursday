@@ -12,7 +12,8 @@
 @section('content')
 @php
     $cats = config('concerns.categories');
-    $editing = $errors->any() || request()->boolean('edit');
+    $isStaff = auth()->user()->isStaff();
+    $editing = $isStaff && ($errors->any() || request()->boolean('edit'));
     $publisherError = $errors->first('published_by') ?: $errors->first('published_by.*');
     $selectedAuthorIds = collect(old('published_by', array_map('strval', $authorIds)))->map(fn ($id) => (string) $id)->all();
     $selectedCategory = old('category', $ordinance->category);
@@ -32,7 +33,9 @@
       <span>Date enacted</span>
       <strong class="victoria-date">{{ $ordinance->enacted_on?->format('d M Y') ?? 'Not provided' }}</strong>
     </div>
-    <button class="btn primary" type="button" id="editOrdinanceBtn" aria-expanded="{{ $editing ? 'true' : 'false' }}" aria-controls="ordinanceEditPanel">{{ $editing ? 'Editing record' : 'Edit ordinance' }}</button>
+    @if($isStaff)
+      <button class="btn primary" type="button" id="editOrdinanceBtn" aria-expanded="{{ $editing ? 'true' : 'false' }}" aria-controls="ordinanceEditPanel">{{ $editing ? 'Editing record' : 'Edit ordinance' }}</button>
+    @endif
   </header>
 
   @if(str_starts_with($ordinance->number, 'Demo Ordinance'))
@@ -97,6 +100,7 @@
   </section>
   @endif
 
+  @if($isStaff)
   <section class="staff-ordinance-edit-panel" id="ordinanceEditPanel" @unless($editing) hidden @endunless aria-labelledby="editOrdinanceTitle">
     <div class="staff-ordinance-edit-heading">
       <h2 id="editOrdinanceTitle">Edit ordinance record</h2>
@@ -181,6 +185,7 @@
       </div>
     </form>
   </section>
+  @endif
 
 </article>
 @endsection

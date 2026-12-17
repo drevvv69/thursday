@@ -142,7 +142,9 @@ class Concern extends Model
             'Unmatched'          => $query->where('decision', 'unmatched'),
             'Reviewed'           => $query->whereNotNull('reviewed_at')->where(fn ($w) => $w->whereNull('decision')->orWhere('decision', 'confirmed')),
             'No ordinance found' => $query->whereNull('reviewed_at')->whereNotNull('analyzed_at')->whereNull('matched_at'),
-            'Needs review'       => $query->whereNull('reviewed_at')->where(fn ($w) => $w->whereNull('analyzed_at')->orWhereNotNull('matched_at')),
+            'Needs review'       => $query->whereNull('reviewed_at')->where(fn ($w) => $w
+                ->whereNull('decision')
+                ->orWhereNotIn('decision', ['rejected', 'unmatched'])),
             default              => $query,
         };
     }

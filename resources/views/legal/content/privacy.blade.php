@@ -5,7 +5,7 @@
     <h2>Information collected and why</h2>
     <ul>
         <li><strong>Account and resident details:</strong> your name, email address, password credential, birthdate, and registered barangay are used to create and protect your account and, when you activate an existing resident account, to match the Barangay Resident Basic Information (RBI) record. Online activation does not ask for a national ID number.</li>
-        <li><strong>Residency evidence:</strong> a new registrant may optionally upload a JPG/PNG image to support residency review. It is stored privately, viewable only by authorized Staff/Admin reviewers, and deleted after the approval or rejection decision.</li>
+        <li><strong>Residency evidence:</strong> a new registrant may optionally upload a JPG/PNG image to support residency review. It is stored privately, viewable only by authorized Admin reviewers, and deleted after the approval or rejection decision.</li>
         <li><strong>Email verification:</strong> a one-time password (OTP) is sent to your email address to verify it. Verification codes and limited delivery/expiry details are kept in our secure verification records to validate the code and manage the verification process.</li>
         <li><strong>Concern reports:</strong> report details, selected barangay, attachments you provide, and optional location coordinates are used to assess and respond to sanitation concerns. Coordinates support location review and barangay concern mapping or heatmap displays.</li>
         <li><strong>Audit and activity logs:</strong> account and service events may be logged to protect the system, support accountability, investigate misuse, and maintain an official record of municipal actions.</li>

@@ -213,11 +213,11 @@ class MemberController extends Controller
     {
         return response()->streamDownload(function () {
             $output = fopen('php://output', 'w');
-            fputcsv($output, ['employee_id', 'first_name', 'middle_name', 'last_name', 'email', 'office_or_committee'], ',', '"', '');
-            fputcsv($output, ['EMP-2026-001', 'Juan', 'Santos', 'Dela Cruz', 'j.delacruz@victoria-ormindoro.gov.ph', 'MENRO'], ',', '"', '');
-            fputcsv($output, ['EMP-2026-002', 'Ana', '', 'Reyes', 'a.reyes@victoria-ormindoro.gov.ph', 'Committee on Environmental Protection'], ',', '"', '');
+            fputcsv($output, ['employee_id', 'first_name', 'middle_name', 'last_name', 'email', 'role', 'office_or_committee'], ',', '"', '');
+            fputcsv($output, ['EMP-2026-001', 'Juan', 'Santos', 'Dela Cruz', 'j.delacruz@victoria-ormindoro.gov.ph', 'staff', 'MENRO'], ',', '"', '');
+            fputcsv($output, ['EMP-2026-002', 'Ana', '', 'Reyes', 'a.reyes@victoria-ormindoro.gov.ph', 'sb_member', 'Committee on Environmental Protection'], ',', '"', '');
             fclose($output);
-        }, 'sb-member-template.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }, 'staff-and-sb-template.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     public function importPersonnel(Request $request, EmailOtpService $otpService)
@@ -225,7 +225,6 @@ class MemberController extends Controller
         $request->validate([
             'personnel_import_file' => ['required', 'file', 'mimes:csv,txt,xlsx', 'max:5120'],
         ]);
-        $role = 'sb_member';
         $file = $request->file('personnel_import_file');
         $isExcel = strtolower($file->getClientOriginalExtension()) === 'xlsx';
 
@@ -260,14 +259,14 @@ class MemberController extends Controller
         }
         $headers[0] = preg_replace('/^\xEF\xBB\xBF/', '', (string) $headers[0]);
         $headers = array_map(fn ($header) => strtolower(trim((string) $header)), $headers);
-        $expected = ['employee_id', 'first_name', 'middle_name', 'last_name', 'email', 'office_or_committee'];
+        $expected = ['employee_id', 'first_name', 'middle_name', 'last_name', 'email', 'role', 'office_or_committee'];
         if ($headers !== $expected) {
             AuditLogger::security(
-                'SB Member bulk import rejected',
+                'Staff and SB Member bulk import rejected',
                 'Invalid headers; import_type=personnel'
             );
             return back()->withErrors([
-                'personnel_import_file' => 'Invalid CSV headers. Expected: employee_id, first_name, middle_name, last_name, email, office_or_committee.',
+                'personnel_import_file' => 'Invalid CSV or Excel headers. Expected: employee_id, first_name, middle_name, last_name, email, role, office_or_committee.',
             ]);
         }
         if (count($rows) > 1000) {
@@ -277,6 +276,8 @@ class MemberController extends Controller
         $validOffices = collect(config('admin.personnel_offices', []))
             ->mapWithKeys(fn (string $office) => [mb_strtolower(Str::squish($office)) => Str::squish($office)])
             ->all();
+        $validOffices[mb_strtolower(Str::squish(self::STAFF_OFFICE))] = self::STAFF_OFFICE;
+        $validOffices[mb_strtolower(Str::squish(self::SB_COMMITTEE))] = self::SB_COMMITTEE;
         $seenIds = [];
         $seenEmails = [];
         $inserted = 0;
@@ -304,11 +305,25 @@ class MemberController extends Controller
             $middleName = filled($row['middle_name']) ? $this->normalizePhilippineName((string) $row['middle_name']) : null;
             $lastName = $this->normalizePhilippineName((string) $row['last_name']);
             $email = strtolower(trim((string) $row['email']));
+            $roleInput = Str::squish((string) $row['role']);
+            $roleKey = mb_strtolower($roleInput);
+            $role = [
+                'municipal staff' => 'staff',
+                'sb member' => 'sb_member',
+                'sangguniang bayan' => 'sb_member',
+            ][$roleKey] ?? $roleKey;
             $officeInput = Str::squish((string) $row['office_or_committee']);
             $officeKey = mb_strtolower($officeInput);
-            $office = $officeKey === '' ? null : ($validOffices[$officeKey] ?? null);
+            $office = $officeKey === ''
+                ? $this->normalizeOfficeForRole($role, null)
+                : ($validOffices[$officeKey] ?? null);
             $rowErrors = [];
 
+            if ($roleInput === '') {
+                $rowErrors[] = 'Missing role: enter staff or sb_member.';
+            } elseif (! in_array($role, ['staff', 'sb_member'], true)) {
+                $rowErrors[] = "Invalid role '{$row['role']}': use staff or sb_member.";
+            }
             if (! preg_match('/^(?:EMP-\d{4}-\d{3}|[A-Z0-9][A-Z0-9._-]{2,59})$/i', $employeeId)
                 || preg_match('/^VIC-\d{4}-\d{6}$/i', $employeeId)) {
                 $rowErrors[] = "Invalid employee_id '{$row['employee_id']}': use EMP-YYYY-NNN or another alphanumeric LGU ID, not a concern ticket reference.";
@@ -326,7 +341,12 @@ class MemberController extends Controller
                 $rowErrors[] = "Invalid email '{$row['email']}': use a valid RFC-style email address.";
             }
             if ($officeKey !== '' && ! array_key_exists($officeKey, $validOffices)) {
-                $rowErrors[] = "Invalid office_or_committee '{$row['office_or_committee']}': use one of the listed Municipal Offices or Sangguniang Bayan Standing Committees.";
+                $rowErrors[] = "Invalid office_or_committee '{$row['office_or_committee']}': use an accepted Municipal Office for staff or SB Standing Committee for sb_member.";
+            } elseif (in_array($role, ['staff', 'sb_member'], true)) {
+                $officeError = $this->officeRoleValidationError($role, $office);
+                if ($officeError !== null) {
+                    $rowErrors[] = $officeError;
+                }
             }
 
             $idKey = mb_strtolower($employeeId);
@@ -349,6 +369,7 @@ class MemberController extends Controller
 
             $seenIds[$idKey] = true;
             $seenEmails[$emailKey] = true;
+            $office = $this->normalizeOfficeForRole($role, $office);
             $temporaryPassword = TemporaryPasswordGenerator::generate();
             $name = trim($firstName.' '.($middleName ? $middleName.' ' : '').$lastName);
             $username = $this->usernameFor($email);
@@ -412,11 +433,11 @@ class MemberController extends Controller
             }
         }
         AuditLogger::security(
-            'SB Member bulk import',
+            'Staff and SB Member bulk import',
             "Inserted: {$inserted}; Skipped duplicates: {$skipped}; Failed rows: ".count($failed).'; import_type=personnel'
         );
         session()->flash('import_summary', [
-            'type' => 'SB Member Accounts',
+            'type' => 'Staff & SB Member Accounts',
             'inserted' => $inserted,
             'skipped' => $skipped,
             'failed' => $failed,
@@ -1223,13 +1244,24 @@ class MemberController extends Controller
     private function officeRoleValidationError(string $role, ?string $office): ?string
     {
         $office = mb_strtolower(Str::squish((string) $office));
+        if ($office === '') {
+            return null;
+        }
 
-        if ($role === 'staff' && $office === mb_strtolower(self::SB_COMMITTEE)) {
+        $configuredOffices = collect(config('admin.personnel_offices', []))
+            ->map(fn (string $name) => mb_strtolower(Str::squish($name)));
+        $isCommittee = str_contains($office, 'committee');
+        $isMunicipalOffice = in_array($office, [
+            'menro',
+            mb_strtolower(self::STAFF_OFFICE),
+        ], true) || $configuredOffices->contains(fn (string $name) => $name === $office && ! str_contains($name, 'committee'));
+
+        if ($role === 'staff' && $isCommittee) {
             return 'Municipal Staff must be assigned to an office, not an SB committee.';
         }
 
-        if ($role === 'sb_member' && in_array($office, ['menro', mb_strtolower(self::STAFF_OFFICE)], true)) {
-            return 'SB Members must be assigned to an SB committee, not MENRO.';
+        if ($role === 'sb_member' && $isMunicipalOffice) {
+            return 'SB Members must be assigned to an SB committee, not a Municipal office.';
         }
 
         return null;
@@ -1254,7 +1286,9 @@ class MemberController extends Controller
             return self::SB_COMMITTEE;
         }
 
-        return $office;
+        return collect(config('admin.personnel_offices', []))
+            ->first(fn (string $name) => mb_strtolower(Str::squish($name)) === $officeKey)
+            ?? $office;
     }
 
     private function syncCommittees(User $member, array $keys): ?string

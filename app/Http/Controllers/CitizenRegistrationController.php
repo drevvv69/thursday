@@ -195,7 +195,7 @@ class CitizenRegistrationController extends Controller
 
         return redirect()->route('login')->with(
             'status',
-            'Your email is verified. Registration is pending residency verification by Municipal Staff/Admin; you can sign in after approval.'
+            'Your email is verified. Registration is pending residency verification by the Admin; you can sign in after approval.'
         );
     }
 

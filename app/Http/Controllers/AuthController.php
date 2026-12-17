@@ -279,7 +279,7 @@ class AuthController extends Controller
             return back()
                 ->withInput($request->only('identifier', 'remember'))
                 ->withErrors([
-                    'identifier' => 'Your registration is awaiting Staff/Admin review. You will be able to sign in after approval.',
+                    'identifier' => 'Your registration is awaiting Admin review. You will be able to sign in after approval.',
                 ]);
         }
 

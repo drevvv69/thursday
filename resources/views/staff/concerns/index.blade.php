@@ -12,7 +12,6 @@
     'needs_review' => 'Needs review',
     'reviewed' => 'Reviewed',
     'disapproved' => 'Disapproved',
-    'unmatched' => 'Unmatched',
     'no_ordinance' => 'No ordinance found',
   ];
   $pageGroups = $concerns->getCollection()->groupBy(fn ($concern) => $concern->queue_group_key);
@@ -83,6 +82,7 @@
             ->sortByDesc('score')
             ->first();
           $topMatchScore = $topMatch?->percent ?? 0;
+          $highPriorityInspect = $status[0] === 'Needs review' && $topMatchScore >= 60;
           $groupKey = $c->queue_group_key;
           $groupMembers = $pageGroups->get($groupKey, collect());
           $openGroupMembers = $groupMembers->filter(fn ($member) =>
@@ -154,7 +154,9 @@
           <td data-label="Action" class="concern-compact-action">
             <div class="d-inline-flex align-items-center justify-content-end gap-2 text-nowrap">
               @if($canTriage && $isOpenUnreviewed)
-                <button type="button" class="btn btn-dark small-btn concern-action-inspect" data-open="inspect-concern-{{ $c->id }}">Inspect</button>
+                <button type="button" class="btn small-btn concern-action-inspect {{ $highPriorityInspect ? 'concern-action-inspect-priority' : 'concern-action-inspect-manual' }}" data-open="inspect-concern-{{ $c->id }}" data-concern-action="inspect" aria-label="Inspect concern {{ $c->reference }}">
+                  <span>Inspect</span><span class="concern-action-arrow" aria-hidden="true">→</span>
+                </button>
               @else
                 <button type="button" class="btn btn-outline-secondary small-btn concern-action-view" data-open="concern-detail-{{ $c->id }}">View</button>
               @endif
@@ -467,8 +469,12 @@
     .assigned-concerns-compact-table tbody tr[data-concern-id]:hover>td{background:#f8fafc}
     .assigned-concerns-compact-table tbody tr.concern-row-needs-review>td:first-child{border-left:3px solid #f59e0b}
     .assigned-concerns-compact-table tbody tr.concern-row-manual-review>td:first-child{border-left:3px solid #64748b}
-    .assigned-concerns-compact-table .concern-compact-action .concern-action-inspect{border:1px solid #0f172a;background:#0f172a;color:#ffffff;font-weight:600}
-    .assigned-concerns-compact-table .concern-compact-action .concern-action-inspect:hover{border-color:#1e293b;background:#1e293b}
+    .assigned-concerns-compact-table .concern-compact-action .concern-action-inspect{display:inline-flex;min-height:38px;align-items:center;justify-content:center;gap:6px;padding:8px 13px;border:1px solid transparent;border-radius:8px;font-size:.8rem;font-weight:700;line-height:1.2;text-decoration:none;transition:background-color .15s ease,border-color .15s ease,box-shadow .15s ease}
+    .assigned-concerns-compact-table .concern-compact-action .concern-action-inspect-priority{border-color:#0f172a;background:#0f172a;color:#ffffff;box-shadow:0 2px 6px rgba(15,23,42,.16)}
+    .assigned-concerns-compact-table .concern-compact-action .concern-action-inspect-priority:hover{border-color:#1e293b;background:#1e293b;box-shadow:0 3px 8px rgba(15,23,42,.2)}
+    .assigned-concerns-compact-table .concern-compact-action .concern-action-inspect-manual{border-color:#93c5fd;background:#eff6ff;color:#1d4ed8}
+    .assigned-concerns-compact-table .concern-compact-action .concern-action-inspect-manual:hover{border-color:#60a5fa;background:#dbeafe}
+    .assigned-concerns-compact-table .concern-compact-action .concern-action-inspect:focus-visible{outline:3px solid #60a5fa;outline-offset:2px}
     .assigned-concerns-compact-table .concern-compact-action .concern-action-view{border:1px solid #cbd5e1;background:#ffffff;color:#475569}
     .assigned-concerns-compact-table .concern-compact-action .concern-action-view:hover{background:#f8fafc}
     /* === Inspect Modal — Exact Mockup Layout & Zoom-Safe Override === */
@@ -1012,7 +1018,7 @@
             }
             row.classList.remove("concern-row-needs-review", "concern-row-manual-review");
             row.querySelectorAll("[data-open]").forEach((button) => {
-              if (button.dataset.open === modal.id && button.textContent.trim() === "Inspect") button.remove();
+              if (button.dataset.open === modal.id && button.dataset.concernAction === "inspect") button.remove();
             });
           };
           const submitInspectForm = async (form, submitter) => {

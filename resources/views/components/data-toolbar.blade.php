@@ -17,7 +17,7 @@
             <div class="data-toolbar-menu">
                 @if(count($importOptions))
                     @foreach($importOptions as $option)
-                        <button type="button" data-open="{{ $option['dialog'] }}" data-import-mode-option="{{ $option['mode'] }}">{{ $option['label'] }}</button>
+                        <button type="button" aria-label="{{ $option['label'] }}" data-open="{{ $option['dialog'] }}" data-import-mode-option="{{ $option['mode'] }}">{{ $option['label'] }}</button>
                     @endforeach
                 @else
                     <button type="button" data-open="{{ $importDialog }}">Import CSV (.csv)</button>

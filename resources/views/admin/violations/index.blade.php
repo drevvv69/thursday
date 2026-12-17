@@ -1,4 +1,4 @@
-@extends('layouts.admin')
+@extends(request()->routeIs('staff.violations.*') ? 'layouts.staff' : 'layouts.admin')
 @section('title', 'Violations Archive')
 @section('heading', 'Violations Archive')
 @section('lead', 'Record and manage violation cases for municipal follow-up.')
@@ -8,6 +8,9 @@
 @endsection
 
 @push('head')
+@if(request()->routeIs('staff.violations.*'))
+  <link rel="stylesheet" href="{{ asset('css/admin.css') }}">
+@endif
 <style>
   .violation-table-wrap{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
   .role-main .violation-table{display:table;width:100%;max-width:none;table-layout:fixed;overflow:visible;white-space:normal}
@@ -37,7 +40,9 @@
   .violation-form>div{min-width:0}
   .violation-form label{display:block;margin-bottom:5px;font-size:12px;font-weight:600}
   .violation-form input,.violation-form select,.violation-form textarea{width:100%;min-width:0}
-  .violation-form select[multiple]{min-height:110px}
+  .violation-category-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px}
+  .violation-category-grid .violation-category-option{display:flex!important;align-items:flex-start;gap:8px;margin:0;font-weight:400;line-height:1.35}
+  .violation-category-grid input[type="checkbox"]{width:auto!important;min-width:auto;margin-top:2px;accent-color:var(--primary)}
   .violation-form textarea{min-height:90px;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;resize:vertical}
   .violation-form .wide,.violation-form .actions{grid-column:1/-1}
   .violation-form .actions{display:flex;justify-content:flex-end;gap:8px}
@@ -47,6 +52,7 @@
   @media(max-width:640px){
     .violation-form{grid-template-columns:1fr}
     .violation-form .wide,.violation-form .actions{grid-column:auto}
+    .violation-category-grid{grid-template-columns:1fr}
     .violation-dialog{padding:16px}
   }
 </style>
@@ -57,6 +63,7 @@
   <div class="flash err" role="alert"><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
 @endif
 @php
+    $violationsRoutePrefix = request()->routeIs('staff.violations.*') ? 'staff.violations' : 'admin.violations';
     $userViolationLabels = [
         'duplicate' => 'Duplicate concern',
         'outside_jurisdiction' => 'Outside municipal jurisdiction',
@@ -80,12 +87,12 @@
   <x-slot:actions>
     <x-data-toolbar
       :count="$violations->total().' records'"
-      :csv-url="route('admin.violations.export.csv', request()->query())"
-      :pdf-url="route('admin.violations.export.pdf', request()->query())"
+      :csv-url="route($violationsRoutePrefix.'.export.csv', request()->query())"
+      :pdf-url="route($violationsRoutePrefix.'.export.pdf', request()->query())"
     />
   </x-slot:actions>
   <x-slot:filters>
-    <form class="admin-filter-bar violation-filter-toolbar" method="GET" action="{{ route('admin.violations.index') }}" data-date-range-filter>
+    <form class="admin-filter-bar violation-filter-toolbar" method="GET" action="{{ route($violationsRoutePrefix.'.index') }}" data-date-range-filter>
       <label class="admin-filter-field admin-filter-search" for="violation-search">Search
         <input id="violation-search" type="search" name="q" value="{{ $filters['q'] }}" placeholder="Reference or description">
       </label>
@@ -118,7 +125,7 @@
       </label>
       <div class="admin-filter-actions">
         <button class="btn primary" type="submit">Filter</button>
-        <a class="btn admin-filter-reset" href="{{ route('admin.violations.index') }}">Reset</a>
+        <a class="btn admin-filter-reset" href="{{ route($violationsRoutePrefix.'.index') }}">Reset</a>
       </div>
     </form>
   </x-slot:filters>
@@ -129,7 +136,7 @@
         <col class="col-reference"><col class="col-violation"><col class="col-user"><col class="col-barangay"><col class="col-date"><col class="col-status"><col class="col-actions">
       </colgroup>
       <thead>
-        <tr><th>REFERENCE</th><th>VIOLATION &amp; ACTIONS</th><th>USER</th><th>BARANGAY</th><th>DATE</th><th>STATUS</th><th>ACTIONS</th></tr>
+        <tr><th class="ps-4">REFERENCE</th><th>VIOLATION &amp; ACTIONS</th><th>USER</th><th>BARANGAY</th><th>DATE</th><th>STATUS</th><th>ACTIONS</th></tr>
       </thead>
       <tbody>
       @forelse($violations as $violation)
@@ -141,7 +148,7 @@
           $actionLabel = $actionLabels[$violation->action_taken] ?? str($violation->action_taken)->replace('_', ' ')->title();
         @endphp
         <tr>
-          <td class="violation-reference" data-label="REFERENCE"><strong>{{ $violation->reference }}</strong></td>
+          <td class="violation-reference ps-4" data-label="REFERENCE"><strong>{{ $violation->reference }}</strong></td>
           <td data-label="VIOLATION &amp; ACTIONS">
             <strong class="violation-title">{{ $violationTitle }}</strong>
             <span class="violation-meta">
@@ -204,7 +211,7 @@
   @if(old('violation_form') === 'create' && $errors->any())
     <ul class="violation-errors" role="alert">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
   @endif
-  <form class="violation-form" method="POST" action="{{ route('admin.violations.store') }}">
+  <form class="violation-form" method="POST" action="{{ route($violationsRoutePrefix.'.store') }}">
     @csrf
     <input type="hidden" name="violation_form" value="create">
     <div><label for="new-violation-barangay">Barangay</label>
@@ -261,7 +268,7 @@
   @if(old('violation_form') === 'edit-'.$violation->id && $errors->any())
     <ul class="violation-errors" role="alert">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
   @endif
-  <form class="violation-form" method="POST" action="{{ route('admin.violations.update', $violation) }}" data-violation-status-form>
+  <form class="violation-form" method="POST" action="{{ route($violationsRoutePrefix.'.update', $violation) }}" data-violation-status-form>
     @csrf
     @method('PUT')
     <input type="hidden" name="violation_form" value="edit-{{ $violation->id }}">
@@ -278,11 +285,14 @@
         }
       @endphp
       <div class="wide"><label for="reasons-{{ $violation->id }}">Violation categories</label>
-        <select class="form-select" id="reasons-{{ $violation->id }}" name="reasons[]" multiple required aria-describedby="reasons-help-{{ $violation->id }}">
+        <div class="violation-category-grid" id="reasons-{{ $violation->id }}" role="group" aria-describedby="reasons-help-{{ $violation->id }}">
           @foreach($userViolationReasons as $reason)
-            <option value="{{ $reason }}" @selected(in_array($reason, $selectedReasons, true))>{{ $userViolationLabels[$reason] }}</option>
+            <label class="violation-category-option" for="reason-{{ $violation->id }}-{{ $reason }}">
+              <input type="checkbox" id="reason-{{ $violation->id }}-{{ $reason }}" name="reasons[]" value="{{ $reason }}" @checked(in_array($reason, $selectedReasons, true))>
+              <span>{{ $userViolationLabels[$reason] }}</span>
+            </label>
           @endforeach
-        </select>
+        </div>
         <small id="reasons-help-{{ $violation->id }}" class="muted small">Select all categories recorded for this concern.</small>
       </div>
     @else
@@ -317,9 +327,14 @@
         @foreach($statuses as $status)<option value="{{ $status }}" @selected(old('status', $violation->status) === $status)>{{ ucfirst($status) }}</option>@endforeach
       </select>
     </div>
-    @if($violation->remarks)
-      <div class="wide remarks-field"><label for="remarks-{{ $violation->id }}">Original remarks</label><textarea id="remarks-{{ $violation->id }}" readonly>{{ $violation->remarks }}</textarea></div>
-    @endif
+    @php
+      $canEditRemarks = auth()->user()?->isAdmin() ?? false;
+    @endphp
+    <div class="wide remarks-field">
+      <label for="remarks-{{ $violation->id }}">Original remarks</label>
+      <textarea id="remarks-{{ $violation->id }}" @if($canEditRemarks) name="remarks" @else readonly @endif maxlength="5000">{{ old('remarks', $violation->remarks) }}</textarea>
+      <small class="muted small">Locked for audit trail; Admin override only.</small>
+    </div>
     <div class="wide"><label for="description-{{ $violation->id }}">Description</label><textarea id="description-{{ $violation->id }}" name="description" maxlength="5000" required>{{ old('description', $violation->description) }}</textarea></div>
     <div class="actions">
       <button class="btn primary" type="submit">Save changes</button>

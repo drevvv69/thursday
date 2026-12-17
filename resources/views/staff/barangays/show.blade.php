@@ -79,7 +79,7 @@
       <input type="hidden" name="tab" value="co">
       <div><label for="cs">Status</label>
         <select class="form-select" id="cs" name="status"><option value="">All statuses</option>
-          @foreach(['Needs review', 'Reviewed', 'Disapproved', 'Unmatched', 'No ordinance found'] as $s)<option @selected($status === $s)>{{ $s }}</option>@endforeach
+          @foreach(['Needs review', 'Reviewed', 'Disapproved', 'No ordinance found'] as $s)<option @selected($status === $s)>{{ $s }}</option>@endforeach
         </select></div>
       <div class="btns"><button class="btn primary" type="submit">Filter</button><a class="btn" href="{{ route('staff.barangays.show', [$name, 'tab' => 'co']) }}">Reset</a></div>
     </form>

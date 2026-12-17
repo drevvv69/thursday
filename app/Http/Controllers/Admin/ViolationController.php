@@ -210,7 +210,9 @@ class ViolationController extends Controller
 
         AuditLogger::activity('Violation record created', $violation->reference);
 
-        return redirect()->route('admin.violations.index', ['q' => $violation->reference])
+        $routePrefix = $request->routeIs('staff.violations.*') ? 'staff.violations' : 'admin.violations';
+
+        return redirect()->route($routePrefix.'.index', ['q' => $violation->reference])
             ->with('status', 'Violation record created.');
     }
 
@@ -245,6 +247,10 @@ class ViolationController extends Controller
             'status' => ['required', 'string', Rule::in(Violation::STATUSES)],
         ];
 
+        if ($request->user()?->isAdmin()) {
+            $rules['remarks'] = ['nullable', 'string', 'max:5000'];
+        }
+
         if ($violation?->user_id && $violation->category === 'user_violation') {
             $rules['reasons'] = ['required', 'array', 'min:1', 'max:3'];
             $rules['reasons.*'] = ['required', 'string', 'distinct', Rule::in(Violation::USER_VIOLATION_REASONS)];
@@ -255,6 +261,9 @@ class ViolationController extends Controller
         }
 
         $data = $request->validate($rules);
+        if (! $request->user()?->isAdmin()) {
+            unset($data['remarks']);
+        }
         if (isset($data['reasons'])) {
             $data['reason'] = $data['reasons'][0];
         }

@@ -28,8 +28,6 @@ use Illuminate\Support\Facades\Storage;
 /** Staff and SB members reviewing concerns, ordinance matches, and their decisions. */
 class ConcernController extends Controller
 {
-    private const MENRO_OFFICE = 'MENRO (Environment & Sanitation)';
-
     /** All concerns, with search, status, barangay and category filters. 15 per page. */
     public function index(Request $request)
     {
@@ -839,7 +837,7 @@ class ConcernController extends Controller
         if ($request->user()->isStaff()) {
             $this->authorizeConcernMutation($request);
         } elseif (! $request->user()->isSbMember()) {
-            abort(403, 'Only MENRO Staff or SB Members may draft legislative concern suggestions.');
+            abort(403, 'Only Staff or SB Members may draft legislative concern suggestions.');
         }
 
         $concern->forceFill(['suggest_new' => true])->save();
@@ -1061,8 +1059,7 @@ class ConcernController extends Controller
 
     private function canManageConcerns(User $user): bool
     {
-        return $user->role === 'staff'
-            && trim((string) $user->office_or_committee) === self::MENRO_OFFICE;
+        return $user->isStaff();
     }
 
     private function authorizeConcernMutation(Request $request): void
@@ -1073,7 +1070,7 @@ class ConcernController extends Controller
         }
 
         if (! $this->canManageConcerns($user)) {
-            abort(403, 'Only MENRO Staff assigned to MENRO (Environment & Sanitation) may perform concern triage actions.');
+            abort(403, 'Only Staff may perform concern triage actions.');
         }
     }
 

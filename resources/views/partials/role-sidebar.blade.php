@@ -25,6 +25,7 @@
                         ['label' => 'Concerns', 'route' => 'staff.concerns.index', 'pattern' => 'staff.concerns.*', 'icon' => 'concerns', 'section' => 'Workspace'],
                         ['label' => 'Ordinances', 'route' => 'staff.ordinances.index', 'pattern' => 'staff.ordinances.*', 'icon' => 'ordinances', 'section' => 'Reports & resources'],
                         ['label' => 'Action Reports', 'route' => 'staff.reports', 'pattern' => 'staff.reports*', 'icon' => 'reports', 'section' => 'Reports & resources'],
+                        ['label' => 'Violations Archive', 'route' => 'staff.violations.index', 'pattern' => 'staff.violations.*', 'icon' => 'archive', 'section' => 'Reports & resources'],
                     ];
                 } else {
                     $menuItems = [
@@ -32,6 +33,7 @@
                         ['label' => 'Concerns', 'route' => 'staff.concerns.index', 'pattern' => 'staff.concerns.*', 'icon' => 'concerns', 'section' => 'Workspace'],
                         ['label' => 'Recurring & Memos', 'route' => 'staff.recurring', 'pattern' => 'staff.recurring*', 'icon' => 'recurring', 'section' => 'Reports & resources'],
                         ['label' => 'Action Reports', 'route' => 'staff.reports', 'pattern' => 'staff.reports*', 'icon' => 'reports', 'section' => 'Reports & resources'],
+                        ['label' => 'Violations Archive', 'route' => 'staff.violations.index', 'pattern' => 'staff.violations.*', 'icon' => 'archive', 'section' => 'Reports & resources'],
                         ['label' => 'Ordinances', 'route' => 'staff.ordinances.index', 'pattern' => 'staff.ordinances.*', 'icon' => 'ordinances', 'section' => 'Reports & resources'],
                     ];
                 }

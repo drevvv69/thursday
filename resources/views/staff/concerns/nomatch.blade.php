@@ -18,7 +18,7 @@
     $isReviewed = $concern->decision === 'confirmed' && ! $isResolved;
     $isFinalized = $concern->reviewed_at !== null || $isResolved
         || in_array($concern->decision, ['confirmed', 'rejected', 'unmatched'], true);
-    $isMenroStaff = auth()->user()?->isStaff() && $canDecide;
+    $isStaffDecisionMaker = auth()->user()?->isStaff() && $canDecide;
     $displayStatus = $isResolved
         ? 'Resolved'
         : ($isDisapproved ? 'Disapproved' : ($isReviewed ? 'Reviewed' : $concern->staffStatus()[0]));
@@ -28,8 +28,8 @@
         'Disapproved' => 'disapproved',
         default => 'pending',
     };
-    $isDecisionTabDefault = $isMenroStaff && $isReviewed;
-    $showResolveCard = (bool) ($isMenroStaff && $isReviewed);
+    $isDecisionTabDefault = $isStaffDecisionMaker && $isReviewed;
+    $showResolveCard = (bool) ($isStaffDecisionMaker && $isReviewed);
     $strikeCount = (int) ($concern->user?->violation_count ?? 0);
     $strikeApplied = $concern->userViolations->contains(fn ($violation) => $violation->status !== 'dismissed');
 @endphp
@@ -77,9 +77,9 @@
               <button class="btn staff-detail-disapprove" type="button" data-open="{{ $isEnvironmentConcern ? 'disapproveConcern' : 'unmatchedConcern' }}">{{ $isEnvironmentConcern ? 'Disapprove concern' : 'Mark as unmatched' }}</button>
             </div>
           @elseif(! $canDecide && ! $isFinalized)
-            <p class="muted mt">SB Members may review concerns and draft legislative suggestions, but operational triage actions are reserved for MENRO Staff.</p>
+            <p class="muted mt">SB Members may review concerns and draft legislative suggestions, but operational triage actions are reserved for Staff.</p>
           @else
-            <p class="muted mt">{{ $isReviewed && $isMenroStaff ? 'The decision is finalized. Record the verified field outcome below.' : 'This decision is finalized and the audit record is read-only.' }}</p>
+            <p class="muted mt">{{ $isReviewed && $isStaffDecisionMaker ? 'The decision is finalized. Record the verified field outcome below.' : 'This decision is finalized and the audit record is read-only.' }}</p>
           @endif
         </section>
       </div>

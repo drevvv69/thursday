@@ -152,6 +152,11 @@ Route::prefix('staff')->name('staff.')->middleware(['auth', 'auth.session', 'act
     Route::post('concerns/{concern}/unmatched', [Staff\ConcernController::class, 'unmatched'])->name('concerns.unmatched');
     Route::post('concerns/{concern}/suggest-new', [Staff\ConcernController::class, 'suggestNew'])->name('concerns.suggest');
     Route::post('concerns/{concern}/snooze', [Staff\ConcernController::class, 'snooze'])->name('concerns.snooze');
+    Route::get('violations', [ViolationController::class, 'index'])->name('violations.index');
+    Route::get('violations/export/csv', [ViolationController::class, 'exportCsv'])->name('violations.export.csv');
+    Route::get('violations/export/pdf', [ViolationController::class, 'exportPdf'])->name('violations.export.pdf');
+    Route::post('violations', [ViolationController::class, 'store'])->name('violations.store');
+    Route::put('violations/{violation}', [ViolationController::class, 'update'])->name('violations.update');
     Route::get('recurring', [Staff\RecurringController::class, 'index'])->name('recurring');
     Route::post('recurring/flag', [Staff\RecurringController::class, 'flag'])->name('recurring.flag');
     Route::get('ordinances', [Staff\OrdinanceController::class, 'index'])->name('ordinances.index');

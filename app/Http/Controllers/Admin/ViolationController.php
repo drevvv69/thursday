@@ -18,6 +18,10 @@ class ViolationController extends Controller
 {
     public function index(Request $request)
     {
+        if ($request->routeIs('staff.violations.*')) {
+            abort_unless($request->user()?->isStaff(), 403);
+        }
+
         $filters = $this->validatedFilters($request);
         $violations = $this->filteredViolations($filters)
             ->paginate(15)
@@ -63,6 +67,7 @@ class ViolationController extends Controller
 
     public function exportCsv(Request $request)
     {
+        $this->authorizeStaffViolationRoute($request);
         $violations = $this->filteredViolations($this->validatedFilters($request))->get();
         $rows = $violations->map(fn (Violation $violation) => [
             $violation->reference,
@@ -88,6 +93,7 @@ class ViolationController extends Controller
 
     public function exportPdf(Request $request)
     {
+        $this->authorizeStaffViolationRoute($request);
         $filters = $this->validatedFilters($request);
         $violations = $this->filteredViolations($filters)->get();
         $rows = $violations->map(fn (Violation $violation) => [
@@ -193,6 +199,7 @@ class ViolationController extends Controller
 
     public function store(Request $request)
     {
+        $this->authorizeStaffViolationRoute($request);
         $data = $this->validated($request);
         $userId = $request->user()->id;
         $violation = DB::transaction(function () use ($data, $userId) {
@@ -218,6 +225,7 @@ class ViolationController extends Controller
 
     public function update(Request $request, Violation $violation, ViolationStrikeManager $strikeManager)
     {
+        $this->authorizeStaffViolationRoute($request);
         $data = $this->validated($request, $violation);
         DB::transaction(function () use ($data, $request, $violation, $strikeManager) {
             $record = Violation::query()->whereKey($violation->id)->lockForUpdate()->firstOrFail();
@@ -236,6 +244,13 @@ class ViolationController extends Controller
         AuditLogger::activity('Violation record updated', $violation->reference);
 
         return back()->with('status', 'Violation record updated.');
+    }
+
+    private function authorizeStaffViolationRoute(Request $request): void
+    {
+        if ($request->routeIs('staff.violations.*')) {
+            abort_unless($request->user()?->isStaff(), 403);
+        }
     }
 
     private function validated(Request $request, ?Violation $violation = null): array

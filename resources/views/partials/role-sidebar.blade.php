@@ -25,7 +25,6 @@
                         ['label' => 'Concerns', 'route' => 'staff.concerns.index', 'pattern' => 'staff.concerns.*', 'icon' => 'concerns', 'section' => 'Workspace'],
                         ['label' => 'Ordinances', 'route' => 'staff.ordinances.index', 'pattern' => 'staff.ordinances.*', 'icon' => 'ordinances', 'section' => 'Reports & resources'],
                         ['label' => 'Action Reports', 'route' => 'staff.reports', 'pattern' => 'staff.reports*', 'icon' => 'reports', 'section' => 'Reports & resources'],
-                        ['label' => 'Violations Archive', 'route' => 'staff.violations.index', 'pattern' => 'staff.violations.*', 'icon' => 'archive', 'section' => 'Reports & resources'],
                     ];
                 } else {
                     $menuItems = [
@@ -33,9 +32,17 @@
                         ['label' => 'Concerns', 'route' => 'staff.concerns.index', 'pattern' => 'staff.concerns.*', 'icon' => 'concerns', 'section' => 'Workspace'],
                         ['label' => 'Recurring & Memos', 'route' => 'staff.recurring', 'pattern' => 'staff.recurring*', 'icon' => 'recurring', 'section' => 'Reports & resources'],
                         ['label' => 'Action Reports', 'route' => 'staff.reports', 'pattern' => 'staff.reports*', 'icon' => 'reports', 'section' => 'Reports & resources'],
-                        ['label' => 'Violations Archive', 'route' => 'staff.violations.index', 'pattern' => 'staff.violations.*', 'icon' => 'archive', 'section' => 'Reports & resources'],
                         ['label' => 'Ordinances', 'route' => 'staff.ordinances.index', 'pattern' => 'staff.ordinances.*', 'icon' => 'ordinances', 'section' => 'Reports & resources'],
                     ];
+                    if ($user->isStaff()) {
+                        array_splice($menuItems, 4, 0, [[
+                            'label' => 'Violations Archive',
+                            'route' => 'staff.violations.index',
+                            'pattern' => 'staff.violations.*',
+                            'icon' => 'archive',
+                            'section' => 'Reports & resources',
+                        ]]);
+                    }
                 }
                 break;
             case 'admin':
@@ -44,7 +51,6 @@
                     ['label' => 'Audit trail & history', 'route' => 'admin.audit.index', 'pattern' => 'admin.audit.*', 'icon' => 'audit', 'section' => 'Management'],
                     ['label' => 'Accounts', 'route' => 'admin.members.index', 'pattern' => 'admin.members.*', 'icon' => 'users', 'section' => 'Management'],
                     ['label' => 'Barangay', 'route' => 'admin.barangays.index', 'pattern' => 'admin.barangays.*', 'icon' => 'barangay', 'section' => 'Management'],
-                    ['label' => 'Ordinances', 'route' => 'concerns.ordinances', 'pattern' => 'concerns.ordinances', 'icon' => 'ordinances', 'section' => 'Management'],
                     ['label' => 'Violations Archive', 'route' => 'admin.violations.index', 'pattern' => 'admin.violations.*', 'icon' => 'archive', 'section' => 'Management'],
                 ];
                 break;

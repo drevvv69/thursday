@@ -90,8 +90,27 @@
   document.querySelectorAll("form[data-date-range-filter]").forEach(form=>{
     const range=form.querySelector('select[name="range"]');
     if(!range)return;
-    form.querySelectorAll('input[type="date"]').forEach(input=>{
+    const dateInputs=Array.from(form.querySelectorAll('input[type="date"]'));
+    dateInputs.forEach(input=>{
       input.addEventListener("change",()=>{range.value="custom";});
+    });
+    range.addEventListener("change",()=>{
+      if(range.value==="custom"){
+        dateInputs.forEach(input=>{input.disabled=false;});
+        return;
+      }
+      dateInputs.forEach(input=>{
+        input.value="";
+        input.disabled=true;
+      });
+    });
+    if(range.value!=="custom"){
+      dateInputs.forEach(input=>{input.disabled=true;});
+    }
+    form.addEventListener("submit",()=>{
+      if(range.value!=="custom"){
+        dateInputs.forEach(input=>{input.disabled=true;});
+      }
     });
   });
   const syncMobileFilterToggles=()=>{

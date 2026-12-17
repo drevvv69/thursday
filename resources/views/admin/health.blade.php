@@ -2,6 +2,9 @@
 @section('title','Dashboard')
 @section('heading','Dashboard')
 @section('lead','')
+@push('head')
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+@endpush
 @section('content')
 @php($periodSuffix = $selectedPeriod !== null ? ' in '.strtolower($timeRanges[$selectedPeriod]) : '')
 <div class="health-toolbar">
@@ -51,11 +54,11 @@
   <x-kpi-card label="Victoria Masterlist" :value="$kpiMetricsAvailable ? number_format($citizenCount) : '—'" :href="route('admin.members.index', ['role' => 'citizen'])">
     <x-slot:icon><svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2"/><path d="M17 11a4 4 0 1 0 0-8m5 18v-2a4 4 0 0 0-3-3.87"/></svg></x-slot:icon>
   </x-kpi-card>
-  <x-kpi-card label="SB Members" :value="$kpiMetricsAvailable ? number_format($sbMemberCount) : '—'" :href="route('admin.members.index', ['role' => 'sb_member'])">
-    <x-slot:icon><svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2"/><path d="M17 11a4 4 0 1 0 0-8m5 18v-2a4 4 0 0 0-3-3.87"/></svg></x-slot:icon>
+  <x-kpi-card label="Pending Approvals" :value="$kpiMetricsAvailable ? number_format($pendingApprovals) : '—'" :href="route('admin.members.index', ['status' => 'pending'])">
+    <x-slot:icon><i class="bi bi-person-check" aria-hidden="true"></i></x-slot:icon>
   </x-kpi-card>
-  <x-kpi-card label="Total Concerns" :value="$kpiMetricsAvailable ? number_format($totalConcerns) : '—'" :href="route('staff.concerns.index')">
-    <x-slot:icon><svg viewBox="0 0 24 24"><path d="M7 3h8l4 4v18H5V3h2Z"/><path d="M9 9h6M9 13h6M9 17h4"/></svg></x-slot:icon>
+  <x-kpi-card label="Open Violations" :value="$kpiMetricsAvailable ? number_format($openViolations) : '—'" :href="route('admin.violations.index', ['status' => 'open'])">
+    <x-slot:icon><i class="bi bi-shield-exclamation" aria-hidden="true"></i></x-slot:icon>
   </x-kpi-card>
 </div>
 <h2 class="admin-section-heading">System Health &amp; Diagnostics</h2>

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Concern;
 use App\Models\User;
+use App\Models\Violation;
 use Illuminate\Http\Request;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
@@ -54,8 +55,8 @@ class SystemHealthController extends Controller
         $totalUsers = null;
         $newUsersThisMonth = null;
         $citizenCount = null;
-        $sbMemberCount = null;
-        $totalConcerns = null;
+        $pendingApprovals = null;
+        $openViolations = null;
         $resolvedConcerns = null;
         $kpiMetricsAvailable = false;
 
@@ -97,15 +98,18 @@ class SystemHealthController extends Controller
                 $citizenCount = (clone $userQuery)->where('role', 'citizen')
                     ->where('is_victoria_masterlist', true)
                     ->count();
-                $sbMemberQuery = (clone $userQuery)->where('role', 'sb_member');
-                if ($selectedUserStatus === null) {
-                    $sbMemberQuery->where('is_active', true)->where('status', 'active');
-                }
-                $sbMemberCount = $sbMemberQuery->count();
+                $pendingApprovals = User::query()
+                    ->where('role', 'citizen')
+                    ->where('is_victoria_masterlist', false)
+                    ->where('status', User::STATUS_PENDING)
+                    ->where('is_active', false)
+                    ->count();
+                $openViolations = Violation::query()
+                    ->where('status', 'open')
+                    ->count();
 
                 $concernQuery = Concern::query()
                     ->when($cutoff !== null, fn ($query) => $query->where('submitted_at', '>=', $cutoff));
-                $totalConcerns = (clone $concernQuery)->count();
                 $resolvedConcerns = (clone $concernQuery)->whereNotNull('resolved_at')->count();
                 $kpiMetricsAvailable = true;
             } catch (QueryException $exception) {
@@ -140,8 +144,8 @@ class SystemHealthController extends Controller
             'totalUsers' => $totalUsers,
             'newUsersThisMonth' => $newUsersThisMonth,
             'citizenCount' => $citizenCount,
-            'sbMemberCount' => $sbMemberCount,
-            'totalConcerns' => $totalConcerns,
+            'pendingApprovals' => $pendingApprovals,
+            'openViolations' => $openViolations,
             'resolvedConcerns' => $resolvedConcerns,
             'kpiMetricsAvailable' => $kpiMetricsAvailable,
             'timeRanges' => $timeRanges,

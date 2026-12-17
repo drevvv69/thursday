@@ -71,8 +71,21 @@ class ConcernController extends Controller
                 ? "('Ordinance ID ' || COALESCE({$selectedOrdinanceIdSql}, concerns.id))"
                 : "CONCAT('Ordinance ID ', COALESCE({$selectedOrdinanceIdSql}, concerns.id))";
             $matchedGroupValueSql = "CASE WHEN {$bestOrdinanceIdSql} IS NOT NULL THEN COALESCE(NULLIF(TRIM({$bestOrdinanceNumberSql}), ''), {$bestOrdinanceIdLabelSql}) ELSE COALESCE(NULLIF(TRIM({$selectedOrdinanceNumberSql}), ''), {$selectedOrdinanceIdLabelSql}) END";
+            $outerCategorySql = $driver === 'sqlite'
+                ? "COALESCE(json_extract(concerns.categories, '$[0]'), 'other')"
+                : "COALESCE(JSON_UNQUOTE(JSON_EXTRACT(concerns.categories, '$[0]')), 'other')";
+            $bulkCategorySql = $driver === 'sqlite'
+                ? "COALESCE(json_extract(bulk_concern.categories, '$[0]'), 'other')"
+                : "COALESCE(JSON_UNQUOTE(JSON_EXTRACT(bulk_concern.categories, '$[0]')), 'other')";
+            $bulkMatchedOrdinanceIdSql = "(SELECT candidate_ordinance.id FROM concern_matches INNER JOIN ordinances AS candidate_ordinance ON candidate_ordinance.id = concern_matches.ordinance_id WHERE concern_matches.concern_id = bulk_concern.id AND candidate_ordinance.status = 'Active' AND candidate_ordinance.jurisdiction = 'Municipality of Victoria' AND candidate_ordinance.ordinance_type = 'Regulatory' ORDER BY concern_matches.score DESC, concern_matches.id ASC LIMIT 1)";
+            $bulkMatchedCountSql = "(SELECT COUNT(*) FROM concerns AS bulk_concern WHERE bulk_concern.barangay = concerns.barangay AND bulk_concern.triage_status IN ('pending_review', 'in_progress') AND bulk_concern.reviewed_at IS NULL AND (bulk_concern.decision IS NULL OR bulk_concern.decision NOT IN ('confirmed', 'rejected', 'unmatched')) AND {$bulkMatchedOrdinanceIdSql} = {$bestOrdinanceIdSql})";
+            $bulkCategoryCountSql = "(SELECT COUNT(*) FROM concerns AS bulk_concern WHERE bulk_concern.barangay = concerns.barangay AND bulk_concern.triage_status IN ('pending_review', 'in_progress') AND bulk_concern.reviewed_at IS NULL AND (bulk_concern.decision IS NULL OR bulk_concern.decision NOT IN ('confirmed', 'rejected', 'unmatched')) AND {$bulkCategorySql} = {$outerCategorySql})";
+            $bulkGroupCountSql = "CASE WHEN {$isMatchedSql} THEN {$bulkMatchedCountSql} ELSE {$bulkCategoryCountSql} END";
+            $bulkPrioritySql = "CASE WHEN {$bulkGroupCountSql} >= 2 THEN 0 ELSE 1 END";
 
             $query
+                ->orderByRaw($bulkPrioritySql)
+                ->orderByRaw("{$bulkGroupCountSql} DESC")
                 ->orderBy('concerns.barangay')
                 ->orderByRaw("CASE WHEN {$isMatchedSql} THEN 0 ELSE 1 END")
                 ->orderByRaw("CASE WHEN {$isMatchedSql} THEN LOWER({$matchedGroupValueSql}) ELSE LOWER({$primaryCategorySql}) END")

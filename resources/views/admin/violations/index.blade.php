@@ -356,6 +356,13 @@
 
     document.querySelectorAll('[data-violation-status-form]').forEach(function (formElement) {
       formElement.addEventListener('submit', function (event) {
+        const categoryGrid = formElement.querySelector('.violation-category-grid');
+        if (categoryGrid && !categoryGrid.querySelector('input[type="checkbox"]:checked')) {
+          window.alert('Select at least one violation category.');
+          event.preventDefault();
+          return;
+        }
+
         const status = formElement.querySelector('[data-violation-status]');
         if (!status || status.value === status.dataset.originalStatus) return;
 

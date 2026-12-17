@@ -78,7 +78,7 @@
         <div class="concern-form-field concern-description-field">
           <label class="field" for="concern">Describe your concern *</label>
           <textarea id="concern" name="concern" minlength="20" maxlength="2000" required class="{{ $errors->has('concern') ? 'invalid' : '' }}" placeholder="What happened? Where did it happen? When did you notice it?">{{ $v('concern') }}</textarea>
-          <div class="hint">English, Filipino, or Taglish are accepted. English may help ordinance matching. Include what happened, where, and when.</div>
+          <div class="hint">English only. Include what happened, where, and when.</div>
           <div class="counter"><span id="count">0</span> / 2000</div>
           @error('concern')<div class="error show">{{ $message }}</div>@enderror
         </div>

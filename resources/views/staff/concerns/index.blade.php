@@ -405,7 +405,6 @@
                       <option value="{{ $days }}" @selected($defaultSlaTier === $days)>{{ $days }} working days</option>
                     @endforeach
                   </select>
-                  <small class="concern-inspect-sla-hint">Suggested RA 11032 SLA based on category complexity — verify against photo evidence.</small>
                 </div>
               </div>
               <label for="inspect-note-{{ $c->id }}">Message *</label>

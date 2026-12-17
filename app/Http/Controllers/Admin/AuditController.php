@@ -34,8 +34,8 @@ class AuditController extends Controller
             'end_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:start_date'],
         ]);
         $range = $filters['range'] ?? 'all';
-        $startDate = $filters['start_date'] ?? null;
-        $endDate = $filters['end_date'] ?? null;
+        $startDate = null;
+        $endDate = null;
 
         if ($range === 'today') {
             $startDate = now()->toDateString();
@@ -49,6 +49,15 @@ class AuditController extends Controller
         } elseif ($range === 'all') {
             $startDate = null;
             $endDate = null;
+        } elseif ($range === 'custom') {
+            $startDate = $filters['start_date'] ?? null;
+            $endDate = $filters['end_date'] ?? null;
+
+            if ($startDate === null || $endDate === null) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'range' => 'Choose both a start date and an end date for a custom range.',
+                ]);
+            }
         }
 
         return [
